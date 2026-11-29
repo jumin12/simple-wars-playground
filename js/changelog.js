@@ -6,6 +6,12 @@
 // check (wodClientBuild in js/game.js, multiplayer-client.js, server/index.js): after changing it, run
 // scripts/stamp-assets.js, which also writes the relay's copy (server/game-build.json).
 const WOD_CHANGELOG = [
+    {at:"2026-11-29T21:42:00Z",title:"Multiplayer chat and a clearer lobby",items:[
+        "Send preset phrases and emoji in the multiplayer lobby and during the match. Send to everyone, or choose a player in the To menu to message them privately. You can mute chat at any time.",
+        "The lobby now has separate Chat and Match settings tabs below the player seats, with a layout that fits smaller screens. Guests can see the match settings and the host can change them.",
+        "Each player and AI gets a distinct faction colour. The picker shows which colours are taken and who has them. A new player gets a free colour when they join.",
+        "Fixed the host's faction colour changing during a match when another player's profile refreshed."
+    ]},
     {at:"2026-11-28T18:05:00Z",title:"Eight new battles and a skippable tutorial",items:[
         "Eight new battles in the shop, two for each era, so every era now has four.",
         "Ancient: Salamis, a fleet battle where the Persian squadrons crowd into a narrow strait one line after another, and Cannae, where you hold Hannibal's crescent while the legions push into it and your cavalry closes the trap.",
