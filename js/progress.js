@@ -550,7 +550,9 @@ function applyWodProfileToGame() {
     wodRefreshPeriodSelectorVisibility();
     wodSyncSetupShopMapButton();
     wodEnsureShopPreviewColors();
-    factionColors[1] = gameData.shopPreviewPlayerColor;
+    // (not in a multiplayer match: there faction 1 is the host, in the colour picked in the lobby. A profile update from
+    // the server arriving mid-match used to repaint it in this player's own single-player colour)
+    if(!(gameData.mp && gameData.mp.enabled)) factionColors[1] = gameData.shopPreviewPlayerColor;
     let setupCol = document.getElementById('setupPlayerColor');
     if(setupCol) setupCol.value = gameData.shopPreviewPlayerColor;
     let mpCol = document.getElementById('mpCfgPlayerColor');

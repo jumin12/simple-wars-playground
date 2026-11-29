@@ -8,8 +8,9 @@
     <link rel="icon" type="image/png" href="branding/favicon-32.png" sizes="32x32">
     <link rel="icon" type="image/png" href="branding/favicon-192.png" sizes="192x192">
     <link rel="apple-touch-icon" href="branding/favicon-192.png">
-    <link rel="stylesheet" href="css/game.css?v=28a6471a3f">
+    <link rel="stylesheet" href="css/game.css?v=328907ecab">
     <link rel="stylesheet" href="css/tutorial.css?v=d1604bd866">
+    <link rel="stylesheet" href="css/mp-chat.css?v=4a4d05212a">
     <link rel="stylesheet" href="css/clans.css?v=abceae4b6c">
     <link rel="stylesheet" href="css/admin.css?v=2efb1e4224">
     <link rel="stylesheet" href="css/saves.css?v=75b8b98e34">
@@ -603,21 +604,40 @@
                         <section class="mp-gl-col mp-gl-col--players" aria-label="Players">
                             <h3 class="mp-gl-seats-head">Players <span id="mpGlSeatCapLabel" class="mp-gl-seat-cap"></span></h3>
                             <div id="mpGlSlots"></div>
-                            <div id="mpGlHostActions">
-                                <div id="mpGlLayoutQuick" class="mp-gl-layout-row">
-                                    <div id="mpGlSeatCounters" class="mp-seat-counters"></div>
-                                    <select id="mpGlHumanCount" class="mp-hidden-select" title="Human player seats">
-                                        <option value="1">1</option>
-                                        <option value="2" selected>2</option>
-                                        <option value="3">3</option>
-                                        <option value="4">4</option>
-                                    </select>
-                                    <select id="mpGlBotCount" class="mp-hidden-select" title="AI bot seats">
-                                        <option value="0">0</option>
-                                        <option value="1" selected>1</option>
-                                        <option value="2">2</option>
-                                        <option value="3">3</option>
-                                    </select>
+                            <!-- Under the seats: the room chat and the match settings, one tab at a time (js/mp-chat.js).
+                                 Everyone sees both; only the host can change the settings. -->
+                            <div id="mpGlPanel" class="mp-gl-panel">
+                                <div class="mp-gl-panel-tabs" role="tablist" aria-label="Chat and match settings">
+                                    <button type="button" role="tab" class="mp-gl-panel-tab active" id="mpGlTabChat" data-gl-tab="chat" aria-selected="true" aria-controls="mpGlChat">Chat<span class="mp-gl-panel-unread" hidden></span></button>
+                                    <button type="button" role="tab" class="mp-gl-panel-tab" id="mpGlTabSettings" data-gl-tab="settings" aria-selected="false" aria-controls="mpGlSettingsPane">Match settings</button>
+                                </div>
+                                <div class="mp-gl-panel-body">
+                                    <!-- Room chat: emoji and preset phrases only -->
+                                    <div id="mpGlChat" class="mp-chat mp-chat--lobby mp-gl-pane" role="tabpanel" aria-labelledby="mpGlTabChat">
+                                        <ol class="mp-chat-log" aria-live="polite"></ol>
+                                        <p class="mp-chat-note" hidden></p>
+                                        <div class="mp-chat-picker"></div>
+                                    </div>
+                                    <div id="mpGlSettingsPane" class="mp-gl-pane mp-gl-pane--off" role="tabpanel" aria-labelledby="mpGlTabSettings" aria-hidden="true">
+                                        <div id="mpGlHostActions">
+                                            <div id="mpGlLayoutQuick" class="mp-gl-layout-row">
+                                                <div id="mpGlSeatCounters" class="mp-seat-counters"></div>
+                                                <select id="mpGlHumanCount" class="mp-hidden-select" title="Human player seats">
+                                                    <option value="1">1</option>
+                                                    <option value="2" selected>2</option>
+                                                    <option value="3">3</option>
+                                                    <option value="4">4</option>
+                                                </select>
+                                                <select id="mpGlBotCount" class="mp-hidden-select" title="AI bot seats">
+                                                    <option value="0">0</option>
+                                                    <option value="1" selected>1</option>
+                                                    <option value="2">2</option>
+                                                    <option value="3">3</option>
+                                                </select>
+                                            </div>
+                                        </div>
+                                        <p id="mpGlSettingsReadonly" class="mp-gl-settings-readonly" hidden>Only the host can change the match settings.</p>
+                                    </div>
                                 </div>
                             </div>
                         </section>
@@ -2432,7 +2452,7 @@
 <script src="hd-relief.js?v=6e7d9a7607"></script>
 <link rel="stylesheet" href="board-art.css?v=8c5d282b68">
 <script src="commerce-client.js?v=3abda566ec"></script>
-<script src="multiplayer-client.js?v=2d4ed1664d"></script>
+<script src="multiplayer-client.js?v=94514fb682"></script>
     <script src="ancient-civ-emblems.js?v=5c7b33e5a1"></script>
     <script src="music-player.js?v=4102f187e8"></script>
     <script src="battle-audio.js?v=a7356989e2"></script>
@@ -2474,14 +2494,15 @@
     <script src="js/input.js?v=be1064a4a2"></script>
     <script src="js/saves.js?v=b764a76290"></script>
     <script src="js/game-saves.js?v=72eb4a192f"></script>
-    <script src="js/progress.js?v=ffa68ead16"></script>
+    <script src="js/progress.js?v=0f4037b899"></script>
     <script src="js/shop.js?v=c5699568b0"></script>
     <script src="js/audio.js?v=e47e9ed124"></script>
     <script src="js/missions.js?v=18abc042c3"></script>
     <script src="js/campaign.js?v=18952e2245"></script>
-    <script src="js/multiplayer.js?v=2e70ecc59e"></script>
+    <script src="js/multiplayer.js?v=7ca38f77ab"></script>
     <script src="js/clans.js?v=7712d26cfa"></script>
     <script src="js/admin.js?v=b60a916f81"></script>
+    <script src="js/mp-chat.js?v=2f1f1b7dc5"></script>
     <script src="js/game.js?v=35967dd24a"></script>
     <script src="js/dev.js?v=8099438850"></script>
     <script src="js/tutorial.js?v=7f42c5814f"></script>

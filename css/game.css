@@ -2583,6 +2583,7 @@ body, html {
     gap: 6px;
     padding: 8px;
     min-width: 148px;
+    width: 168px;
     border-radius: 10px;
     border: 1px solid rgba(255, 255, 255, 0.18);
     background: rgba(18, 22, 28, 0.98);
@@ -2598,10 +2599,12 @@ body, html {
     align-items: center;
 }
 .mp-gl-color-btn {
+    position: relative;
     width: 30px;
     height: 30px;
     border-radius: 8px;
     border: 2px solid rgba(255, 255, 255, 0.28);
+    background: var(--swatch, #888);
     cursor: pointer;
     padding: 0;
     flex-shrink: 0;
@@ -2611,9 +2614,48 @@ body, html {
     border-color: #fff;
     box-shadow: 0 0 0 2px rgba(212, 175, 55, 0.85);
 }
-.mp-gl-color-btn:disabled {
-    opacity: 0.35;
+/* A colour another seat has: greyed out and struck through (its tooltip says whose it is). */
+.mp-gl-color-btn:disabled,
+.mp-gl-color-btn.taken {
     cursor: not-allowed;
+    filter: grayscale(1) brightness(0.55);
+    border-color: rgba(255, 255, 255, 0.12);
+}
+.mp-gl-color-btn.taken::after {
+    content: '';
+    position: absolute;
+    inset: 3px;
+    background: linear-gradient(to top right, transparent calc(50% - 1.5px), rgba(255, 255, 255, 0.75) calc(50% - 1.5px), rgba(255, 255, 255, 0.75) calc(50% + 1.5px), transparent calc(50% + 1.5px));
+    pointer-events: none;
+}
+.mp-gl-color-menu-head {
+    flex: 0 0 100%;
+    margin: 0 0 2px;
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 1.35;
+    color: #e8edf2;
+}
+.mp-gl-color-menu-head span {
+    display: block;
+    font-size: 11px;
+    font-weight: 400;
+    color: #8fa3b5;
+}
+/* (a swatch you can change carries a small caret, so it reads as a button) */
+.mp-gl-color-trigger {
+    position: relative;
+}
+.mp-gl-color-trigger::after {
+    content: '';
+    position: absolute;
+    right: -5px;
+    bottom: -5px;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: #1b2530 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M2.5 4l2.5 2.5L7.5 4' fill='none' stroke='%23f4c84a' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 10px no-repeat;
+    border: 1px solid rgba(244, 200, 74, 0.6);
 }
 .mp-lb-scope {
     display: flex;
@@ -11620,6 +11662,15 @@ body.wod-esc-open #wodDeployBanner {
 }
 @media (prefers-reduced-motion: reduce) {
     .mp-gl-seat, .wod-dd-btn, .wod-dd-chev, .mp-seg-btn { transition: none; }
+}
+/* A short two-column lobby (up to 900 px tall): slimmer seat cards, so the seats and the Chat / Match settings panel
+   under them fit without scrolling. */
+@media (min-width: 841px) and (max-height: 900px) {
+    #mpGameLobbyScreen .mp-gl-col--players { gap: 8px; }
+    #mpGameLobbyScreen .mp-gl-seat { padding-top: 6px; padding-bottom: 6px; margin-bottom: 5px; }
+}
+@media (min-width: 841px) and (max-height: 760px) {
+    #mpGameLobbyScreen .mp-gl-seat { padding-top: 5px; padding-bottom: 5px; margin-bottom: 4px; }
 }
 /* (the lobby's two columns may shrink below the map preview's drawn width: on a phone the preview set the column's
    width and the seat buttons ran off the screen) */

@@ -1030,6 +1030,13 @@
       ],
       "desc": "A town stops recruiting and building only when the enemy has taken a town cell, stands on one, or fights our troops standing in it; an enemy two cells off, or a fight just outside the town, leaves it working."
     },
+    "verify-mp-lobby-chat": {
+      "tiers": [
+        "mp"
+      ],
+      "timeout": 900,
+      "desc": "Over a local relay with three players: every player and AI seat keeps a colour of its own (a joiner on a taken default colour, or an AI seat the host opens, gets a free one; taken colours are greyed out and named; the relay refuses taken and off-palette colours), and the lobby and match chat carries only preset emoji and phrases: rate-limited, history for late joiners, mute, the in-match feed, Escape closes it. Lobby colours carry into the match, also through a mid-match profile update."
+    },
     "verify-mp-lobby-switch": {
       "tiers": [
         "mp"
@@ -1108,6 +1115,12 @@
         "game"
       ],
       "desc": "AI land troops keep out of the water: one in a bay wades out at the nearest shore and walks round, a march to a point off the shore stops on it, an order given on a bridge deck grants no leave to swim; a player sending troops into the sea still sends them in."
+    },
+    "verify-mp-lobby-layout": {
+      "tiers": [
+        "ui"
+      ],
+      "desc": "The host's game lobby at ten screen sizes, desktop to phone landscape: the chat never covers the seats or the seat counters, every counter button is on screen and uncovered, seats, counters and the whole chat fit without scrolling on desktop screens from 1024 x 720 up, the chat's To list stays readable, nothing scrolls sideways, and the Map and Match rules dialogs fit the screen."
     },
     "verify-mp-lobby-seats": {
       "tiers": [

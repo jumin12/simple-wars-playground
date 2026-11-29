@@ -899,6 +899,38 @@ function normalizeSeatTypes(meta) {
 }
 
 const DEFAULT_SLOT_COLORS = ['#2ecc71', '#e74c3c', '#9b59b6', '#e67e22', '#3498db', '#f1c40f'];
+// The colours a seat can pick in the lobby (the game's WOD_MP_LOBBY_PALETTE, js/core.js).
+const LOBBY_PALETTE = ['#2ecc71', '#3498db', '#e74c3c', '#9b59b6', '#e67e22', '#f1c40f', '#1abc9c', '#ecf0f1'];
+
+/** The seats that hold a colour, in the order they keep it: players by when they joined, then AI seats. An open seat
+ *  (nobody sitting in it yet) holds none, so it never blocks a colour; a closed one is not in the match. */
+function colorClaimSeats(room) {
+  normalizeSeatTypes(room.meta);
+  const st = room.meta.seatTypes || [], cap = lobbyCap(), out = [];
+  for (const c of room.clients) {
+    const s = c.slot | 0;
+    if (s >= 1 && s <= cap && (st[s - 1] || 'human') === 'human' && !out.includes(s)) out.push(s);
+  }
+  for (let s = 1; s <= cap; s++) if (st[s - 1] === 'bot') out.push(s);
+  return out;
+}
+
+/** Gives every player and AI seat a colour of its own. A seat keeps its colour unless a seat ahead of it in
+ *  colorClaimSeats already has it (a newcomer, or an AI seat the host just opened, on a colour someone picked): then
+ *  it takes the first free palette colour. Open and closed seats drop theirs. Before this a joiner always got their
+ *  seat's default colour, even one another player had picked, and two factions could start the match alike. */
+function ensureDistinctSeatColors(room) {
+  if (!room || room.matchStarted || !room.meta) return;
+  if (!room.meta.playerColors || typeof room.meta.playerColors !== 'object') room.meta.playerColors = {};
+  const pc = room.meta.playerColors, used = new Set(), claimed = colorClaimSeats(room);
+  for (const s of claimed) {
+    let hex = slotEffectiveColor(room, s);
+    if (!hex || used.has(hex)) hex = LOBBY_PALETTE.find((h) => !used.has(h)) || hex;
+    pc[String(s)] = hex;
+    used.add(hex);
+  }
+  for (const k of Object.keys(pc)) if (!claimed.includes(parseInt(k, 10))) delete pc[k];
+}
 
 function slotEffectiveColor(room, slot) {
   const pc = (room.meta && room.meta.playerColors) || {};
@@ -1478,12 +1510,8 @@ function addClientToRoom(client, room, requestedSeat) {
   } else {
     client.isHost = false;
   }
-  if (!room.meta.playerColors || typeof room.meta.playerColors !== 'object')
-    room.meta.playerColors = {};
-  const sk = String(client.slot);
-  if (!room.meta.playerColors[sk]) {
-    room.meta.playerColors[sk] = DEFAULT_SLOT_COLORS[(client.slot - 1) % DEFAULT_SLOT_COLORS.length];
-  }
+  // (a joiner gets their seat's colour if it is free, or the first free one: never one another seat has)
+  ensureDistinctSeatColors(room);
 }
 
 function leaveRoom(client) {
@@ -1514,6 +1542,8 @@ function leaveRoom(client) {
   broadcastAll(room, { t: 'peer_left', slot: leftSlot, count: room.clients.length });
   if (room.meta.playerPublic && typeof room.meta.playerPublic === 'object')
     delete room.meta.playerPublic[String(leftSlot)];
+  // (the seat is open again: its colour is free for anyone)
+  ensureDistinctSeatColors(room);
   if (room.clients.length > 0) broadcastAll(room, { t: 'room_meta', meta: metaWire(room) });
   if (room.clients.length === 0) rooms.delete(room.id);
   client.room = null;
@@ -1585,6 +1615,8 @@ wss.on('connection', (ws, req) => {
         latestBuild: GAME_BUILD.build,
         latestVersion: GAME_BUILD.version,
         minBuild: VERSION_GATE ? MIN_CLIENT_BUILD : '',
+        // (what this relay can do that an older one can't: a game offers private chat only to a relay that keeps it private)
+        features: ['chat_private'],
       }),
     );
   } catch (_) {}
@@ -2248,6 +2280,10 @@ wss.on('connection', (ws, req) => {
           );
         } catch (_) {}
       }
+      // (a joiner sees what the room said before they arrived)
+      if (room.chatLog && room.chatLog.length) {
+        try { ws.send(JSON.stringify({ t: 'chat_history', items: room.chatLog })); } catch (_) {}
+      }
       broadcastAll(room, { t: 'peer_joined', slot: client.slot, count: room.clients.length });
       broadcastAll(room, { t: 'room_meta', meta: metaWire(room) });
       broadcastLobbyList();
@@ -2283,6 +2319,8 @@ wss.on('connection', (ws, req) => {
           client.room.meta.playerPublic = {};
         Object.assign(client.room.meta.playerPublic, prevPub);
         normalizeSeatTypes(client.room.meta);
+        // (a seat the host just made an AI, or opened, may default to a colour someone already has)
+        ensureDistinctSeatColors(client.room);
       }
       broadcastAll(client.room, { t: 'room_meta', meta: metaWire(client.room) });
       broadcastLobbyList();
@@ -2327,14 +2365,15 @@ wss.on('connection', (ws, req) => {
       const cap = lobbyCap();
       if (slot < 1 || slot > cap) return;
       if (!client.isHost && slot !== client.slot) return;
-      const hex = String(msg.color || '').trim();
-      if (!/^#[0-9A-Fa-f]{6}$/.test(hex)) return;
+      // (a palette colour only: no near-copies of someone else's colour from a modified game)
+      const hex = String(msg.color || '').trim().toLowerCase();
+      if (!LOBBY_PALETTE.includes(hex)) return;
       if (!client.room.meta.playerColors || typeof client.room.meta.playerColors !== 'object')
         client.room.meta.playerColors = {};
-      const taken = lobbyActiveSeats(client.room).some((other) => {
-        if (other === slot) return false;
-        return slotEffectiveColor(client.room, other) === hex.toLowerCase();
-      });
+      // (only players and AI seats hold colours: an open seat has none until someone sits in it)
+      const claimed = colorClaimSeats(client.room);
+      if (!claimed.includes(slot)) return;
+      const taken = claimed.some((other) => other !== slot && slotEffectiveColor(client.room, other) === hex);
       if (taken) {
         try {
           ws.send(JSON.stringify({ t: 'error', msg: 'Color already taken' }));
@@ -2344,6 +2383,43 @@ wss.on('connection', (ws, req) => {
       client.room.meta.playerColors[String(slot)] = hex;
       broadcastAll(client.room, { t: 'room_meta', meta: metaWire(client.room) });
       broadcastLobbyList();
+      return;
+    }
+
+    // Room chat, in the lobby and during the match: preset lines only. A message names one of the game's emoji or
+    // phrases by id (js/mp-chat.js holds them), so nobody can type anything to anyone. Ids are checked for their shape
+    // only, so the presets can change without a relay update; a game that doesn't know an id shows nothing. A line with
+    // `to` (a seat) is private: it goes to that player and back to the sender only, and is never kept for late joiners.
+    if (t === 'chat') {
+      const room = client.room;
+      if (!room) return;
+      const id = String(msg.id || '');
+      if (!/^[a-z][a-z0-9_]{0,23}$/.test(id)) return;
+      // (at most 5 lines in 10 s, and not two within 0.7 s: answered with chat_slow so the game can say why)
+      const now = Date.now();
+      client.chatTimes = (client.chatTimes || []).filter((at) => now - at < 10000);
+      if (client.chatTimes.length >= 5 || now - (client.chatTimes[client.chatTimes.length - 1] || 0) < 700) {
+        try { ws.send(JSON.stringify({ t: 'chat_slow' })); } catch (_) {}
+        return;
+      }
+      // (a private line goes to a connected player only: an AI seat has nobody to read it)
+      const to = parseInt(msg.to, 10) || 0;
+      const seatIsBot = to > 0 && ((room.meta && room.meta.seatTypes) || [])[to - 1] === 'bot';
+      const target = to && !seatIsBot ? room.clients.find((c) => c !== client && (c.slot | 0) === to && c.ws.readyState === 1) : null;
+      if (to && !target) {
+        try { ws.send(JSON.stringify({ t: 'chat_gone', to })); } catch (_) {}
+        return;
+      }
+      client.chatTimes.push(now);
+      const line = { slot: client.slot | 0, name: cleanShownText(client.displayName, 32) || 'Player ' + (client.slot | 0), id, at: now };
+      if (target) {
+        const raw = JSON.stringify({ t: 'chat', ...line, to, toName: cleanShownText(target.displayName, 32) || 'Player ' + to });
+        try { target.ws.send(raw); } catch (_) {}
+        try { ws.send(raw); } catch (_) {}
+        return;
+      }
+      room.chatLog = (room.chatLog || []).concat(line).slice(-20);
+      broadcastAll(room, { t: 'chat', ...line });
       return;
     }
 

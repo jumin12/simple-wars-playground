@@ -1427,15 +1427,23 @@ function wodMpLobbyEffectiveSlotColor(meta, slot) {
     if(slot >= 1 && slot <= defaults.length) return defaults[slot - 1].toLowerCase();
     return '';
 }
-function wodMpLobbyIsColorTakenByOthers(meta, slot, hex, maxH) {
+/** The seat (other than `slot`) that has colour `hex`, or 0. Only players and AI seats hold colours: an open seat with
+ *  nobody in it yet blocks nothing (the relay gives whoever sits down a free colour, server/index.js
+ *  ensureDistinctSeatColors). */
+function wodMpLobbyColorTaker(meta, slot, hex, maxH) {
     let h = String(hex).toLowerCase();
     let st = (meta && meta.seatTypes) || [];
+    let occ = new Set(Array.isArray(meta && meta.occupiedSlots) ? meta.occupiedSlots : []);
     for(let s = 1; s <= maxH; s++) {
         if(s === slot) continue;
-        if((st[s - 1] || 'human') === 'closed') continue;
-        if(wodMpLobbyEffectiveSlotColor(meta, s) === h) return true;
+        let kind = st[s - 1] || 'human';
+        if(kind === 'closed' || (kind === 'human' && !occ.has(s))) continue;
+        if(wodMpLobbyEffectiveSlotColor(meta, s) === h) return s;
     }
-    return false;
+    return 0;
+}
+function wodMpLobbyIsColorTakenByOthers(meta, slot, hex, maxH) {
+    return wodMpLobbyColorTaker(meta, slot, hex, maxH) > 0;
 }
 function wodMpPublicMpStatsPayload() {
     if(!wodProgress || !wodProgress.multiplayer) return { gamesPlayed: 0, wins: 0, losses: 0 };
@@ -1674,13 +1682,16 @@ function wodMpBuildColorPickerHtml(slot, meta, maxH, currentHex, canEdit) {
     for(let i = 0; i < WOD_MP_LOBBY_PALETTE.length; i++) {
         let palHex = WOD_MP_LOBBY_PALETTE[i][0];
         let lab = WOD_MP_LOBBY_PALETTE[i][1];
-        let taken = wodMpLobbyIsColorTakenByOthers(meta, slot, palHex, maxH);
+        // (a colour another player or AI has is greyed out and says whose it is)
+        let taker = wodMpLobbyColorTaker(meta, slot, palHex, maxH);
+        let tip = taker ? lab + ' · taken by ' + wodMpDisplayNameForSlot(taker, { meta }) : lab;
         let on = hex.toLowerCase() === palHex.toLowerCase() ? ' active' : '';
-        menu += '<button type="button" class="mp-gl-color-btn' + on + '" data-slot="' + slot + '" data-color="' + palHex + '" style="background:' + palHex + '" title="' + wodMpEscapeHtml(lab) + '" aria-label="' + wodMpEscapeHtml(lab) + '"' + (taken ? ' disabled' : '') + '></button>';
+        menu += '<button type="button" class="mp-gl-color-btn' + on + (taker ? ' taken' : '') + '" data-slot="' + slot + '" data-color="' + palHex + '" style="--swatch:' + palHex + '" title="' + wodMpEscapeHtml(tip) + '" aria-label="' + wodMpEscapeHtml(tip) + '"' + (taker ? ' disabled' : '') + '></button>';
     }
+    let mine = (typeof WodMultiplayer !== 'undefined' && (WodMultiplayer.api.slot | 0) === slot);
     return '<div class="mp-gl-color-wrap" data-slot="' + slot + '">' +
-        '<button type="button" class="mp-gl-color-trigger mp-gl-swatch mp-gl-swatch--lg" data-slot="' + slot + '" style="background:' + wodMpEscapeHtml(hex) + '" title="Choose faction color" aria-label="Choose faction color"></button>' +
-        '<div class="mp-gl-color-menu">' + menu + '</div></div>';
+        '<button type="button" class="mp-gl-color-trigger mp-gl-swatch mp-gl-swatch--lg" data-slot="' + slot + '" style="background:' + wodMpEscapeHtml(hex) + '" title="' + (mine ? 'Choose your colour' : 'Choose this seat\'s colour') + '" aria-label="' + (mine ? 'Choose your colour' : 'Choose this seat\'s colour') + '" aria-haspopup="true"></button>' +
+        '<div class="mp-gl-color-menu" role="menu"><p class="mp-gl-color-menu-head">' + (mine ? 'Your colour' : 'Seat colour') + ' <span>Greyed out: already taken</span></p>' + menu + '</div></div>';
 }
 function wodMpCloseLobbyColorMenus(exceptWrap) {
     let slotsEl = document.getElementById('mpGlSlots');
@@ -2603,12 +2614,16 @@ function wodMpRenderSeatCounters(which) {
     box.innerHTML = '<div class="mp-seatbar" aria-hidden="true">' + pips + '<span class="mp-seatbar-label">' + (c.humans + c.bots) + ' / ' + N + ' seats</span></div>' +
         '<div class="mp-seg-row"><span class="mp-seg-label">Players <small style="font-weight:400;opacity:.7">(with you)</small></span><div class="mp-seg" role="group" aria-label="Player seats">' +
         seg('h', c.humans, occupied, N, 1, N, 'players') + '</div></div>' +
-        '<div class="mp-seg-row"><span class="mp-seg-label">AI opponents</span><div class="mp-seg" role="group" aria-label="AI seats">' +
+        '<div class="mp-seg-row"><span class="mp-seg-label">AI <span class="mp-seg-long">opponents</span></span><div class="mp-seg" role="group" aria-label="AI seats">' +
         seg('b', c.bots, c.humans < 2 ? 1 : 0, N - c.humans, 0, N - 1, 'AI') + '</div></div>' +
         '<p class="mp-seg-note">' + note + '</p>';
+    // (in the lobby only the host changes the seats: a guest's counters show them, every button off)
+    const viewOnly = which === 'gl' && !(typeof WodMultiplayer !== 'undefined' && WodMultiplayer.api.isHost);
+    box.classList.toggle('mp-seat-counters--readonly', viewOnly);
+    if(viewOnly) box.querySelectorAll('.mp-seg-btn').forEach(btn => { btn.disabled = true; btn.setAttribute('aria-disabled', 'true'); });
     box.querySelectorAll('.mp-seg-btn').forEach(btn => {
         btn.onclick = () => {
-            if(btn.disabled) return;
+            if(btn.disabled || viewOnly) return;
             const n = parseInt(btn.getAttribute('data-n'), 10);
             let h = parseInt(hSel.value, 10) || 1, b = parseInt(bSel.value, 10) || 0;
             if(btn.getAttribute('data-kind') === 'h') h = n; else b = n;
@@ -3582,8 +3597,9 @@ function wodRefreshMapPreviewGeneratingUi() {
         wodSetElementDisabled(document.getElementById(id), on);
     }
     let slotsEl = document.getElementById('mpGlSlots');
-    // (a seat option locked for a rule of its own, as the last seat but one that may not close, stays locked)
-    if(slotsEl) slotsEl.querySelectorAll('select, button').forEach(el => wodSetElementDisabled(el, on || el.hasAttribute('data-locked')));
+    // (a seat option locked for a rule of its own, as the last seat but one that may not close, stays locked, and so
+    // does a colour another seat has: re-enabling it here after every map preview made taken colours clickable again)
+    if(slotsEl) slotsEl.querySelectorAll('select, button').forEach(el => wodSetElementDisabled(el, on || el.hasAttribute('data-locked') || el.classList.contains('taken')));
 }
 function wodMpRefreshLobbyMapPreviewAfterMetaChange(meta, opts) {
     opts = opts || {};
@@ -3789,6 +3805,12 @@ function wodMpApplyLaunchColorsFromHumans(meta, humanSlots) {
     for(let s of humanSlots) {
         let hex = mc[String(s)] || factionColors[s];
         if(hex && /^#[0-9A-Fa-f]{6}$/.test(hex)) factionColors[s] = hex;
+        // (two seats never start alike, even from a room whose relay let a duplicate through: the later seat takes
+        // the first free palette colour)
+        if(used.has(String(factionColors[s]).toLowerCase())) {
+            let free = WOD_MP_LOBBY_PALETTE.map(p => p[0]).find(h => !used.has(h.toLowerCase()));
+            if(free) factionColors[s] = free;
+        }
         used.add(String(factionColors[s]).toLowerCase());
     }
     for(let i = 1; i < factionColors.length; i++) {
@@ -3909,13 +3931,11 @@ function wodMpRenderGameLobbyScreen() {
     let hostAct = document.getElementById('mpGlHostActions');
     let guestW = document.getElementById('mpGlGuestWait');
     document.querySelectorAll('#mpGameLobbyScreen .mp-gl-host-only').forEach(el => { el.hidden = !api.isHost; });
-    if(api.isHost) {
-        if(hostAct) hostAct.classList.add('visible');
-        if(guestW) guestW.style.display = 'none';
-    } else {
-        if(hostAct) hostAct.classList.remove('visible');
-        if(guestW) guestW.style.display = '';
-    }
+    // (the seat counters sit in the Match settings tab for everyone: a guest sees them, greyed, and can't change them)
+    if(hostAct) hostAct.classList.add('visible');
+    let readonly = document.getElementById('mpGlSettingsReadonly');
+    if(readonly) readonly.hidden = !!api.isHost;
+    if(guestW) guestW.style.display = api.isHost ? 'none' : '';
 
     let slotsEl = document.getElementById('mpGlSlots');
     if(slotsEl) {
@@ -3943,8 +3963,10 @@ function wodMpRenderGameLobbyScreen() {
                 sub = 'Nobody plays this seat';
             }
             let myHex = pc[String(s)] || factionColors[s] || '#999999';
-            let colorCell = kind === 'closed' ? '<span class="mp-gl-swatch mp-gl-swatch--lg" style="background:transparent;border-style:dashed"></span>' :
+            // (an open seat has no colour until someone sits in it: the relay then gives them a free one)
+            let colorCell = kind === 'closed' || kind === 'open' ? '<span class="mp-gl-swatch mp-gl-swatch--lg" style="background:transparent;border-style:dashed" title="' + (kind === 'open' ? 'Colour chosen when a player joins' : 'Closed seat') + '"></span>' :
                 wodMpBuildColorPickerHtml(s, meta, WOD_MP_MAX_PLAYERS, myHex, api.isHost || (isOcc && mine));
+            if(kind === 'open') myHex = '#6b7280';
             let typeCell = '';
             // (the host picks a kind for any seat no player is sitting in; a player's seat is theirs until kicked)
             if(api.isHost && !isOcc) typeCell = wodMpSeatDropdownHtml(s, seatT, activeFactions);
@@ -3980,7 +4002,7 @@ function wodMpRenderGameLobbyScreen() {
             btn.onclick = () => wodMpOpenSeatInviteDlg(parseInt(btn.getAttribute('data-slot'), 10));
         });
     }
-    if(api.isHost) wodMpRenderSeatCounters('gl');
+    wodMpRenderSeatCounters('gl');
     if(api.isHost) wodMpQueryFriendPresence();
     else wodMpRenderGuestLobbyPreviewPlaceholder();
     let h2 = document.getElementById('mpGlHeading');

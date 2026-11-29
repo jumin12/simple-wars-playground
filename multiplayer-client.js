@@ -120,6 +120,8 @@
           // The newest build the relay knows (the date of the newest changelog entry it ships with). Older than the
           // oldest it allows (minBuild: normally the newest), this game may not host, join or queue until it updates.
           api.latestBuild = String(msg.latestBuild || '');
+          // (private chat only through a relay that keeps it private: an older one would send it to everyone)
+          api.chatPrivate = Array.isArray(msg.features) && msg.features.includes('chat_private');
           api.latestVersion = String(msg.latestVersion || '');
           {
             const mine = Date.parse(clientBuild()), need = Date.parse(msg.minBuild || '');
@@ -242,6 +244,19 @@
           break;
         case 'lobby_preview':
           emit('LobbyPreview', { fp: msg.fp || '', payload: msg.payload || null });
+          break;
+        // Room chat: preset lines by id (js/mp-chat.js turns them into emoji and phrases).
+        case 'chat':
+          emit('Chat', { slot: msg.slot | 0, name: String(msg.name || ''), id: String(msg.id || ''), at: +msg.at || Date.now(), to: msg.to | 0, toName: String(msg.toName || '') });
+          break;
+        case 'chat_gone':
+          emit('ChatGone', { to: msg.to | 0 });
+          break;
+        case 'chat_history':
+          emit('ChatHistory', { items: Array.isArray(msg.items) ? msg.items.slice(-20) : [] });
+          break;
+        case 'chat_slow':
+          emit('ChatSlow', {});
           break;
         case 'peer_joined':
         case 'peer_left':
@@ -505,6 +520,14 @@
     },
     sendLobbyColor(slot, color) {
       send({ t: 'lobby_color', slot: slot | 0, color: String(color || '').trim() });
+    },
+    /** A preset chat line (an emoji or phrase id from js/mp-chat.js) to everyone in the room. */
+    sendChat(id, to) {
+      // (to: a seat, for a private line; never sent to a relay that would show it to everyone)
+      const seat = to | 0;
+      if (seat && !api.chatPrivate) return false;
+      send(seat ? { t: 'chat', id: String(id || ''), to: seat } : { t: 'chat', id: String(id || '') });
+      return true;
     },
     sendLobbyProfile(payload) {
       const p = payload && typeof payload === 'object' ? payload : {};

@@ -1,0 +1,436 @@
+/* Multiplayer room chat (js/mp-chat.js): emoji and preset phrases, to everyone or privately to one player, in the
+   game lobby and during a match. Presets sit in one row that scrolls sideways with arrows, so the box never grows
+   past its place. */
+
+.mp-chat-emoji,
+.mp-chat-emoji-btn,
+.mp-chat-toggle span[aria-hidden] {
+    font-family: "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif;
+}
+
+/* ---- the lines ---- */
+.mp-chat-log,
+.mp-chat-feed {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+.mp-chat-line {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    min-height: 26px;
+    padding: 2px 0;
+    font-size: 13px;
+    line-height: 1.3;
+    color: #e8edf2;
+}
+.mp-chat-dot {
+    flex: 0 0 10px;
+    width: 10px;
+    height: 10px;
+    border-radius: 3px;
+    box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.35);
+}
+.mp-chat-who {
+    font-weight: 700;
+    color: #c9d6e2;
+    max-width: 160px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.mp-chat-line--mine .mp-chat-who { color: #f4c84a; }
+.mp-chat-emoji { font-size: 20px; line-height: 1; }
+.mp-chat-text { color: #f2f5f8; }
+/* a private line: a violet tag, and the line tinted so it stands out from what everyone sees */
+.mp-chat-private {
+    flex: 0 0 auto;
+    padding: 1px 6px;
+    border-radius: 999px;
+    background: rgba(155, 125, 230, 0.22);
+    border: 1px solid rgba(180, 155, 245, 0.55);
+    color: #d9ccff;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+}
+.mp-chat-log .mp-chat-line--private {
+    margin: 0 -6px;
+    padding: 2px 6px;
+    border-radius: 7px;
+    background: rgba(155, 125, 230, 0.1);
+}
+/* (in a log every line is one fixed height, so a log three lines tall shows exactly the last three) */
+.mp-chat-log .mp-chat-line,
+.mp-chat-log .mp-chat-empty {
+    box-sizing: border-box;
+    height: 28px;
+    min-height: 0;
+    white-space: nowrap;
+    overflow: hidden;
+}
+.mp-chat-empty {
+    font-size: 13px;
+    color: #8fa3b5;
+    padding: 4px 0;
+}
+.mp-chat-note {
+    margin: 6px 0 0;
+    font-size: 12px;
+    color: #f4c84a;
+}
+
+/* ---- the controls: To, Emoji / Phrases, mute ---- */
+.mp-chat-controls {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin: 8px 0 7px;
+    min-width: 0;
+}
+.mp-chat-to-wrap {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    flex: 1 1 auto;
+    min-width: 0;
+}
+.mp-chat-to-lbl {
+    flex: 0 0 auto;
+    font-size: 12px;
+    font-weight: 700;
+    color: #8fa3b5;
+}
+.mp-chat-to {
+    flex: 1 1 auto;
+    min-width: 0;
+    max-width: 180px;
+    height: 32px;
+    padding: 0 8px;
+    border-radius: 8px;
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    background: #16202b;
+    color: #e8edf2;
+    color-scheme: dark;
+    font: 500 13px "Segoe UI", Arial, sans-serif;
+    text-overflow: ellipsis;
+    cursor: pointer;
+}
+.mp-chat--private .mp-chat-to {
+    border-color: rgba(180, 155, 245, 0.75);
+    background: #211b33;
+    color: #e6dcff;
+}
+.mp-chat-tabs {
+    display: flex;
+    gap: 4px;
+    flex: 0 0 auto;
+    margin-left: auto;
+}
+.mp-chat-tab,
+.mp-chat-mute,
+.mp-chat-arrow {
+    height: 32px;
+    border-radius: 8px;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    background: rgba(255, 255, 255, 0.04);
+    color: #c9d6e2;
+    font: 600 13px "Segoe UI", Arial, sans-serif;
+    cursor: pointer;
+}
+.mp-chat-tab { padding: 0 11px; }
+.mp-chat-tab.active {
+    border-color: #d9a94c;
+    background: rgba(217, 169, 76, 0.16);
+    color: #fff3cf;
+}
+.mp-chat-mute {
+    flex: 0 0 auto;
+    padding: 0 9px;
+    font-weight: 500;
+    color: #8fa3b5;
+}
+.mp-chat-arrow svg { width: 16px; height: 16px; }
+.mp-chat-mute[aria-pressed="true"] { color: #f4c84a; border-color: rgba(244, 200, 74, 0.5); }
+.mp-chat-tab:hover,
+.mp-chat-mute:hover,
+.mp-chat-arrow:hover:not(:disabled) { color: #fff; border-color: rgba(255, 255, 255, 0.35); }
+
+/* ---- one row of presets, scrolled with the arrows (or the wheel, or a swipe) ---- */
+.mp-chat-strip {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    min-width: 0;
+}
+.mp-chat-arrow {
+    flex: 0 0 30px;
+    width: 30px;
+    height: 40px;
+    padding: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+.mp-chat-arrow:disabled { opacity: 0.3; cursor: default; }
+.mp-chat-strip--fits .mp-chat-arrow { visibility: hidden; }
+.mp-chat-track {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scroll-snap-type: x proximity;
+    scrollbar-width: none;
+    overscroll-behavior-x: contain;
+    padding: 1px 0;
+}
+.mp-chat-track::-webkit-scrollbar { display: none; }
+.mp-chat-emoji-btn {
+    flex: 0 0 40px;
+    width: 40px;
+    height: 40px;
+    border-radius: 8px;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    background: rgba(255, 255, 255, 0.05);
+    font-size: 21px;
+    line-height: 1;
+    cursor: pointer;
+    padding: 0;
+    scroll-snap-align: start;
+}
+.mp-chat-phrase-btn {
+    flex: 0 0 auto;
+    height: 34px;
+    padding: 0 11px;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    background: rgba(255, 255, 255, 0.05);
+    color: #e8edf2;
+    font: 500 13px "Segoe UI", Arial, sans-serif;
+    white-space: nowrap;
+    cursor: pointer;
+    scroll-snap-align: start;
+}
+.mp-chat-group {
+    flex: 0 0 auto;
+    padding: 0 2px 0 6px;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: #8fa3b5;
+    white-space: nowrap;
+    scroll-snap-align: start;
+}
+.mp-chat-group:first-child { padding-left: 0; }
+.mp-chat-emoji-btn:hover,
+.mp-chat-phrase-btn:hover,
+.mp-chat-emoji-btn:focus-visible,
+.mp-chat-phrase-btn:focus-visible {
+    border-color: #d9a94c;
+    background: rgba(217, 169, 76, 0.16);
+    outline: none;
+}
+.mp-chat--private .mp-chat-emoji-btn:hover,
+.mp-chat--private .mp-chat-phrase-btn:hover {
+    border-color: rgba(180, 155, 245, 0.8);
+    background: rgba(155, 125, 230, 0.18);
+}
+/* alone with AI seats: the presets are shown, greyed, until another player joins */
+.mp-chat-emoji-btn:disabled,
+.mp-chat-phrase-btn:disabled { opacity: 0.4; cursor: default; filter: grayscale(0.6); }
+.mp-chat-emoji-btn:active,
+.mp-chat-phrase-btn:active { transform: translateY(1px); }
+
+/* ---- the lobby: one panel under the seats, Chat and Match settings tabs. It sits at the foot of the players column
+   when there is room and is never over anything (pinned to the bottom it once hid the host's counters, and in the
+   stacked phone layout the seats). Both panes share one cell, so the panel keeps the taller one's height and doesn't
+   jump when the tab changes ---- */
+.mp-gl-panel {
+    flex: 0 0 auto;
+    margin-top: auto;
+    border-radius: 12px;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    background: #0d141d;
+    min-width: 0;
+    overflow: hidden;
+}
+.mp-gl-panel-tabs {
+    display: flex;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+.mp-gl-panel-tab {
+    flex: 1 1 0;
+    min-width: 0;
+    height: 38px;
+    padding: 0 10px;
+    border: 0;
+    background: transparent;
+    color: #8fa3b5;
+    font: 700 12px "Segoe UI", Arial, sans-serif;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    white-space: nowrap;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+}
+.mp-gl-panel-tab + .mp-gl-panel-tab { border-left: 1px solid rgba(255, 255, 255, 0.08); }
+.mp-gl-panel-tab:hover:not(.active) { color: #e8edf2; background: rgba(255, 255, 255, 0.03); }
+.mp-gl-panel-tab.active {
+    color: #f4c84a;
+    background: rgba(244, 200, 74, 0.07);
+    box-shadow: inset 0 -2px 0 #f4c84a;
+}
+.mp-gl-panel-tab:focus-visible { outline: 2px solid #d4af37; outline-offset: -3px; }
+/* (lines said while Match settings was open) */
+.mp-gl-panel-unread {
+    min-width: 18px;
+    height: 18px;
+    padding: 0 5px;
+    box-sizing: border-box;
+    border-radius: 999px;
+    background: #e74c3c;
+    color: #fff;
+    font-size: 11px;
+    line-height: 18px;
+    letter-spacing: 0;
+    text-align: center;
+}
+.mp-gl-panel-unread[hidden] { display: none; }
+.mp-gl-panel-body { display: grid; }
+.mp-gl-pane {
+    grid-area: 1 / 1;
+    min-width: 0;
+    padding: 9px 12px 11px;
+    box-sizing: border-box;
+}
+.mp-gl-pane--off { visibility: hidden; pointer-events: none; }
+.mp-chat--lobby {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "controls" "log" "note" "strip";
+    row-gap: 6px;
+}
+.mp-chat--lobby .mp-chat-picker { display: contents; }
+.mp-chat--lobby .mp-chat-controls { grid-area: controls; margin: 0; }
+.mp-chat--lobby .mp-chat-note { grid-area: note; margin: 0; }
+.mp-chat--lobby .mp-chat-strip { grid-area: strip; }
+.mp-chat--lobby .mp-chat-log {
+    grid-area: log;
+    height: 84px; /* exactly the last three lines (3 x 28 px); scroll up for the rest */
+    overflow-y: auto;
+    padding: 0 4px 0 0;
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+/* the Match settings pane: the seat counters, without the box they had of their own */
+#mpGlSettingsPane #mpGlHostActions {
+    display: flex;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+}
+#mpGlSettingsPane .mp-gl-layout-row { border-bottom: 0; padding-bottom: 0; }
+.mp-gl-settings-readonly {
+    margin: 10px 0 0;
+    font-size: 12px;
+    color: #8fa3b5;
+}
+/* (a guest's counters: the chosen counts stay bright, the rest dim; nothing to press) */
+.mp-seat-counters--readonly .mp-seg-btn,
+.mp-seat-counters--readonly .mp-seg-btn:disabled { cursor: default; opacity: 0.45; }
+.mp-seat-counters--readonly .mp-seg-btn.on,
+.mp-seat-counters--readonly .mp-seg-btn.on:disabled { opacity: 0.9; }
+
+/* ---- the match: a chat button with the latest lines above it (below it in the phone layout) ---- */
+.mp-chat-dock {
+    position: fixed;
+    left: 12px;
+    z-index: 30;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+    max-width: min(360px, calc(100vw - 24px));
+    pointer-events: none;
+}
+.mp-chat-dock[hidden] { display: none; }
+.mp-chat-dock--top { flex-direction: column-reverse; }
+.mp-chat-dock > * { pointer-events: auto; }
+.mp-chat-feed { display: flex; flex-direction: column; gap: 4px; pointer-events: none; max-width: 100%; }
+.mp-chat-dock--top .mp-chat-feed { flex-direction: column-reverse; }
+.mp-chat-feed .mp-chat-line {
+    padding: 4px 10px;
+    border-radius: 9px;
+    background: rgba(10, 16, 24, 0.86);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+    transition: opacity 0.25s linear;
+}
+.mp-chat-feed .mp-chat-line--private { border-color: rgba(180, 155, 245, 0.55); background: rgba(28, 22, 44, 0.9); }
+.mp-chat-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    min-height: 40px;
+    padding: 6px 14px 6px 10px;
+    border-radius: 10px;
+    border: 1px solid rgba(217, 169, 76, 0.55);
+    background: rgba(18, 26, 36, 0.94);
+    color: #f3dca5;
+    font: 600 13px "Segoe UI", Arial, sans-serif;
+    cursor: pointer;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+}
+.mp-chat-toggle span[aria-hidden] { font-size: 18px; line-height: 1; }
+.mp-chat-toggle:hover,
+.mp-chat-toggle.active { border-color: #f4c84a; color: #fff3cf; }
+.mp-chat-pop {
+    width: min(360px, calc(100vw - 24px));
+    box-sizing: border-box;
+    padding: 10px 12px 12px;
+    border-radius: 12px;
+    border: 1px solid rgba(217, 169, 76, 0.45);
+    background: rgba(12, 18, 26, 0.97);
+    box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5);
+}
+.mp-chat-pop[hidden] { display: none; }
+.mp-chat-pop .mp-chat-log {
+    max-height: 84px; /* exactly the last three lines (3 x 28 px); scroll up for the rest */
+    overflow-y: auto;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    padding-bottom: 0;
+}
+@media (max-width: 900px) {
+    .mp-chat-toggle-lbl { display: none; }
+    .mp-chat-toggle { padding: 6px 10px; min-width: 44px; min-height: 44px; justify-content: center; }
+}
+/* (a short two-column lobby: the same three lines of log, a little less padding around them) */
+@media (min-width: 841px) and (max-height: 800px) {
+    .mp-gl-pane { padding: 7px 10px 9px; }
+    .mp-gl-panel-tab { height: 34px; }
+    .mp-chat--lobby { row-gap: 5px; }
+    .mp-chat--lobby .mp-chat-emoji-btn { flex-basis: 36px; width: 36px; height: 36px; font-size: 19px; }
+    .mp-chat--lobby .mp-chat-arrow { height: 36px; }
+    .mp-chat--lobby .mp-chat-phrase-btn { height: 32px; }
+}
+/* (a narrow chat box: To takes its own line above the tabs. By the box's own width, not the screen's: two lobby columns
+   on a 900 px screen are as narrow as a phone) */
+.mp-chat--lobby,
+.mp-chat-pop { container: mpchat / inline-size; }
+@container mpchat (max-width: 325px) {
+    .mp-chat-controls { flex-wrap: wrap; }
+    .mp-chat-to-wrap { flex: 1 0 100%; }
+    .mp-chat-to { max-width: none; }
+    .mp-chat-tabs { margin-left: 0; }
+    .mp-chat-mute { margin-left: auto; }
+}
