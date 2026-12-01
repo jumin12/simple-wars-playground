@@ -181,20 +181,20 @@ function wodSkinShopCardId(skin) {
 }
 function wodShopPreviewColor(which) {
     let hex = which === 'player'
-        ? (gameData.shopPreviewPlayerColor || factionColors[1] || '#2ecc71')
-        : (gameData.shopPreviewAiColor || factionColors[2] || '#e74c3c');
-    return /^#[0-9A-Fa-f]{6}$/.test(hex) ? hex : (which === 'player' ? '#2ecc71' : '#e74c3c');
+        ? (gameData.shopPreviewPlayerColor || factionColors[1] || '#298e5c')
+        : (gameData.shopPreviewAiColor || factionColors[2] || '#ec2922');
+    return /^#[0-9A-Fa-f]{6}$/.test(hex) ? hex : (which === 'player' ? '#298e5c' : '#ec2922');
 }
 function wodEnsureShopPreviewColors() {
     if(!/^#[0-9A-Fa-f]{6}$/.test(gameData.shopPreviewPlayerColor || ''))
-        gameData.shopPreviewPlayerColor = factionColors[1] || '#2ecc71';
+        gameData.shopPreviewPlayerColor = factionColors[1] || '#298e5c';
     if(!/^#[0-9A-Fa-f]{6}$/.test(gameData.shopPreviewAiColor || ''))
-        gameData.shopPreviewAiColor = factionColors[2] || '#e74c3c';
+        gameData.shopPreviewAiColor = factionColors[2] || '#ec2922';
 }
 function syncShopColorSwatch(which) {
     wodEnsureShopPreviewColors();
     let sw = document.getElementById(which === 'player' ? 'shopColorSwatchPlayer' : 'shopColorSwatchAi');
-    if(sw) sw.style.background = wodShopPreviewColor(which);
+    if(sw) sw.style.background = wodShowColor(wodShopPreviewColor(which));
 }
 function closeShopColorMenus() {
     ['shopColorMenuPlayer', 'shopColorMenuAi'].forEach(mid => {
@@ -237,7 +237,7 @@ function buildShopColorMenu(which) {
         btn.className = 'shop-color-picker-option' + (row.value.toLowerCase() === cur.toLowerCase() ? ' active' : '');
         let dot = document.createElement('span');
         dot.className = 'shop-color-picker-swatch';
-        dot.style.background = row.value;
+        dot.style.background = wodShowColor(row.value);
         let txt = document.createElement('span');
         txt.textContent = row.label;
         btn.append(dot, txt);
@@ -322,7 +322,7 @@ function renderShopSkinThumbCanvas(cnv, skinId, previewColor) {
         tanks: 0,
         skinOverride: skinId, _skinPreview:true
     };
-    let col = previewColor || factionColors[1];
+    let col = wodShowColor(previewColor || factionColors[1]);
     ctx.translate(w / 2, h / 2);
     ctx.scale(m / 50, m / 50);
     let rDraw = 15;
@@ -352,7 +352,7 @@ function renderShopAncientCivPackPreview(cnv, packId, previewColor) {
     ctx.save();
     ctx.fillStyle = '#0f1823';
     ctx.fillRect(0, 0, w, h);
-    let col = previewColor || factionColors[1];
+    let col = wodShowColor(previewColor || factionColors[1]);
     let gap = Math.max(2, Math.round(w * 0.02));
     let halfW = (w - gap) / 2;
     let m = Math.min(halfW, h);

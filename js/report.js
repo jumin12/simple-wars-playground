@@ -194,7 +194,7 @@ function wodSummaryTeamResultHtml(team, lo, isMp, outcomeKind, ocEnd) {
 }
 function wodSummaryFactionRow(o, lo, isMp, outcomeKind, ocEnd, byO, extraClass) {
     let label = wodSummaryOwnerLabel(o, lo, isMp);
-    let col = factionColors[o] || '#999999';
+    let col = wodFactionColor(o) || '#999999';
     let inc = Math.max(0, Math.floor(byO[o] || 0));
     let cash = Math.floor(wodPlayerTreasury(o));
     let cls = extraClass ? (' class="' + extraClass + '"') : '';
@@ -231,7 +231,7 @@ function wodRenderEndScreenTeamTable(isMp, teams, hasAlliedTeam, lo, outcomeKind
         if(hasAlliedTeam) {
             let swatches = '';
             for(let i = 0; i < team.owners.length; i++) {
-                swatches += '<span class="cs-mp-swatch" style="background:' + (factionColors[team.owners[i]] || '#999999') + '"></span>';
+                swatches += '<span class="cs-mp-swatch" style="background:' + (wodFactionColor(team.owners[i]) || '#999999') + '"></span>';
             }
             rows += '<tr class="cs-team-banner"><td colspan="9"><div class="cs-team-banner-inner">' +
                 '<span class="cs-team-banner-name">Team ' + (ti + 1) + '</span>' +

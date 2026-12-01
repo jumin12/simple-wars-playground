@@ -528,10 +528,11 @@ function applyWodProfileToGame() {
     let as = (!p.aiUnitSkin || p.aiUnitSkin === 'default') ? 'nato' : p.aiUnitSkin;
     gameData.unitSkin = us;
     gameData.aiUnitSkin = as;
+    // (a colour picked from the old palette becomes its new one: js/core.js WOD_OLD_FACTION_COLORS)
     if(p.shopPreviewPlayerColor && /^#[0-9A-Fa-f]{6}$/.test(p.shopPreviewPlayerColor))
-        gameData.shopPreviewPlayerColor = p.shopPreviewPlayerColor;
+        gameData.shopPreviewPlayerColor = wodMigrateFactionColor(p.shopPreviewPlayerColor);
     if(p.shopPreviewAiColor && /^#[0-9A-Fa-f]{6}$/.test(p.shopPreviewAiColor))
-        gameData.shopPreviewAiColor = p.shopPreviewAiColor;
+        gameData.shopPreviewAiColor = wodMigrateFactionColor(p.shopPreviewAiColor);
     gameData.ownedUnitSkins = Object.assign({ nato: true }, p.ownedUnitSkins || {});
     gameData.ownedShopVisuals = Object.assign({}, p.ownedShopVisuals || {});
     gameData.supporterPack = !!p.supporterPack;
@@ -569,8 +570,8 @@ function flushGameProfileToWod() {
         gold: gameData.gold,
         unitSkin: gameData.unitSkin,
         aiUnitSkin: gameData.aiUnitSkin || 'nato',
-        shopPreviewPlayerColor: gameData.shopPreviewPlayerColor || '#2ecc71',
-        shopPreviewAiColor: gameData.shopPreviewAiColor || '#e74c3c',
+        shopPreviewPlayerColor: gameData.shopPreviewPlayerColor || '#298e5c',
+        shopPreviewAiColor: gameData.shopPreviewAiColor || '#ec2922',
         mpDisplayName: (wodProgress.profile && wodProgress.profile.mpDisplayName) || '',
         playerId: (wodProgress.profile && wodProgress.profile.playerId) || '',
         friends: Array.isArray(wodProgress.profile && wodProgress.profile.friends)

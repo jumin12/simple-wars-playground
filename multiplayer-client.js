@@ -122,6 +122,8 @@
           api.latestBuild = String(msg.latestBuild || '');
           // (private chat only through a relay that keeps it private: an older one would send it to everyone)
           api.chatPrivate = Array.isArray(msg.features) && msg.features.includes('chat_private');
+          // (ongoing matches can be watched through a relay that keeps watchers apart from the players)
+          api.canWatch = Array.isArray(msg.features) && msg.features.includes('watch');
           api.latestVersion = String(msg.latestVersion || '');
           {
             const mine = Date.parse(clientBuild()), need = Date.parse(msg.minBuild || '');
@@ -298,6 +300,35 @@
             lobbyName: msg.lobbyName || 'Game',
           });
           break;
+        // Watching an ongoing match (not as one of its players): api.watching holds its code; api.code stays empty.
+        case 'watch_match':
+          api.lastSeq = 0;
+          api.watching = String(msg.code || '');
+          api.code = '';
+          api.slot = 0;
+          api.isHost = false;
+          api.spectating = false;
+          api.connected = false;
+          if (joinResolve) {
+            joinResolve(api);
+            joinResolve = null;
+            joinReject = null;
+          }
+          emit('WatchMatch', {
+            code: api.watching,
+            lobbyName: msg.lobbyName || 'Game',
+            payload: msg.payload || null,
+            snap: msg.snap || null,
+            meta: msg.meta || {},
+            forfeitedSlots: Array.isArray(msg.forfeitedSlots) ? msg.forfeitedSlots : [],
+            watchers: msg.watchers | 0,
+          });
+          break;
+        case 'watch_ended':
+          api.watching = '';
+          api.lastSeq = 0;
+          emit('WatchEnded', { reason: String(msg.reason || '') });
+          break;
         case 'host_migrated':
           // (a new host numbers its snapshots from where it likes: one lower than the last of the old host's was
           // dropped as stale, and the game stood still for everyone left)
@@ -373,6 +404,8 @@
     ws.onclose = () => {
       if(ws!==socket)return;
       stopPing();
+      const wasWatching = api.watching;
+      api.watching = '';
       const keepSession = inActiveMatchSession();
       const prevCode = api.code;
       const prevSlot = api.slot;
@@ -388,6 +421,7 @@
       clearJoinHandlers(new Error('Disconnected'));
       clearCreateHandlers(new Error('Disconnected'));
       emit('Close', {
+        wasWatching,
         keepSession,
         code: keepSession ? prevCode : '',
         slot: keepSession ? prevSlot : 0,
@@ -594,6 +628,36 @@
       send({ t: 'kick_player', slot: slot | 0 });
     },
     forfeitMatch(options){send({t:'forfeit',spectate:!!options?.spectate,surrender:!!options?.surrender});if(options?.spectate){api.spectating=true;return;}api.spectating=false;api.code='';api.slot=0;api.isHost=false;api.connected=false;},
+    /** Watch an ongoing match (resolved when the relay sends it; rejected with the relay's reason). */
+    watchMatch(id, password) {
+      return new Promise((resolve, reject) => {
+        if (!ws || ws.readyState !== 1) {
+          reject(new Error('Not connected'));
+          return;
+        }
+        if (api.outdated) {
+          emit('Outdated', { latestVersion: api.latestVersion });
+          reject(Object.assign(new Error('Update Simple Wars to watch multiplayer matches.'), { code: 'outdated' }));
+          return;
+        }
+        joinResolve = resolve;
+        joinReject = reject;
+        // (the whole map comes with it: more time than a join)
+        setTimeout(() => {
+          if (joinReject === reject) {
+            joinReject(new Error('timeout'));
+            joinReject = null;
+            joinResolve = null;
+          }
+        }, 30000);
+        send({ t: 'watch_match', id: String(id || '').trim(), password: password || '' });
+      });
+    },
+    stopWatching() {
+      if (api.watching) send({ t: 'unwatch' });
+      api.watching = '';
+      api.lastSeq = 0;
+    },
     leaveLobby() {
       api.spectating=false;
       if (ws && ws.readyState === 1) send({ t: 'leave' });

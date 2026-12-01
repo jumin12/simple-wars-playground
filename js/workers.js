@@ -249,7 +249,7 @@ let gameData = {
     citySkin: 'classic',
     unitSkin: 'nato',
     aiUnitSkin: 'nato',
-    shopPreviewPlayerColor: '#2ecc71',
+    shopPreviewPlayerColor: '#298e5c',
     shopPreviewAiColor: '#e74c3c',
     ownedUnitSkins: { nato: true },
     ownedShopVisuals: {},

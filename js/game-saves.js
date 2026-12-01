@@ -64,6 +64,8 @@ function wodSaveEncode(root, opts) {
             const keys = [], vals = [];
             for(const key of Object.keys(v)) {
                 if(omit && omit.has(key)) continue;
+                // (a field holding undefined reads the same left out: units carry many, wodBlankUnit)
+                if(v[key] === undefined) continue;
                 const x = enc(v[key]);
                 if(x === SKIP) continue;
                 keys.push(key); vals.push(x);
@@ -91,10 +93,12 @@ function wodSaveEncode(root, opts) {
 function wodSaveDecode(data) {
     if(!data || !Array.isArray(data.objs) || !Array.isArray(data.shapes)) throw new Error('The save is damaged.');
     const { shapes, objs } = data, out = new Array(objs.length);
+    // (a unit comes back on the shared unit shape, wodBlankUnit: an object with a unit's identity, place and strength)
+    const unitShape = shapes.map(keys => Array.isArray(keys) && ['uid', 'type', 'owner', 'hp', 'maxHp', 'x', 'y'].every(k => keys.includes(k)));
     for(let i = 0; i < objs.length; i++) {
         const e = objs[i];
         switch(e && e[0]) {
-            case 0: out[i] = {}; break;
+            case 0: out[i] = unitShape[e[1]] && typeof wodBlankUnit === 'function' ? wodBlankUnit() : {}; break;
             case 1: out[i] = []; break;
             case 2: out[i] = new Map(); break;
             case 3: out[i] = new Set(); break;

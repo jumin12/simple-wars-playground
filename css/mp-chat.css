@@ -158,6 +158,65 @@
 .mp-chat-mute:hover,
 .mp-chat-arrow:hover:not(:disabled) { color: #fff; border-color: rgba(255, 255, 255, 0.35); }
 
+/* ---- the Mute menu: everyone else, or one player at a time ---- */
+.mp-chat-mute-wrap { position: relative; flex: 0 0 auto; }
+.mp-chat-mute[aria-expanded="true"] { border-color: #d9a94c; color: #fff3cf; }
+.mp-chat-mute-menu {
+    position: absolute;
+    right: 0;
+    top: calc(100% + 6px);
+    z-index: 20;
+    min-width: 190px;
+    max-width: 260px;
+    padding: 6px;
+    border-radius: 10px;
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    background: #121b26;
+    box-shadow: 0 10px 26px rgba(0, 0, 0, 0.5);
+}
+.mp-chat-mute-head,
+.mp-chat-mute-none {
+    margin: 2px 6px 6px;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: #8fa3b5;
+}
+.mp-chat-mute-none { text-transform: none; letter-spacing: 0; font-weight: 400; }
+.mp-chat-mute-item {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    width: 100%;
+    min-height: 34px;
+    padding: 0 8px;
+    border: 0;
+    border-radius: 7px;
+    background: transparent;
+    color: #e8edf2;
+    font: 500 13px "Segoe UI", Arial, sans-serif;
+    text-align: left;
+    cursor: pointer;
+}
+.mp-chat-mute-item:hover,
+.mp-chat-mute-item:focus-visible { background: rgba(255, 255, 255, 0.07); outline: none; }
+.mp-chat-mute-box {
+    flex: 0 0 16px;
+    width: 16px;
+    height: 16px;
+    border-radius: 4px;
+    border: 1.5px solid rgba(255, 255, 255, 0.4);
+    box-sizing: border-box;
+}
+.mp-chat-mute-item.on .mp-chat-mute-box {
+    border-color: #f4c84a;
+    background: #f4c84a url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.5 8.5l3 3 6-7' fill='none' stroke='%2314110a' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 12px no-repeat;
+}
+.mp-chat-mute-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* (the panel clips to its rounded corners; the menu may reach past them) */
+.mp-gl-panel:has(.mp-chat-mute-menu) { overflow: visible; }
+
 /* ---- one row of presets, scrolled with the arrows (or the wheel, or a swipe) ---- */
 .mp-chat-strip {
     display: flex;

@@ -1108,7 +1108,7 @@ window.WOD = {
     addAlliance: wodAddAlliance,
     removeAlliance: wodRemoveAlliance,
     drawEditorUnitAtScreen(ctx, canvasX, canvasY, pxPerWorld, unit) {
-        let uColor = unit.colorOverride || factionColors[unit.owner] || '#cccccc';
+        let uColor = unit.colorOverride || wodFactionColor(unit.owner) || '#cccccc';
         let ur = Math.max(8, (unit.radius || 10) * pxPerWorld);
         ctx.save();
         ctx.translate(canvasX, canvasY);
@@ -1152,7 +1152,7 @@ window.WOD = {
         ctx.save();
         ctx.translate(sx, sy);
         ctx.scale(pxPerWorld, pxPerWorld);
-        drawFortSticker(ctx, Object.assign({}, fort, { x: 0, y: 0 }), factionColors[fort.owner] || '#2ecc71', false, null);
+        drawFortSticker(ctx, Object.assign({}, fort, { x: 0, y: 0 }), wodFactionColor(fort.owner) || '#2ecc71', false, null);
         ctx.restore();
     },
     placeFortAtHex, placeHospitalAtHex, wodDrawHospital,
@@ -1198,6 +1198,7 @@ wodSyncAllPeriodSelects();
 wodApplyPeriodUiLabels();
 wireShowOrdersCheckbox();
 wireOrderArrowsPathfindingCheckbox();
+wireColorBlindCheckbox();
 wodSyncViewportAndCanvas();
 if (new URLSearchParams(window.location.search).get('autostart') === '1') {
     let bo = document.getElementById('wodBootOverlay');

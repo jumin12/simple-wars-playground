@@ -11,7 +11,7 @@ function wodDrawFogOverlay(ctx) {
     ctx.restore();
 }
 function wodDrawCityName(ctx,city,gfxLite) {
-    const text=city.name||'',color=city.owner===0?'#bdc3c7':factionColors[city.owner],font=gfxLite?'bold 12px Arial':'bold 16px Arial';
+    const text=city.name||'',color=city.owner===0?'#bdc3c7':wodFactionColor(city.owner),font=gfxLite?'bold 12px Arial':'bold 16px Arial';
     const scale=Math.min(4,Math.max(1,Math.ceil((window.devicePixelRatio||1)*(gameData.camera.zoom||1))));
     const key=JSON.stringify([text,color,font,scale]);let sprite=wodCityNameSpriteCache.get(key);
     if(!sprite){
@@ -105,7 +105,7 @@ function wodDrawCitiesLayer(ctx, view) {
             } else if(showCities && !gfxLite) {
                 ctx.beginPath();
                 ctx.arc(city.x, city.y - 10, 8, 0, Math.PI*2);
-                ctx.fillStyle = city.owner === 0 ? '#bdc3c7' : factionColors[city.owner];
+                ctx.fillStyle = city.owner === 0 ? '#bdc3c7' : wodFactionColor(city.owner);
                 ctx.fill();
                 ctx.strokeStyle = '#000'; ctx.lineWidth = 2; ctx.stroke();
             } else if(showCities && gfxLite && city.owner === 0) {
@@ -175,7 +175,7 @@ function wodDrawConstructionJobs(ctx, gfxLite) {
             if(!WOD_VISIBLE_BUILD_MODES.has(j.mode)) continue;
             if(fog && !gameData._spectator) { const h = getNearestHexToPoint(j.x, j.y); if(!h || !wodFogHexVisible(h)) continue; }
         }
-        const col = mine ? '#f1c40f' : (factionColors[j.owner] || '#bdc3c7');
+        const col = mine ? '#f1c40f' : (wodFactionColor(j.owner) || '#bdc3c7');
         if(j.mode === 'hospital') { ctx.save(); ctx.globalAlpha = .4; wodDrawHospital(ctx, j); ctx.restore(); }
         if(j.mode === 'bridge') {
             drawBridgeSticker(ctx, j, gfxLite, null, .35);
@@ -213,7 +213,7 @@ function wodDrawStructuresLayer(ctx, view) {
             let ftf = gameData.forts[fti];
             if(!wodFogCanSeeFort(ftf)) continue;
             if(wodCull && !wodInView(ftf.x, ftf.y, auraPad)) continue;
-            let fcol = factionColors[ftf.owner] || '#95a5a6';
+            let fcol = wodFactionColor(ftf.owner) || '#95a5a6';
             ctx.save();
             ctx.beginPath();
             ctx.arc(ftf.x, ftf.y, auraR, 0, Math.PI * 2);
@@ -295,7 +295,7 @@ function wodDrawUnitsLayer(ctx, view) {
             const bump = wodCombatBumpOffset(unit);
             ctx.translate(dp.x + (bump ? bump.x : 0), dp.y + (bump ? bump.y : 0));
 
-            let uColor = factionColors[unit.owner];
+            let uColor = wodFactionColor(unit.owner);
             let ur = wodCrowdedUnitMarkerRadius(unit);
 
             let spawnScale = 1;

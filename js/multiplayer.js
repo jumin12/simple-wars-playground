@@ -18,6 +18,12 @@ function wodSyncSpectatorUi() {
     document.getElementById('wodSpectateMatch')?.classList.toggle('hidden',!state||state.finished);
     const bar=document.getElementById('wodSpectatorBar');bar?.classList.toggle('hidden',!state?.active||state.finished);
     const remaining=document.getElementById('wodSpectatorRemaining');if(remaining)remaining.textContent=wodSpectatorSurvivors().length+' factions remain';
+    // (someone watching a match they are not in has no result of their own, and leaves rather than surrenders)
+    const watching=!!state?.watching,label=document.getElementById('wodSpectatorLabel');
+    document.body.classList.toggle('wod-watching',watching&&!state.finished);
+    if(label)label.textContent=watching?'Watching '+(gameData.mp?.watchName||'a match'):'Spectating';
+    document.getElementById('wodSpectatorResultBtn')?.classList.toggle('hidden',watching);
+    const leave=document.getElementById('wodEscSurrenderBtn');if(leave)leave.textContent=watching?'Stop watching':state?'Leave battle':'Surrender';
 }
 function wodSaveSpectatorReport() {
     if(!gameData.mp?.enabled||!gameData._spectator||gameData._restoringSpectator)return;
@@ -50,8 +56,17 @@ function wodFinishSpectating(winner) {
     const state=gameData._spectator;if(!state||state.finished)return;
     state.finished=true;gameData._campaignEnded=true;setGameSpeed(0,true);
     const name=winner?wodBattleOwnerLabel(winner):'The remaining factions';
-    document.getElementById('campaignSummarySub').textContent='Battle finished. '+name+' won. Your result was recorded when you left the battle.';
+    if(state.watching)wodMpShowWatchSummary(name+' won the battle.');
+    else document.getElementById('campaignSummarySub').textContent='Battle finished. '+name+' won. Your result was recorded when you left the battle.';
     wodSyncSpectatorUi();wodShowSpectatorResult();
+}
+/** The summary a watcher sees when the match is over: no result of their own, only how it ended. */
+function wodMpShowWatchSummary(line) {
+    document.getElementById('campaignSummaryTitle').textContent='Battle over';
+    document.getElementById('campaignSummarySub').textContent=line;
+    document.getElementById('campaignSummaryStats').innerHTML='';
+    const panel=document.getElementById('campaignSummaryPanel');panel?.classList.remove('campaign-summary--victory','campaign-summary--defeat');
+    document.getElementById('wodNextPackStage')?.classList.add('hidden');
 }
 function wodCheckSpectatorEnd() {
     if(!gameData._spectator||gameData._spectator.finished)return;
@@ -209,6 +224,10 @@ async function wodMpReconnectToMatch(sess, attempt) {
 }
 function wodMpLeaveActiveMatch() {
     if(!gameData.mp || !gameData.mp.enabled || gameState !== 'PLAYING') return false;
+    if(gameData.mp.watching) {
+        try { if(typeof WodMultiplayer !== 'undefined' && WodMultiplayer.stopWatching) WodMultiplayer.stopWatching(); } catch(e) { console.warn(e); }
+        return true;
+    }
     if(gameData._lifetimeMatch&&!gameData._lifetimeMatch.mpOutcomeRecorded) {
         gameData._lifetimeMatch.mpOutcomeRecorded=true;wodMpRecordLocalMultiplayerOutcome('lost');
     }
@@ -354,7 +373,8 @@ function wodNetUnpackEntity(d) {
     return d;
 }
 function wodEntityFromNet(d) {
-    let u = Object.assign({}, d);
+    // (on the shared unit shape, wodBlankUnit)
+    let u = Object.assign(wodBlankUnit(), d);
     if(d.cargo)u.cargo=wodEntityFromNet(d.cargo);
     if(d.target) u.target = Object.assign({}, d.target);
     if(d.orderTarget) u.orderTarget = Object.assign({}, d.orderTarget);
@@ -722,6 +742,7 @@ function wodMpRefreshSyncOverlay() {
 }
 function wodMpFinalizeMatchStart() {
     if(!gameData.mp || !gameData.mp.enabled) return;
+    if(gameData.mp.watching) { gameData.mp.allReady = true; return; }
     if(gameData._campaignEnded||gameData._spectator?.finished)return;
     gameData.mp.allReady = true;gameData.menuAttractMode=false;gameData._campaignEnded=false;
     wodBeginLifetimeMatch();
@@ -1423,7 +1444,7 @@ function wodMpLobbyEffectiveSlotColor(meta, slot) {
     let pc = (meta && meta.playerColors) || {};
     let hex = pc[String(slot)];
     if(hex && /^#[0-9A-Fa-f]{6}$/.test(String(hex))) return String(hex).toLowerCase();
-    let defaults = ['#2ecc71', '#e74c3c', '#9b59b6', '#e67e22', '#3498db', '#f1c40f'];
+    let defaults = ['#298e5c', '#ec2922', '#935be1', '#ef9d39', '#4cb2e6', '#feed34'];
     if(slot >= 1 && slot <= defaults.length) return defaults[slot - 1].toLowerCase();
     return '';
 }
@@ -1677,7 +1698,7 @@ function wodMpCloseStatsDetailDlg() {
 function wodMpBuildColorPickerHtml(slot, meta, maxH, currentHex, canEdit) {
     let hex = String(currentHex || '#999999');
     if(!canEdit)
-        return '<span class="mp-gl-swatch mp-gl-swatch--lg" style="background:' + wodMpEscapeHtml(hex) + '" title="Faction color"></span>';
+        return '<span class="mp-gl-swatch mp-gl-swatch--lg" style="background:' + wodMpEscapeHtml(wodShowColor(hex)) + '" title="Faction color"></span>';
     let menu = '';
     for(let i = 0; i < WOD_MP_LOBBY_PALETTE.length; i++) {
         let palHex = WOD_MP_LOBBY_PALETTE[i][0];
@@ -1686,11 +1707,11 @@ function wodMpBuildColorPickerHtml(slot, meta, maxH, currentHex, canEdit) {
         let taker = wodMpLobbyColorTaker(meta, slot, palHex, maxH);
         let tip = taker ? lab + ' · taken by ' + wodMpDisplayNameForSlot(taker, { meta }) : lab;
         let on = hex.toLowerCase() === palHex.toLowerCase() ? ' active' : '';
-        menu += '<button type="button" class="mp-gl-color-btn' + on + (taker ? ' taken' : '') + '" data-slot="' + slot + '" data-color="' + palHex + '" style="--swatch:' + palHex + '" title="' + wodMpEscapeHtml(tip) + '" aria-label="' + wodMpEscapeHtml(tip) + '"' + (taker ? ' disabled' : '') + '></button>';
+        menu += '<button type="button" class="mp-gl-color-btn' + on + (taker ? ' taken' : '') + '" data-slot="' + slot + '" data-color="' + palHex + '" style="--swatch:' + wodShowColor(palHex) + '" title="' + wodMpEscapeHtml(tip) + '" aria-label="' + wodMpEscapeHtml(tip) + '"' + (taker ? ' disabled' : '') + '></button>';
     }
     let mine = (typeof WodMultiplayer !== 'undefined' && (WodMultiplayer.api.slot | 0) === slot);
     return '<div class="mp-gl-color-wrap" data-slot="' + slot + '">' +
-        '<button type="button" class="mp-gl-color-trigger mp-gl-swatch mp-gl-swatch--lg" data-slot="' + slot + '" style="background:' + wodMpEscapeHtml(hex) + '" title="' + (mine ? 'Choose your colour' : 'Choose this seat\'s colour') + '" aria-label="' + (mine ? 'Choose your colour' : 'Choose this seat\'s colour') + '" aria-haspopup="true"></button>' +
+        '<button type="button" class="mp-gl-color-trigger mp-gl-swatch mp-gl-swatch--lg" data-slot="' + slot + '" style="background:' + wodMpEscapeHtml(wodShowColor(hex)) + '" title="' + (mine ? 'Choose your colour' : 'Choose this seat\'s colour') + '" aria-label="' + (mine ? 'Choose your colour' : 'Choose this seat\'s colour') + '" aria-haspopup="true"></button>' +
         '<div class="mp-gl-color-menu" role="menu"><p class="mp-gl-color-menu-head">' + (mine ? 'Your colour' : 'Seat colour') + ' <span>Greyed out: already taken</span></p>' + menu + '</div></div>';
 }
 function wodMpCloseLobbyColorMenus(exceptWrap) {
@@ -2452,7 +2473,7 @@ function wodMpOpenPlayerProfileDlg(slot) {
         '<canvas id="mpDlgProfileSkin" width="64" height="64" aria-hidden="true"></canvas>' +
         '<div class="mp-profile-view-stats">' +
         '<div><strong>Seat</strong> ' + slot + ' · ' + wodMpEscapeHtml(roleLabel) + '</div>' +
-        (seatT !== 'closed' ? '<div style="margin-top:6px"><strong>Color</strong> <span class="mp-gl-swatch" style="background:' + wodMpEscapeHtml(col) + ';vertical-align:middle;margin-right:6px"></span>' + wodMpEscapeHtml(col || '—') + '</div>' : '') +
+        (seatT !== 'closed' ? '<div style="margin-top:6px"><strong>Color</strong> <span class="mp-gl-swatch" style="background:' + wodMpEscapeHtml(wodShowColor(col)) + ';vertical-align:middle;margin-right:6px"></span>' + wodMpEscapeHtml(col || '—') + '</div>' : '') +
         '<div style="margin-top:6px"><strong>Light unit skin</strong> ' + wodMpEscapeHtml(skinLab) + '</div>' +
         (pp.playerId ? '<div style="margin-top:6px;font-size:12px;opacity:0.82"><strong>Player ID</strong> ' + wodMpEscapeHtml(pp.playerId) + '</div>' : '') +
         statsHtml +
@@ -3979,7 +4000,7 @@ function wodMpRenderGameLobbyScreen() {
                 extra += '<button type="button" class="mp-gl-icon-btn mp-gl-icon-btn--kick mp-gl-kick" data-slot="' + s + '" title="Remove this player from the lobby">' + WOD_MP_SEAT_ICONS.kick + 'Kick</button>';
             else if(api.isHost && kind === 'open')
                 extra += '<button type="button" class="mp-gl-icon-btn mp-gl-icon-btn--invite mp-gl-invite" data-slot="' + s + '" title="Invite a friend to this seat">' + WOD_MP_SEAT_ICONS.invite + 'Invite</button>';
-            html += '<div class="mp-gl-seat mp-gl-seat--' + kind + '" data-slot="' + s + '" style="--seat:' + wodMpEscapeHtml(kind === 'closed' ? '#6b7280' : myHex) + '">' +
+            html += '<div class="mp-gl-seat mp-gl-seat--' + kind + '" data-slot="' + s + '" style="--seat:' + wodMpEscapeHtml(kind === 'closed' ? '#6b7280' : wodShowColor(myHex)) + '">' +
                 '<div class="mp-gl-seat-color">' + colorCell + '</div>' +
                 '<div class="mp-gl-seat-main"><div class="mp-gl-seat-name"><span class="mp-gl-seat-text">' + name + '</span>' + tags + '</div>' +
                 '<div class="mp-gl-seat-sub">Seat ' + s + ' · ' + sub + '</div></div>' +
@@ -4153,6 +4174,8 @@ function wodMpRenderLobbyList(lobbies) {
         el.querySelector('.mp-lobby-show-all').onclick = () => { wodMpLobbyFilter = 'all'; wodMpRenderLobbyList(wodMpLastLobbies); };
         return;
     }
+    // (a relay that keeps watchers apart from players says so; an older one is never asked)
+    const canWatch = typeof WodMultiplayer !== 'undefined' && !!WodMultiplayer.api.canWatch;
     const row = l => {
         let meta = l.meta || {};
         let inProgress = wodMpLobbyInProgress(l);
@@ -4177,10 +4200,14 @@ function wodMpRenderLobbyList(lobbies) {
             joinPart = '<span style="font-size:12px;opacity:0.85">' + (selfNm ? (wodMpEscapeHtml(selfNm) + ' — you\'re in this lobby') : 'You\'re in this lobby') + '</span>';
         else if(!inProgress)
             joinPart = '<button type="button" class="build-btn mp-join-btn" data-id="' + wodMpEscapeHtml(l.id) + '" data-locked="' + (l.locked ? '1' : '0') + '">Join</button>';
+        else if(canWatch && l.watchable)
+            joinPart = '<button type="button" class="build-btn mp-watch-btn" data-id="' + wodMpEscapeHtml(l.id) + '" data-locked="' + (l.locked ? '1' : '0') + '" title="Watch this match: you see the whole map and can\'t give orders or chat">Watch</button>';
+        else if(canWatch && (l.players | 0) > 0)
+            joinPart = '<span style="font-size:12px;opacity:0.65">Watchers full</span>';
         else
             joinPart = '<span style="font-size:12px;opacity:0.65">In progress</span>';
         let count = inProgress
-            ? [(l.players | 0) + ' online', (l.disconnectedCount | 0) ? (l.disconnectedCount | 0) + ' dropped out' : ''].filter(Boolean).join(' · ')
+            ? [(l.players | 0) + ' online', (l.disconnectedCount | 0) ? (l.disconnectedCount | 0) + ' dropped out' : '', (l.watchers | 0) ? (l.watchers | 0) + ' watching' : ''].filter(Boolean).join(' · ')
             : ((l.players | 0) + ' / ' + (l.max || WOD_MP_MAX_PLAYERS) + ' players');
         return '<div class="' + rowClass + '" data-lobby-id="' + wodMpEscapeHtml(l.id) + '">' +
             '<div class="mp-lobby-info">' +
@@ -4202,6 +4229,157 @@ function wodMpRenderLobbyList(lobbies) {
             rejoin: btn.classList.contains('mp-rejoin-btn')
         });
     });
+    el.querySelectorAll('.mp-watch-btn').forEach(btn => {
+        btn.onclick = () => wodMpWatchFromList(btn.getAttribute('data-id'), btn.getAttribute('data-locked') === '1');
+    });
+}
+/** Watch an ongoing match from the game browser (a password first, if the match has one). */
+async function wodMpWatchFromList(id, locked) {
+    const st = document.getElementById('mpStatus');
+    if(!wodMpRequireRegisteredDisplayName('watching a match')) return;
+    await wodMpEnsureConnected();
+    if(typeof WodMultiplayer === 'undefined' || !WodMultiplayer.api.socketOpen || !WodMultiplayer.watchMatch) {
+        if(st) st.textContent = 'Could not reach multiplayer server.';
+        return;
+    }
+    // (watching leaves the lobby this player is in: asked first)
+    if(WodMultiplayer.api.code && !(await wodShowConfirmDialog({ title: 'Leave your lobby?', body: 'Watching a match takes you out of the lobby you are in.', confirmLabel: 'Leave and watch' }))) return;
+    let password = '', ask = !!locked, error = '';
+    for(let attempt = 0; attempt < 5; attempt++) {
+        if(ask) {
+            const value = await wodShowNameInputDialog({ title: 'Private match', label: 'Match password', hint: error || 'Enter the password set by the host.', confirmLabel: 'Watch', inputType: 'password', maxLength: 80, requireNonEmpty: 'Enter the match password.' });
+            if(value == null) return;
+            password = value;
+        }
+        try {
+            if(st) st.textContent = 'Loading the match…';
+            await WodMultiplayer.watchMatch(id, password);
+            return;
+        } catch(e) {
+            if(['password_required', 'wrong_password'].includes(e.code)) { ask = true; error = 'That password did not match. Try again.'; continue; }
+            const m = e && e.message === 'timeout' ? 'The match took too long to load. Try again.' : (e && e.message) || 'Could not watch that match.';
+            if(st) st.textContent = m;
+            showNotification(m);
+            return;
+        }
+    }
+    showNotification('Too many password attempts. Try watching again.');
+}
+
+// Watching an ongoing match (Watch in the game browser). The match loads as a rejoin does, as nobody's faction (seat
+// WOD_MP_WATCH_SLOT, which no faction has): the whole map in view, as the defeated see it, with no orders, no chat, no
+// result and no stats. Nothing is sent to the room; the relay keeps watchers out of it (server/index.js, room.watchers).
+const WOD_MP_WATCH_SLOT = 99;
+function wodMpHandleWatchMatch(ev) {
+    const d = ev && ev.detail;
+    if(!d || !d.payload || typeof WodMultiplayer === 'undefined') return;
+    void (async function() {
+        const gen = ++_wodMpLoadGen;
+        wodMpAbortLobbyPreviewJobs();
+        const pl = d.payload;
+        const conn = Array.isArray(pl.connectedSlots) ? pl.connectedSlots.slice() : (pl.humanSlots || [1]).slice();
+        const maxL = wodMpClampLobbyCap(pl.maxLobbySlots != null ? pl.maxLobbySlots : WOD_MP_MAX_PLAYERS);
+        const seatTypes = pl.seatTypes || [];
+        const factions = (pl.factionSlots && pl.factionSlots.length) ? pl.factionSlots.slice() : wodMpGetLobbyFactionSlotsFromMeta({ maxHumans: maxL, seatTypes });
+        gameData.mp = {
+            enabled: true,
+            isHost: false,
+            watching: true,
+            watchCode: d.code,
+            watchName: d.lobbyName || 'Game',
+            localSlot: WOD_MP_WATCH_SLOT,
+            humanSlots: pl.humanSlots || factions.slice(),
+            factionSlots: factions,
+            connectedSlots: conn,
+            seatTypes,
+            maxLobbySlots: maxL,
+            eliminatedSlots: [],
+            allReady: false,
+            expectedReady: [],
+            readySlots: {},
+            playerPublic: (pl.playerPublic && typeof pl.playerPublic === 'object') ? Object.assign({}, pl.playerPublic) : {}
+        };
+        window.wodMpRoomMeta = d.meta && typeof d.meta === 'object' ? d.meta : {};
+        if(pl.aiCount != null) gameData.aiCount = pl.aiCount;
+        gameState = 'PLAYING';
+        hidePanels();
+        pauseMenuBackgroundBattle();
+        wodPrepareForNewMatch({ keepMp: true });
+        wodClearLiveMapForNewMatch();
+        UI.mainMenu.classList.add('hidden');
+        UI.panels.forEach(p => p.classList.add('hidden'));
+        UI.escMenu.classList.add('hidden');
+        UI.inGameUI.style.display = 'block';
+        UI.canvas.style.display = 'block';
+        if(window.wodMusic) {
+            try { window.wodMusic.bindUi(); window.wodMusic.start(); } catch(e) { console.warn(e); }
+        }
+        wodSetMpMatchUiFlag(true);
+        wodResetMobileHud();
+        wodMpEnsureDefaultMatchLayers();
+        gameData.selection = [];
+        setGameSpeed(0, true);
+        wodMatchLoadBegin('Joining as a watcher', pl.mapSize || window.wodMpRoomMeta.mapSize);
+        await wodMatchLoadStep('mp-load', 2, 70, 'Loading the match', 1.5);
+        try {
+            await wodMpApplyMatchStartPayload(pl, { asyncHexes: true, resumeMatch: true, gen });
+            if(gen !== _wodMpLoadGen) return;
+            if(!gameData.hexList || !gameData.hexList.length) throw new Error('The match map was empty');
+        } catch(err) {
+            console.error(err);
+            wodMpWatchLoadFailed();
+            return;
+        }
+        // (a finished record stands in for this player's own: nothing of the match is counted for them)
+        gameData._lifetimeMatch = { mode: 'multiplayer', finished: true, mpOutcomeRecorded: true, outcome: 'watch', applied: {} };
+        gameData.mp.allReady = true;
+        gameData._campaignEnded = false;
+        gameData._spectator = { active: true, finished: false, outcome: 'watch', slot: WOD_MP_WATCH_SLOT, watching: true };
+        wodMpApplyDeferredSnapshot(d.snap && d.snap.payload);
+        await wodWarmMatchForPlay(70, 99, { frames: false });
+        if(gen !== _wodMpLoadGen) return;
+        await wodMatchLoadEnd();
+        wodMpRefreshSyncOverlay();
+        if(!gameData._spectator || !gameData._spectator.finished) setGameSpeed(1, true);
+        wodMpRefreshMatchViewportAndTerrain();
+        wodTerrainBakeNextMs = 0;
+        lastTime = performance.now();
+        if(animationFrameId) cancelAnimationFrame(animationFrameId);
+        gameLoop(lastTime);
+        requestAnimationFrame(() => draw());
+        wodSyncDesktopLayersPanelExpanded();
+        syncInGameLayerToolbar();
+        wodApplyPlayViewportLock(true);
+        gameData._fogCanvasDirty = true;
+        gameData._fogVisionTimer = 1;
+        wodSyncSpectatorUi();
+        wodFrameSpectatorBattle();
+        if(gameData._spectator && !gameData._spectator.finished)
+            showNotification('Watching ' + (d.lobbyName || 'the match') + '. You see the whole map; Exit leaves at any time.');
+    })();
+}
+/** A watched match that could not load: back to the menu, saying why. */
+function wodMpWatchLoadFailed() {
+    try { if(typeof WodMultiplayer !== 'undefined' && WodMultiplayer.stopWatching) WodMultiplayer.stopWatching(); } catch(e) { console.warn(e); }
+    gameData.mp = null;
+    gameData._spectator = null;
+    try { wodMatchLoadHide(); } catch(e) { console.warn(e); }
+    try { wodSetMpMatchUiFlag(false); } catch(e) { console.warn(e); }
+    gameState = 'MENU';
+    try { returnToMenu(); } catch(e) { console.warn(e); }
+    showNotification('Could not load that match.');
+}
+/** The watched match is over for this watcher: its room closed, or the connection to it was lost. */
+function wodMpWatchEnded(reason) {
+    if(!gameData.mp || !gameData.mp.watching || gameState !== 'PLAYING') return;
+    const state = gameData._spectator;
+    if(!state || state.finished) return;
+    state.finished = true;
+    gameData._campaignEnded = true;
+    setGameSpeed(0, true);
+    wodMpShowWatchSummary(reason === 'lost' ? 'The connection to the match was lost.' : 'The match has ended: its players have left.');
+    wodSyncSpectatorUi();
+    wodShowSpectatorResult();
 }
 async function wodMpJoinWithPassword(id,locked,opts={}) {
     let password='',ask=!!locked,error='';
@@ -4369,6 +4547,7 @@ function wodMpInitGlobalHandlers() {
     addEventListener('wod-mp-Close', (ev) => {
         let d = ev && ev.detail;
         let sess = window._wodMpSession;
+        if(gameData.mp && gameData.mp.watching && gameState === 'PLAYING') wodMpWatchEnded('lost');
         if(sess && sess.inMatch && gameState === 'PLAYING' && gameData.mp && gameData.mp.enabled) {
             wodMpFlushStatsToServer();
             showNotification('Connection lost — reconnecting…');
@@ -4379,7 +4558,7 @@ function wodMpInitGlobalHandlers() {
             void wodMpReconnectToMatch(sess, 0);
             return;
         }
-        if(gameState === 'PLAYING' && gameData.mp && gameData.mp.enabled) return;
+        if(gameState === 'PLAYING' && gameData.mp && gameData.mp.enabled && !gameData.mp.watching) return;
         window.wodMpRoomMeta = {};
         _wodMpGuestLobbyPreviewFp = ''; _wodMpGuestLobbyPreviewPayload = null;
         if(typeof wodMpClearLobbyPreviewDedupeState === 'function') wodMpClearLobbyPreviewDedupeState();
@@ -5434,6 +5613,8 @@ function wodMpWireNetworkEvents() {
         }
     });
     addEventListener('wod-mp-RejoinMatch', (ev) => wodMpOnRejoinMatch(ev));
+    addEventListener('wod-mp-WatchMatch', (ev) => wodMpHandleWatchMatch(ev));
+    addEventListener('wod-mp-WatchEnded', (ev) => wodMpWatchEnded((ev.detail && ev.detail.reason) || 'ended'));
     addEventListener('wod-mp-LeftLobby', () => {
         window.wodMpRoomMeta = {};
         _wodMpGuestLobbyPreviewFp = ''; _wodMpGuestLobbyPreviewPayload = null;
@@ -5455,6 +5636,7 @@ function wodMpWireNetworkEvents() {
     addEventListener('wod-mp-HostMigrated', (ev) => {
         if(typeof WodMultiplayer === 'undefined') return;
         let d = ev && ev.detail;
+        if(gameData.mp && gameData.mp.watching) return;
         let isHost = !!(d && d.isHost) || !!WodMultiplayer.api.isHost;
         if(gameData && gameData.mp && gameData.mp.enabled) {
             gameData.mp.isHost = isHost;

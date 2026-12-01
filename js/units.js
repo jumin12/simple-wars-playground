@@ -394,7 +394,7 @@ function fillHelpEffectsGuide() {
     document.querySelectorAll('.wod-help-effects-mount').forEach(function(el) { el.innerHTML = html; });
 }
 function renderHelpEffectCards() {
-    let col = factionColors[1] || '#2ecc71';
+    let col = wodFactionColor(1) || '#2ecc71';
     for(let e of WOD_HELP_EFFECT_ENTRIES) {
         for(let canvas of document.querySelectorAll('canvas[data-help-fx-canvas="' + e.id + '"]')) {
             if(!canvas.getContext) continue;

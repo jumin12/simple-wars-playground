@@ -10,7 +10,7 @@
     <link rel="apple-touch-icon" href="branding/favicon-192.png">
     <link rel="stylesheet" href="css/game.css?v=328907ecab">
     <link rel="stylesheet" href="css/tutorial.css?v=d1604bd866">
-    <link rel="stylesheet" href="css/mp-chat.css?v=4a4d05212a">
+    <link rel="stylesheet" href="css/mp-chat.css?v=b6607a75c0">
     <link rel="stylesheet" href="css/clans.css?v=abceae4b6c">
     <link rel="stylesheet" href="css/admin.css?v=2efb1e4224">
     <link rel="stylesheet" href="css/saves.css?v=75b8b98e34">
@@ -372,14 +372,14 @@
                                 <span class="wod-setup-colorpick">
                                     <span class="wod-setup-swatch" id="setupPlayerColorSwatch" aria-hidden="true"></span>
                                     <select id="setupPlayerColor">
-                                        <option value="#2ecc71" selected>Green</option>
-                                        <option value="#3498db">Blue</option>
-                                        <option value="#e74c3c">Red</option>
-                                        <option value="#9b59b6">Purple</option>
-                                        <option value="#e67e22">Orange</option>
-                                        <option value="#f1c40f">Yellow</option>
-                                        <option value="#1abc9c">Teal</option>
-                                        <option value="#ecf0f1">Light gray</option>
+                                        <option value="#298e5c" selected>Green</option>
+                                        <option value="#4cb2e6">Blue</option>
+                                        <option value="#ec2922">Red</option>
+                                        <option value="#935be1">Purple</option>
+                                        <option value="#ef9d39">Orange</option>
+                                        <option value="#feed34">Yellow</option>
+                                        <option value="#f65a9b">Pink</option>
+                                        <option value="#f2f2f2">White</option>
                                     </select>
                                 </span>
                             </div>
@@ -753,14 +753,14 @@
                 </div>
                 <div class="setup-row"><label>Your faction color</label>
                     <select id="mpCfgPlayerColor" style="flex:1">
-                        <option value="#2ecc71" selected>Green</option>
-                        <option value="#3498db">Blue</option>
-                        <option value="#e74c3c">Red</option>
-                        <option value="#9b59b6">Purple</option>
-                        <option value="#e67e22">Orange</option>
-                        <option value="#f1c40f">Yellow</option>
-                        <option value="#1abc9c">Teal</option>
-                        <option value="#ecf0f1">Light gray</option>
+                        <option value="#298e5c" selected>Green</option>
+                        <option value="#4cb2e6">Blue</option>
+                        <option value="#ec2922">Red</option>
+                        <option value="#935be1">Purple</option>
+                        <option value="#ef9d39">Orange</option>
+                        <option value="#feed34">Yellow</option>
+                        <option value="#f65a9b">Pink</option>
+                        <option value="#f2f2f2">White</option>
                     </select>
                 </div>
                 <div class="mp-host-dlg-actions">
@@ -1843,6 +1843,13 @@
                     </label>
                 </div>
                 <div class="settings-section">
+                    <h3 style="color:#4cb2e6;margin-top:0;">Accessibility</h3>
+                    <label style="display:flex;align-items:flex-start;gap:10px;cursor:pointer;max-width:520px;">
+                        <input type="checkbox" id="optColorBlind" class="opt-color-blind-sync" style="margin-top:3px;" />
+                        <span>Colour-blind colours: draw every side in colours chosen to stay apart for red-green and blue-yellow colour blindness. Only your screen changes; other players keep their own setting.</span>
+                    </label>
+                </div>
+                <div class="settings-section">
                     <h3 style="color:#f1c40f;margin-top:0;">Sound</h3>
                     <p style="margin:0 0 8px 0;">Classical playlist (main menu and in-match). Pick a track to jump there — playback continues down the list afterward. Saved in this browser.</p>
                     <label style="display:flex;align-items:center;gap:10px;max-width:420px;">
@@ -2358,7 +2365,7 @@
                     <button class="menu-btn" id="wodEscSaveBtn" onclick="wodOpenGameSavesFromGame()">Saved games</button>
                     <button class="menu-btn" onclick="showEscSection('helpSection')">Help</button>
                     <button class="menu-btn" onclick="showEscSection('settingsSection')">Settings</button>
-                    <button class="menu-btn danger-btn" onclick="confirmSurrender()">Surrender</button>
+                    <button class="menu-btn danger-btn" id="wodEscSurrenderBtn" onclick="confirmSurrender()">Surrender</button>
                 </div>
                 <div id="helpSection" class="esc-section esc-help-panel">
                     <div id="escFullHelpGuide" class="esc-full-help-guide"></div>
@@ -2431,8 +2438,8 @@
         </div>
     </div>
 
-    <div id="wodSpectatorBar" class="hidden" role="status"><span>Spectating · <strong id="wodSpectatorRemaining"></strong></span><button type="button" onclick="wodFrameSpectatorBattle()">View battle</button><button type="button" onclick="wodShowSpectatorResult()">Your result</button><button type="button" onclick="dismissCampaignSummaryToMenu()">Exit</button></div>
-    <link rel="stylesheet" href="css/spectator.css?v=63260619c3">
+    <div id="wodSpectatorBar" class="hidden" role="status"><span><span id="wodSpectatorLabel">Spectating</span> · <strong id="wodSpectatorRemaining"></strong></span><button type="button" onclick="wodFrameSpectatorBattle()">View battle</button><button type="button" id="wodSpectatorResultBtn" onclick="wodShowSpectatorResult()">Your result</button><button type="button" onclick="dismissCampaignSummaryToMenu()">Exit</button></div>
+    <link rel="stylesheet" href="css/spectator.css?v=edfd119f6b">
 
     <!-- Production: static site simple-wars-live.onrender.com talks to Node relay simple-wars.onrender.com (wss). -->
     <script>
@@ -2452,31 +2459,31 @@
 <script src="hd-relief.js?v=6e7d9a7607"></script>
 <link rel="stylesheet" href="board-art.css?v=8c5d282b68">
 <script src="commerce-client.js?v=3abda566ec"></script>
-<script src="multiplayer-client.js?v=94514fb682"></script>
+<script src="multiplayer-client.js?v=59b550a8bd"></script>
     <script src="ancient-civ-emblems.js?v=5c7b33e5a1"></script>
     <script src="music-player.js?v=4102f187e8"></script>
     <script src="battle-audio.js?v=a7356989e2"></script>
     <script src="campaign-ui.js?v=1654292d2f"></script>
     <!-- Game script, in load order: functions and constants per area first, js/main.js (startup) last. -->
-    <script src="js/changelog.js?v=573e6cc4a5"></script>
-    <script src="js/core.js?v=bce31f6d28"></script>
-    <script src="js/world.js?v=3206297a95"></script>
-    <script src="js/units.js?v=6bc7376a8c"></script>
+    <script src="js/changelog.js?v=19026ca80b"></script>
+    <script src="js/core.js?v=cb9b8b55d0"></script>
+    <script src="js/world.js?v=893a0720a2"></script>
+    <script src="js/units.js?v=4e9b5a2800"></script>
     <script src="js/eras.js?v=2f1ffc7cd0"></script>
     <script src="js/mapgen-sym.js?v=8dabd40e18"></script>
     <script src="js/mapgen.js?v=6a7e4115f1"></script>
-    <script src="js/workers.js?v=4638b1904c"></script>
+    <script src="js/workers.js?v=4cc01484d2"></script>
     <script src="js/territory.js?v=a50d7a4f79"></script>
-    <script src="js/movement.js?v=047bfaa6ca"></script>
-    <script src="js/orders.js?v=2f1d1bc129"></script>
+    <script src="js/movement.js?v=faf8bb5c69"></script>
+    <script src="js/orders.js?v=cd7e9d5189"></script>
     <script src="js/deploy.js?v=ed0932165c"></script>
     <script src="js/economy.js?v=df5f8059ae"></script>
-    <script src="js/production.js?v=e4472b6e33"></script>
+    <script src="js/production.js?v=00ac64fcd7"></script>
     <script src="js/sim.js?v=a22edcd286"></script>
     <script src="js/fog.js?v=1202a9511b"></script>
     <!-- The AI, by concern (js/ai/brain.js explains the parts and the engine's entry points). -->
     <script src="js/ai/brain.js?v=77a01c4d7a"></script>
-    <script src="js/ai/knowledge.js?v=58227c0736"></script>
+    <script src="js/ai/knowledge.js?v=c26e854c7a"></script>
     <script src="js/ai/orders.js?v=6c935bd649"></script>
     <script src="js/ai/economy.js?v=1128505e66"></script>
     <script src="js/ai/defence.js?v=5f0d9be1da"></script>
@@ -2485,28 +2492,28 @@
     <script src="js/ai/navy.js?v=7bbff4ff45"></script>
     <script src="js/ai/medical.js?v=2dc0fce4c2"></script>
     <script src="js/ai/field-command.js?v=ba3ed73171"></script>
-    <script src="js/render-terrain.js?v=8c9f2b3c36"></script>
-    <script src="js/render-units.js?v=af7d589cb2"></script>
+    <script src="js/render-terrain.js?v=7991f32080"></script>
+    <script src="js/render-units.js?v=b7699dfc97"></script>
     <script src="js/render-orders.js?v=dd9c691ac4"></script>
-    <script src="js/render.js?v=ad51ce60e0"></script>
-    <script src="js/ui.js?v=f0ee8bd02c"></script>
-    <script src="js/report.js?v=b17f8c088e"></script>
+    <script src="js/render.js?v=a89a504208"></script>
+    <script src="js/ui.js?v=c83f3c021c"></script>
+    <script src="js/report.js?v=4ee7468b2d"></script>
     <script src="js/input.js?v=be1064a4a2"></script>
-    <script src="js/saves.js?v=b764a76290"></script>
-    <script src="js/game-saves.js?v=72eb4a192f"></script>
-    <script src="js/progress.js?v=0f4037b899"></script>
-    <script src="js/shop.js?v=c5699568b0"></script>
+    <script src="js/saves.js?v=0bc6cfa6f9"></script>
+    <script src="js/game-saves.js?v=23b6a34866"></script>
+    <script src="js/progress.js?v=bb6047c791"></script>
+    <script src="js/shop.js?v=d41878249e"></script>
     <script src="js/audio.js?v=e47e9ed124"></script>
     <script src="js/missions.js?v=18abc042c3"></script>
     <script src="js/campaign.js?v=18952e2245"></script>
-    <script src="js/multiplayer.js?v=7ca38f77ab"></script>
+    <script src="js/multiplayer.js?v=f2aa8642cb"></script>
     <script src="js/clans.js?v=7712d26cfa"></script>
     <script src="js/admin.js?v=b60a916f81"></script>
-    <script src="js/mp-chat.js?v=2f1f1b7dc5"></script>
-    <script src="js/game.js?v=35967dd24a"></script>
+    <script src="js/mp-chat.js?v=cc4082fca5"></script>
+    <script src="js/game.js?v=4b1e491566"></script>
     <script src="js/dev.js?v=8099438850"></script>
     <script src="js/tutorial.js?v=7f42c5814f"></script>
-    <script src="js/main.js?v=8a5bbe8e15"></script>
+    <script src="js/main.js?v=5ce06907d0"></script>
     <script src="map-editor.js?v=d59eb6d7b6"></script>
 </body>
 </html>

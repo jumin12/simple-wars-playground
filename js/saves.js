@@ -552,7 +552,7 @@ function wodPaintMapPreviewPolitical(pCtx, hexList, cities, ownerSmooth, cx, cy,
     if(cities && cities.length) {
         for(let city of cities) {
             if(!city || !city.owner) continue;
-            let col = (typeof city.owner === 'number' && factionColors[city.owner]) ? factionColors[city.owner] : '#ecf0f1';
+            let col = (typeof city.owner === 'number' && wodFactionColor(city.owner)) ? wodFactionColor(city.owner) : '#ecf0f1';
             let px = cx + city.x * scale;
             let py = cy + city.y * scale;
             let rad = Math.max(2.1, scale * 3.0);
@@ -576,7 +576,7 @@ function wodPaintMapPreviewEntities(pCtx, entities, cx, cy, scale, hr) {
         pCtx.save();
         pCtx.translate(px, py);
         let ur = Math.max(1.35, (hr || 10) * scale * 0.42);
-        let col = factionColors[unit.owner] || '#ecf0f1';
+        let col = wodFactionColor(unit.owner) || '#ecf0f1';
         drawNatoCounter(pCtx, unit, ur, col);
         pCtx.restore();
     }

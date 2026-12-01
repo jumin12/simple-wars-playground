@@ -1022,14 +1022,16 @@ function wodSteerAroundFriendlyUnits(unit,nx,ny,dt=1/60) {
     // round a comrade. Two enemy landing craft that met bow to bow used to stop there for good, each waiting on the other.
     const unarmedBoat=wodIsNavalUnit(unit)&&!(unit.damage>0);
     const clock=gameData._aiEconomyClock||0;
-    forEachNearbyUnit(gameData.unitSpatialGrid,unit.x,unit.y,(unit.radius||12)+100,u=>{
+    // (the unit's own position and size, read once: nothing below moves it)
+    const ux=unit.x,uy=unit.y,ur=unit.radius||12;
+    forEachNearbyUnit(gameData.unitSpatialGrid,ux,uy,ur+100,u=>{
         if(u===unit||u.hp<=0||u.type==='convoy')return;
         // (most units in the grid cells looked at are too far off to matter: one is skipped when it is beyond both the
         // distance at which it could block a step or be an enemy in contact, and the reach below even at the fastest it
         // could be moving, 1.37 times its speed: the most getUnitSpeedMultiplier gives, a broken unit's 1.18, a
         // mountaineer on a hill's 1.05 and a general's 1.10. Nothing it would have added changes the answer.)
         {
-            const rr=(unit.radius||12)+(u.radius||12),d2=(u.x-unit.x)**2+(u.y-unit.y)**2,near=rr+7+step;
+            const rr=ur+(u.radius||12),d2=(u.x-ux)**2+(u.y-uy)**2,near=rr+7+step;
             if(d2>near*near){
                 const goal=u._trafficYield?.route?.target||u.target;
                 const vmax=!goal?0:u._wodVelocityAt!=null&&clock-u._wodVelocityAt<.3?Math.hypot(u._wodVelocityX,u._wodVelocityY)+.001:Math.abs((u.speed||15)*WOD_MOVE_SPEED_FACTOR)*1.37+.001;
@@ -2684,6 +2686,28 @@ function wodFindExplicitWaterRoute(unit,start,goal,shoreExit=false) {
         }
     }return [];
 }
+// Path search scratch: scores, stamps and the cell each was reached from, over the rectangle of cells of the current map
+// (gameData.hexes). One set serves every search in turn: an entry belongs to the search whose stamp it carries. A search
+// started while another is running (none does today) gets a set of its own.
+let _wodPfScratch = null;
+function wodPfScratch() {
+    const H = gameData.hexes;
+    let S = _wodPfScratch;
+    if(!S || S.src !== H) {
+        let q0 = Infinity, q1 = -Infinity, r0 = Infinity, r1 = -Infinity;
+        for(const k in H) { const h = H[k]; if(!h || !Number.isInteger(h.q) || !Number.isInteger(h.r)) continue; if(h.q < q0) q0 = h.q; if(h.q > q1) q1 = h.q; if(h.r < r0) r0 = h.r; if(h.r > r1) r1 = h.r; }
+        const ok = Number.isFinite(q0 + q1 + r0 + r1) && (q1 - q0 + 1) * (r1 - r0 + 1) <= 4e6;
+        const w = ok ? q1 - q0 + 1 : 0, h = ok ? r1 - r0 + 1 : 0, n = w * h;
+        S = _wodPfScratch = {src: H, q0: ok ? q0 : 0, r0: ok ? r0 : 0, w, h, g: new Float64Array(n), gs: new Uint32Array(n), vs: new Uint32Array(n), from: new Array(n).fill(undefined), stamp: 0, busy: false};
+    }
+    if(S.busy) return {src: H, q0: S.q0, r0: S.r0, w: S.w, h: S.h, g: new Float64Array(S.w * S.h), gs: new Uint32Array(S.w * S.h), vs: new Uint32Array(S.w * S.h), from: new Array(S.w * S.h).fill(undefined), stamp: 1, busy: true, own: true};
+    S.busy = true;
+    if(++S.stamp >= 0xfffffff0) { S.gs.fill(0); S.vs.fill(0); S.stamp = 1; }
+    return S;
+}
+function wodPfScratchDone(S) {
+    if(!S.own) S.busy = false;
+}
 function findPathAroundTerrain(unit, targetHex, startHexOpt, skipBridgeCompose, pathMode, allowOverBudget) {
     let startHex = startHexOpt || getNearestWalkableHexForUnit(unit, unit.x, unit.y);
     if(!startHex || !targetHex) return [];
@@ -2767,15 +2791,21 @@ function findPathAroundTerrain(unit, targetHex, startHexOpt, skipBridgeCompose, 
         // deck off its side through the water.)
         const deckPrice = !wodIsNavalUnit(unit) && !(wodMpIsHumanOwner(unit.owner) && isLandArmyUnit(unit)) && typeof wodOpsTune === 'function' && wodOpsTune(unit.owner).deckPrice !== 0;
 
-        function key(hex) { return `${hex.q},${hex.r}`; }
+        // (what the search needs to know about the unit, looked up once per search rather than once per step: none of it
+        // changes while the search runs)
+        const naval = wodIsNavalUnit(unit), seaOnly = naval || pathSeaConvoy, climb = wodCanClimb(unit);
+        const humanLand = wodMpIsHumanOwner(unit.owner) && isLandArmyUnit(unit), spacing = (gameData.hexRadius || 20) * 1.35;
+        // Cells are told apart by q and r as one number (q*65536+r) in Maps: a "q,r" string built, hashed and looked up for
+        // every step and every score cost a third of the search. The search itself (order, scores, ties) is unchanged.
+        function key(hex) { return hex.q * 65536 + hex.r; }
         let mtnProxHeuristicCache = new Map();
         let landMountRingExtraCache = new Map();
         function heuristic(a, b) {
-            if(wodMpIsHumanOwner(unit.owner)&&isLandArmyUnit(unit))return Math.hypot(a.x-b.x,a.y-b.y)/((gameData.hexRadius||20)*1.35)/(unit.type==='mountaineer'?1.05:1);
+            if(humanLand)return Math.hypot(a.x-b.x,a.y-b.y)/spacing/(unit.type==='mountaineer'?1.05:1);
             let dx = a.q - b.q;
             let dy = a.r - b.r;
             let h0 = Math.sqrt(dx * dx + dy * dy);
-            if(wodIsNavalUnit(unit) || pathSeaConvoy) return h0;
+            if(seaOnly) return h0;
             let ak = key(a);
             let mp = mtnProxHeuristicCache.get(ak);
             if(mp === undefined) {
@@ -2784,134 +2814,159 @@ function findPathAroundTerrain(unit, targetHex, startHexOpt, skipBridgeCompose, 
             }
             return h0 + mp * 0.012;
         }
+        // A cell beside a mountain costs 1.4 more; otherwise 0.8 more when a neighbour of a neighbour is one, plus 0.16 for
+        // each mountain counted that way (once per neighbour it borders), at most 1.2. The cells are read once each from
+        // the 5x5 window round the cell (the 3x3 around each of the eight neighbours, read separately, was 72 lookups).
+        const ringM = new Uint8Array(25), ringE = new Uint8Array(25);
+        function mountainRingExtra(b) {
+            const bq = b.q, br = b.r;
+            let touchM = false;
+            for(let di = 0; di < hexDirections.length; di++) {
+                const d1 = hexDirections[di], nn = wodHexAt(bq + d1.q, br + d1.r), i = (d1.r + 2) * 5 + d1.q + 2;
+                ringE[i] = nn ? 1 : 0;
+                ringM[i] = nn && nn.type === 'mountain' ? 1 : 0;
+                if(ringM[i]) touchM = true;
+            }
+            if(touchM) return 1.4;
+            ringM[12] = b.type === 'mountain' ? 1 : 0;
+            for(let dr = -2; dr <= 2; dr++) for(let dq = -2; dq <= 2; dq++) {
+                if(dq > -2 && dq < 2 && dr > -2 && dr < 2) continue;
+                const h = wodHexAt(bq + dq, br + dr);
+                ringM[(dr + 2) * 5 + dq + 2] = h && h.type === 'mountain' ? 1 : 0;
+            }
+            let ring2Mt = 0;
+            for(let di = 0; di < hexDirections.length; di++) {
+                const d1 = hexDirections[di];
+                if(!ringE[(d1.r + 2) * 5 + d1.q + 2]) continue;
+                for(let dj = 0; dj < hexDirections.length; dj++) {
+                    const d2 = hexDirections[dj];
+                    ring2Mt += ringM[(d1.r + d2.r + 2) * 5 + d1.q + d2.q + 2];
+                }
+            }
+            return (ring2Mt > 0 ? 0.8 : 0) + Math.min(1.2, ring2Mt * 0.16);
+        }
         function movementCost(a, b) {
             let stepDist = wodHexStepDistance(a, b);
-            if(wodMpIsHumanOwner(unit.owner)&&isLandArmyUnit(unit)){
+            if(humanLand){
                 // Price the actual distance and terrain speed, including
                 // bridge portals. Mountain proximity and cheap deck edges
                 // used to attract long detours unrelated to travel time.
-                const distance=Math.hypot(a.x-b.x,a.y-b.y)/((gameData.hexRadius||20)*1.35);
+                const distance=Math.hypot(a.x-b.x,a.y-b.y)/spacing;
                 const cost=distance*(1/wodLandRouteSpeed(unit,a)+1/wodLandRouteSpeed(unit,b))*.5;
                 return cost+(isWaterHex(b)&&!isBridgeHex(b)?(unit.type==='marine'?2.65:62):0);
             }
-            if(isBridgeHex(a) && isBridgeHex(b)) return stepDist * 0.015;
-            if(isBridgeHex(b) || isBridgeHex(a)) return stepDist * 0.025;
+            const bridgeA = isBridgeHex(a), bridgeB = isBridgeHex(b);
+            if(bridgeA && bridgeB) return stepDist * 0.015;
+            if(bridgeB || bridgeA) return stepDist * 0.025;
             let terrain = 0;
-            if(b.type === 'forest') terrain = 0.5;
-            else if(b.type === 'swamp') terrain = 1.2;
-            else if(b.type === 'hill') terrain = 0.6;
-            else if(b.type === 'sand') terrain = 0.15;
-            else if(b.type === 'urban') terrain = -0.2; // Roads/urban are easy
-            else if(b.type === 'grass') terrain = 0;
-            else if(b.type === 'mountain') terrain += wodCanClimb(unit)?1.4:140;
-            let seaConvoy = unit.type === 'convoy' && unit.convoySeaRoute;
-            if(wodIsNavalUnit(unit) || seaConvoy) {
+            const bt = b.type;
+            if(bt === 'forest') terrain = 0.5;
+            else if(bt === 'swamp') terrain = 1.2;
+            else if(bt === 'hill') terrain = 0.6;
+            else if(bt === 'sand') terrain = 0.15;
+            else if(bt === 'urban') terrain = -0.2; // Roads/urban are easy
+            else if(bt === 'grass') terrain = 0;
+            else if(bt === 'mountain') terrain += climb?1.4:140;
+            if(seaOnly) {
                 // Ships / sea convoys never path onto land — hard reject.
                 if(!wodIsOpenWaterHex(b)) return Infinity;
                 if(isWaterHex(b)) terrain -= 0.35;
             }
-            if(!wodIsNavalUnit(unit) && !pathSeaConvoy && isWaterHex(b) && !isBridgeHex(b)) terrain += pathMarine ? 2.65 : 62;
+            if(!seaOnly && isWaterHex(b)) terrain += pathMarine ? 2.65 : 62;
             // Route land units away from mountain edges and one-tile mountain moats.
-            if(!wodIsNavalUnit(unit) && !seaConvoy && !wodCanClimb(unit) && b.type !== 'mountain') {
+            if(!seaOnly && !climb && bt !== 'mountain') {
                 let bk = key(b);
                 let ringExtra = landMountRingExtraCache.get(bk);
                 if(ringExtra === undefined) {
-                    let touchM = false, nearM = false, ring2Mt = 0;
-                    for(let di = 0; di < hexDirections.length; di++) {
-                        let d1 = hexDirections[di];
-                        let nn = wodHexAt(b.q + d1.q,b.r + d1.r);
-                        if(!nn) continue;
-                        if(nn.type === 'mountain') touchM = true;
-                        else {
-                            for(let dj = 0; dj < hexDirections.length; dj++) {
-                                let d2 = hexDirections[dj];
-                                let nn2 = wodHexAt(nn.q + d2.q,nn.r + d2.r);
-                                if(nn2 && nn2.type === 'mountain') {
-                                    nearM = true;
-                                    ring2Mt++;
-                                }
-                            }
-                        }
-                    }
-                    ringExtra = touchM ? 1.4 : ((nearM ? 0.8 : 0) + Math.min(1.2, ring2Mt * 0.16));
+                    ringExtra = mountainRingExtra(b);
                     landMountRingExtraCache.set(bk, ringExtra);
                 }
                 terrain += ringExtra;
             }
-            if(!wodIsNavalUnit(unit) && !seaConvoy) {
+            if(!seaOnly) {
                 if(b.owner === 0) terrain += 0.05;
                 else if(b.owner !== unit.owner) terrain += 0.15;
             }
             if(convoyHexExtraCost) {
-                let ck = key(b);
+                let ck = `${b.q},${b.r}`;
                 if(convoyHexExtraCost[ck]) terrain += convoyHexExtraCost[ck];
             }
             return stepDist + terrain;
         }
-        function heapScore(entry) {
-            return entry.score;
-        }
-        function heapPush(heap, hex, fScoreLoc) {
-            // Immutable priorities: decreasing a shared fScore silently
-            // broke the heap order for all older copies of the same tile.
-            const entry={hex,score:fScoreLoc[key(hex)]??Infinity};
-            heap.push(entry);
-            let i = heap.length - 1;
+        // The open list: a binary heap kept as two arrays, cells and their scores (each score fixed when pushed: decreasing
+        // a shared fScore silently broke the heap order for all older copies of the same tile). The same comparisons as a
+        // heap of {hex, score} entries, without an entry object per push.
+        const openHex = [], openScore = [];
+        function heapPush(hex, score) {
+            openHex.push(hex); openScore.push(score);
+            let i = openHex.length - 1;
             while(i > 0) {
                 let p = (i - 1) >> 1;
-                if(heapScore(heap[p]) <= heapScore(entry)) break;
-                heap[i] = heap[p];
+                if(openScore[p] <= score) break;
+                openHex[i] = openHex[p]; openScore[i] = openScore[p];
                 i = p;
             }
-            heap[i] = entry;
+            openHex[i] = hex; openScore[i] = score;
         }
-        function heapPop(heap, fScoreLoc) {
-            let top = heap[0];
-            let last = heap.pop();
-            if(heap.length > 0) {
+        function heapPop() {
+            const top = openHex[0];
+            const lastHex = openHex.pop(), ls = openScore.pop();
+            const n = openHex.length;
+            if(n > 0) {
                 let i = 0;
                 while(true) {
                     let l = i * 2 + 1;
                     let r = l + 1;
-                    if(l >= heap.length) break;
-                    let child = (r < heap.length && heapScore(heap[r], fScoreLoc) < heapScore(heap[l], fScoreLoc)) ? r : l;
-                    if(heapScore(last, fScoreLoc) <= heapScore(heap[child], fScoreLoc)) break;
-                    heap[i] = heap[child];
+                    if(l >= n) break;
+                    let child = (r < n && openScore[r] < openScore[l]) ? r : l;
+                    if(ls <= openScore[child]) break;
+                    openHex[i] = openHex[child]; openScore[i] = openScore[child];
                     i = child;
                 }
-                heap[i] = last;
+                openHex[i] = lastHex; openScore[i] = ls;
             }
-            return top.hex;
+            return top;
         }
-        function rebuildPath(endHex, cameFromLoc) {
+        // Scores, the cell each was reached from and the cells done: typed arrays over the map's rectangle of cells, reused
+        // from search to search (an entry counts when its stamp is this search's), and a Map for any cell outside it.
+        const D = wodPfScratch(), stamp = D.stamp, q0 = D.q0, r0 = D.r0, dw = D.w, dh = D.h, gArr = D.g, gSt = D.gs, visSt = D.vs, from = D.from;
+        const gMap = new Map(), fromMap = new Map(), visMap = new Set();
+        function slot(hex) {
+            const dq = hex.q - q0, dr = hex.r - r0, i = dr * dw + dq;
+            return dq >= 0 && dq < dw && dr >= 0 && dr < dh && (i | 0) === i ? i : -1;
+        }
+        function gOf(i, k) { return i >= 0 ? (gSt[i] === stamp ? gArr[i] : Infinity) : (gMap.get(k) ?? Infinity); }
+        function rebuildPath(endHex) {
             let path = [endHex];
-            let currentKey = key(endHex);
-            while(cameFromLoc[currentKey]) {
-                let prev = cameFromLoc[currentKey];
+            let cur = endHex, prev;
+            while(true) {
+                const i = slot(cur);
+                prev = i >= 0 ? (gSt[i] === stamp ? from[i] : undefined) : fromMap.get(key(cur));
+                if(!prev) break;
                 path.push(prev);
-                currentKey = key(prev);
+                cur = prev;
             }
             path.reverse();
             return smoothGridPath(path);
         }
 
-        function relaxPathNeighbor(nHex, current, currentKey, bridgeLink) {
+        function relaxPathNeighbor(nHex, current, currentIdx, currentKey, bridgeLink) {
             if(!nHex) return;
-            let nKey = key(nHex);
-            if(visited.has(nKey)) return;
+            const nIdx = slot(nHex), nKey = nIdx >= 0 ? 0 : key(nHex);
+            if(nIdx >= 0 ? visSt[nIdx] === stamp : visMap.has(nKey)) return;
             // Naval units: only open-water steps — never land, bridges, or decks.
-            if(wodIsNavalUnit(unit) || pathSeaConvoy) {
+            if(seaOnly) {
                 if(!wodIsOpenWaterHex(nHex) || !wodIsOpenWaterHex(current)) return;
             }
             if(bridgeLink) {
-                if(wodIsNavalUnit(unit) || pathSeaConvoy) return;
+                if(seaOnly) return;
                 if(!wodPathTileWalkable(unit, nHex, false)) return;
                 if(forbidWater && wodUnitUsesLandBridges(unit) && unit.type !== 'marine' &&
                     isWaterHex(nHex) && !isBridgeHex(nHex)) return;
             } else if(!wodCanStepBetweenHexes(unit, current, nHex, forbidWater)) {
                 return;
             }
-            let tentativeG = (gScore[currentKey] ?? Infinity) + movementCost(current, nHex);
+            let tentativeG = gOf(currentIdx, currentKey) + movementCost(current, nHex);
             // A bridge link can join a deck to land up to five cells away. One that runs over open water off the bridge
             // (to another bridge's end, across a bay) is charged for that water: it used to be the cheapest way on, so
             // routes went over to the other bridge and back. (A link along its own deck stays as it was: the march
@@ -2924,24 +2979,22 @@ function findPathAroundTerrain(unit, targetHex, startHexOpt, skipBridgeCompose, 
                 // deck to the bank, and stays cheap.)
                 if(deckPrice && !isBridgeHex(current) && isBridgeHex(nHex)) tentativeG += Math.max(0, link.len - wodHexStepDistance(current, nHex));
             }
-            if(tentativeG >= (gScore[nKey] ?? Infinity)) return;
-            cameFrom[nKey] = current;
-            gScore[nKey] = tentativeG;
-            fScore[nKey] = tentativeG + heuristic(nHex, targetHex);
-            heapPush(open, nHex, fScore);
+            if(tentativeG >= gOf(nIdx, nKey)) return;
+            if(nIdx >= 0) { gSt[nIdx] = stamp; gArr[nIdx] = tentativeG; from[nIdx] = current; }
+            else { fromMap.set(nKey, current); gMap.set(nKey, tentativeG); }
+            heapPush(nHex, tentativeG + heuristic(nHex, targetHex));
         }
 
-        let open = [];
-        let cameFrom = {};
-        let gScore = {};
-        let fScore = {};
-        let visited = new Set();
-        let sk = key(startHex);
-        gScore[sk] = 0;
-        fScore[sk] = heuristic(startHex, targetHex);
-        heapPush(open, startHex, fScore);
+        let current = null, currentIdx = -1, currentKey = 0;
+        const relaxPortal = (nHex) => { relaxPathNeighbor(nHex, current, currentIdx, currentKey, true); };
+        try {
+        const sIdx = slot(startHex);
+        if(sIdx >= 0) { gSt[sIdx] = stamp; gArr[sIdx] = 0; from[sIdx] = undefined; }
+        else gMap.set(key(startHex), 0);
+        const targetKey = key(targetHex);
+        heapPush(startHex, heuristic(startHex, targetHex));
         let mapCells = Math.max(400, gameData.hexList.length || 0);
-        let maxVisits = wodIsNavalUnit(unit) ? 20000 : ((unit.type === 'convoy' && unit.convoySeaRoute) ? 17000 : (unit.type === 'convoy' ? 15000 : 12000));
+        let maxVisits = naval ? 20000 : ((unit.type === 'convoy' && unit.convoySeaRoute) ? 17000 : (unit.type === 'convoy' ? 15000 : 12000));
         if(unit.type === 'convoy') maxVisits = Math.floor(maxVisits * 1.35);
         if(forbidWater && (isLandArmyUnit(unit) || unit.type === 'convoy')) {
             maxVisits = Math.floor(5200 + mapCells * 0.22);
@@ -2967,26 +3020,26 @@ function findPathAroundTerrain(unit, targetHex, startHexOpt, skipBridgeCompose, 
         // instead of truncating into straight-line / greedy hops mid-route.
         let astCeilMs = unit._wodPfDeepUntil > 0 ? 150 : (allowOverBudget || astRelaxed) ? 16 : (gameState === 'PLAYING' && !gameData.menuAttractMode ? 8 : 24);
         let visitTick = 0;
-        while(open.length > 0 && maxVisits-- > 0) {
+        while(openHex.length > 0 && maxVisits-- > 0) {
             if((++visitTick & 255) === 0 && performance.now() - astT0 > astCeilMs) break;
-            let current = heapPop(open, fScore);
-            let currentKey = key(current);
-            if(visited.has(currentKey)) continue;
-            if(wodHexKeysEqual(current, targetHex)) {
-                let tk = key(targetHex);
-                return {path: rebuildPath(current, cameFrom), cost: gScore[tk] ?? Infinity};
+            current = heapPop();
+            currentIdx = slot(current);
+            currentKey = currentIdx >= 0 ? 0 : key(current);
+            if(currentIdx >= 0 ? visSt[currentIdx] === stamp : visMap.has(currentKey)) continue;
+            if(key(current) === targetKey) {
+                return {path: rebuildPath(current), cost: gOf(currentIdx, currentKey)};
             }
-            visited.add(currentKey);
+            if(currentIdx >= 0) visSt[currentIdx] = stamp; else visMap.add(currentKey);
 
+            const cq = current.q, cr = current.r;
             for(let di = 0; di < hexDirections.length; di++) {
                 let dir = hexDirections[di];
-                let nHex = wodHexAt(current.q + dir.q,current.r + dir.r);
-                relaxPathNeighbor(nHex, current, currentKey);
+                let nHex = wodHexAt(cq + dir.q,cr + dir.r);
+                relaxPathNeighbor(nHex, current, currentIdx, currentKey);
             }
-            wodForEachBridgePathPortal(unit, current, (nHex) => {
-                relaxPathNeighbor(nHex, current, currentKey, true);
-            });
+            wodForEachBridgePathPortal(unit, current, relaxPortal);
         }
+        } finally { wodPfScratchDone(D); }
         return {path: [], cost: Infinity};
     }
 

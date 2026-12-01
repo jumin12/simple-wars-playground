@@ -26,7 +26,7 @@ const FIT_WITHOUT_SCROLL = new Set(['1920x1080', '1440x900', '1366x768', '1280x7
                 WodMultiplayer.sendLobbyMeta = () => {};
                 // (no map previews here: the host's buttons stay enabled)
                 window.wodIsMapPreviewGenerating = () => false; window.wodMpRefreshLobbyMapPreviewAfterMetaChange = () => {}; window.wodMpRefreshLobbyMapPreview = () => {};
-                window.wodMpRoomMeta = Object.assign(wodMpBuildInitialHostMeta(), { seatTypes: ['human', 'human', 'human', 'bot'], occupiedSlots: [1, 2, 3], hostSlot: 1, playerColors: { 1: '#e74c3c', 2: '#9b59b6', 3: '#e67e22', 4: '#2ecc71' } });
+                window.wodMpRoomMeta = Object.assign(wodMpBuildInitialHostMeta(), { seatTypes: ['human', 'human', 'human', 'bot'], occupiedSlots: [1, 2, 3], hostSlot: 1, playerColors: { 1: '#ec2922', 2: '#935be1', 3: '#ef9d39', 4: '#298e5c' } });
                 document.getElementById('mpLobbyBrowsePhase').classList.add('hidden'); document.getElementById('mpGameLobbyScreen').classList.remove('hidden');
                 wodMpSyncLayoutCountFieldsFromMeta(window.wodMpRoomMeta); wodMpRenderGameLobbyScreen();
                 for(const [s, id] of [[2, 'p_hello'], [3, 'e_swords'], [1, 'p_gl'], [2, 'e_fire']]) wodMpChatAdd({ slot: s, name: 'Seat ' + s, id, at: Date.now(), to: 0 }, false);

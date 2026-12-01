@@ -2,3 +2,5 @@
 #wodSpectatorBar.hidden{display:none}#wodSpectatorBar button{padding:9px 12px;border-radius:7px;border:1px solid #718392;background:#203b4c;color:#fff;cursor:pointer;white-space:nowrap}
 body.wod-spectating #wodPcProdRoot,body.wod-spectating #wodDockPack,body.wod-spectating #wodCommandHud,body.wod-spectating .wod-m-sheet--units,body.wod-spectating .wod-m-sheet--build{display:none!important}
 @media(max-width:600px){#wodSpectatorBar{width:calc(100vw - 24px);box-sizing:border-box;gap:7px;flex-wrap:wrap;justify-content:center;bottom:16px;padding:10px}#wodSpectatorBar span{width:100%;text-align:center}.campaign-summary-actions{flex-wrap:wrap}}
+/* (a watcher has no treasury or manpower of their own) */
+body.wod-watching .wod-hud-compact{visibility:hidden}

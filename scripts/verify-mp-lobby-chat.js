@@ -81,8 +81,8 @@ const sendPreset = (c, id, tab) => c.page.evaluate(([id, tab]) => {
         res.startTabA = await A.page.evaluate(() => document.querySelector('#mpGlPanel [aria-selected="true"]').dataset.glTab);
         // ---- colours
         // A takes red, seat 2's default colour, while seat 2 is still open (an open seat blocks nobody)
-        res.openSeatFree = (await picker(A)).find(b => b.c === '#e74c3c');
-        await pick(A, '#e74c3c'); await settle();
+        res.openSeatFree = (await picker(A)).find(b => b.c === '#ec2922');
+        await pick(A, '#ec2922'); await settle();
         await B.page.evaluate(code => WodMultiplayer.joinLobby(code, { playerId: wodEnsurePlayerId() }), code); await settle(1200);
         res.afterB = await colours(A);
         res.notAloneA = await chatState(A);
@@ -95,9 +95,9 @@ const sendPreset = (c, id, tab) => c.page.evaluate(([id, tab]) => {
         await B.page.evaluate(() => document.getElementById('mpGlTabChat').click());
         // B's menu: A's red greyed out and named; B takes purple, seat 3's default
         res.pickerB = await picker(B);
-        await pick(B, '#9b59b6'); await settle();
+        await pick(B, '#935be1'); await settle();
         // the relay refuses a taken colour and one off the palette, whatever a game sends
-        await B.page.evaluate(() => { WodMultiplayer.sendLobbyColor(2, '#e74c3c'); WodMultiplayer.sendLobbyColor(2, '#9b59b7'); }); await settle();
+        await B.page.evaluate(() => { WodMultiplayer.sendLobbyColor(2, '#ec2922'); WodMultiplayer.sendLobbyColor(2, '#935be2'); }); await settle();
         res.afterRefusals = await colours(A);
         // ---- chat, before C arrives: an emoji from B, a phrase from A
         await sendPreset(B, 'e_swords'); await settle(900);
@@ -119,7 +119,7 @@ const sendPreset = (c, id, tab) => c.page.evaluate(([id, tab]) => {
         await C.page.evaluate(code => WodMultiplayer.joinLobby(code, { playerId: wodEnsurePlayerId() }), code); await settle(1500);
         res.afterC = await colours(A);
         res.historyC = await lobbyLog(C);
-        await pick(C, '#e67e22'); await settle(); // orange: seat 4's default
+        await pick(C, '#ef9d39'); await settle(); // orange: seat 4's default
         // A opens seat 4 as an AI: it must not take C's orange
         await A.page.evaluate(() => { window.wodMpRoomMeta.seatTypes = ['human', 'human', 'human', 'bot']; WodMultiplayer.sendLobbyMeta(window.wodMpRoomMeta); }); await settle(1000);
         res.afterBot = await colours(A); res.afterBotSeenByC = await colours(C);
@@ -157,11 +157,23 @@ const sendPreset = (c, id, tab) => c.page.evaluate(([id, tab]) => {
         await C.page.locator('#mpGlChat').scrollIntoViewIfNeeded(); await C.page.waitForTimeout(200);
         await C.page.screenshot({ path: path.join(OUT, 'lobby-phone.png') });
         // Mute: C stops seeing other players' lines, then sees them again
-        await C.page.evaluate(() => document.querySelector('#mpGlChat [data-chat-mute]').click());
+        // (the menu stays open while ticking; opened only when it is closed)
+        const muteMenu = (c, what) => c.page.evaluate(what => { if(!document.querySelector('#mpGlChat .mp-chat-mute-menu')) document.querySelector('#mpGlChat [data-chat-mute-menu]').click();
+            const item = what === 'all' ? document.querySelector('#mpGlChat [data-chat-mute-all]') : document.querySelector('#mpGlChat [data-chat-mute-name="' + what + '"]');
+            const names = [...document.querySelectorAll('#mpGlChat .mp-chat-mute-item .mp-chat-mute-name')].map(e => e.textContent);
+            item.click(); return names; }, what);
+        res.muteMenuC = await muteMenu(C, 'all');
         await sendPreset(A, 'p_ready', 'phrases'); await settle(900);
         res.mutedC = await lobbyLog(C);
-        await C.page.evaluate(() => document.querySelector('#mpGlChat [data-chat-mute]').click()); await settle(200);
+        await muteMenu(C, 'all'); await settle(200);
         res.unmutedC = await lobbyLog(C);
+        // one player muted: C hides the host's lines only, and the button says so
+        await muteMenu(C, 'Host Ada');
+        await sendPreset(A, 'p_wp', 'phrases'); await settle(900);
+        await sendPreset(B, 'p_hf', 'phrases'); await settle(900);
+        res.mutedOne = { log: await lobbyLog(C), label: await C.page.evaluate(() => document.querySelector('#mpGlChat [data-chat-mute-menu]').textContent) };
+        await muteMenu(C, 'Host Ada'); await settle(200);
+        res.unmutedOne = await lobbyLog(C);
         res.logView = await C.page.evaluate(() => {
             const log = document.querySelector('#mpGlChat .mp-chat-log'), h = log.firstElementChild.getBoundingClientRect().height;
             return { lines: log.children.length, inView: Math.round(log.clientHeight / h), scrolls: log.scrollHeight > log.clientHeight + 2, atNewest: log.scrollHeight - log.scrollTop - log.clientHeight < 3 };
@@ -225,13 +237,13 @@ const sendPreset = (c, id, tab) => c.page.evaluate(([id, tab]) => {
         console.log(JSON.stringify(res, null, 1));
         // colours
         assert.ok(res.openSeatFree && !res.openSeatFree.off, 'an open seat blocks nobody: the host can take its default colour');
-        assert.ok(distinct(res.afterB) && res.afterB[1] === '#e74c3c' && res.afterB[2] !== '#e74c3c', 'a joiner whose default colour is taken gets a free one: ' + JSON.stringify(res.afterB));
-        const redB = res.pickerB.find(b => b.c === '#e74c3c');
+        assert.ok(distinct(res.afterB) && res.afterB[1] === '#ec2922' && res.afterB[2] !== '#ec2922', 'a joiner whose default colour is taken gets a free one: ' + JSON.stringify(res.afterB));
+        const redB = res.pickerB.find(b => b.c === '#ec2922');
         assert.ok(redB.off && /taken by Host Ada/.test(redB.tip) && /grayscale/.test(redB.grey), 'the host\'s colour is greyed out in the guest\'s menu and names the host: ' + JSON.stringify(redB));
         assert.equal(res.pickerB.filter(b => b.off).length, 1, 'only colours other seats have are greyed out');
-        assert.deepEqual(res.afterRefusals, { 1: '#e74c3c', 2: '#9b59b6' }, 'the relay refuses a taken colour and one off the palette');
-        assert.ok(distinct(res.afterC) && res.afterC[3] !== '#9b59b6', 'the third player also gets a free colour: ' + JSON.stringify(res.afterC));
-        assert.ok(distinct(res.afterBot) && res.afterBot[3] === '#e67e22' && res.afterBot[4] && res.afterBot[4] !== '#e67e22', 'an AI seat the host opens takes a free colour: ' + JSON.stringify(res.afterBot));
+        assert.deepEqual(res.afterRefusals, { 1: '#ec2922', 2: '#935be1' }, 'the relay refuses a taken colour and one off the palette');
+        assert.ok(distinct(res.afterC) && res.afterC[3] !== '#935be1', 'the third player also gets a free colour: ' + JSON.stringify(res.afterC));
+        assert.ok(distinct(res.afterBot) && res.afterBot[3] === '#ef9d39' && res.afterBot[4] && res.afterBot[4] !== '#ef9d39', 'an AI seat the host opens takes a free colour: ' + JSON.stringify(res.afterBot));
         assert.deepEqual(res.afterBotSeenByC, res.afterBot, 'every player sees the same colours');
         assert.equal(res.pickerC.filter(b => b.off).length, 3, 'three colours are taken for the third player: the host\'s, B\'s and the AI\'s');
         // chat
@@ -242,7 +254,11 @@ const sendPreset = (c, id, tab) => c.page.evaluate(([id, tab]) => {
         assert.ok(res.flood >= 1 && res.flood <= 3, 'a flood of lines is cut off by the relay: ' + res.flood);
         assert.ok(/Wait a moment/.test(res.slowNote), 'the sender is told to wait: ' + res.slowNote);
         assert.ok(res.historyC.length >= 2 && res.historyC[0] === 'Guest Bo: ⚔️', 'a late joiner sees the room\'s recent lines: ' + JSON.stringify(res.historyC));
-        assert.ok(!res.mutedC.some(l => /Ready!/.test(l)) && res.unmutedC.some(l => /Ready!/.test(l)), 'Mute hides other players\' lines until it is turned off');
+        assert.ok(!res.mutedC.some(l => /Ready!/.test(l)) && res.unmutedC.some(l => /Ready!/.test(l)), 'Mute everyone else hides other players\' lines until it is turned off');
+        assert.deepEqual(res.muteMenuC, ['Everyone else', 'Host Ada', 'Guest Bo'], 'the Mute menu offers everyone else and each other player');
+        assert.ok(!res.mutedOne.log.some(l => /Well played!/.test(l)) && res.mutedOne.log.some(l => /Have fun!/.test(l)) && res.mutedOne.label === 'Muted 1',
+            'muting one player hides only their lines: ' + JSON.stringify(res.mutedOne));
+        assert.ok(res.unmutedOne.some(l => /Well played!/.test(l)), 'and unmuting brings them back');
         // the panel's tabs
         assert.deepEqual([res.startTabA, res.startTabB], ['settings', 'chat'], 'a host alone opens on Match settings, a guest on Chat');
         assert.ok(res.guestSettings.off && res.guestSettings.note && res.guestSettings.seats === 'human,human,human,closed', 'a guest can look at the settings and change none: ' + JSON.stringify(res.guestSettings));

@@ -370,8 +370,26 @@ function wodAiComputeThreats(owner, memories = true) {
 // fields are not intelligence and copying hundreds of them for every observer
 // on every physics tick dominated late-game AI allocations. Freeze observable
 // combat state while inheriting unchanged unit definitions/campaign modifiers.
+// (The view's other fields are read from the unit itself, live, through a forwarder made once per unit: the view used to
+// inherit from the unit directly, and a unit used as a prototype gets a hidden class of its own in V8, which made every
+// property read on every unit, everywhere in the game, a slow megamorphic lookup.)
+const _wodThreatProtos = new WeakMap();
+function wodAiThreatProto(u) {
+    let p = _wodThreatProtos.get(u);
+    if(!p) {
+        p = new Proxy({}, {
+            get: (t, k, r) => Reflect.get(u, k, r),
+            has: (t, k) => k in u,
+            // (no set trap: a field written to a view lands on the view, as it did when the view inherited from the unit)
+            ownKeys: () => Reflect.ownKeys(u),
+            getOwnPropertyDescriptor: (t, k) => Reflect.getOwnPropertyDescriptor(u, k)
+        });
+        _wodThreatProtos.set(u, p);
+    }
+    return p;
+}
 function wodAiThreatView(u,owner) {
-    return Object.assign(Object.create(u),{
+    return Object.assign(Object.create(wodAiThreatProto(u)),{
         uid:u.uid,type:u.type,owner:u.owner,x:u.x,y:u.y,hp:u.hp,maxHp:u.maxHp,
         manpower:u.manpower,maxManpower:u.maxManpower,morale:u.morale,maxMorale:u.maxMorale,
         damage:u.damage,speed:u.speed,range:u.range,isGeneral:u.isGeneral,veteran:u.veteran,xp:u.xp,

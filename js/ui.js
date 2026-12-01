@@ -21,6 +21,16 @@ function wireShowOrdersCheckbox() {
     });
     syncShowOrdersCheckbox();
 }
+/** Settings, Accessibility: colour-blind colours (js/core.js wodSetColorBlind redraws what uses them). */
+function wireColorBlindCheckbox() {
+    document.querySelectorAll('.opt-color-blind-sync').forEach(el => { el.checked = !!gameData.uiSettings.colorBlind; });
+    if(window._wodColorBlindCheckboxBound) return;
+    window._wodColorBlindCheckboxBound = true;
+    document.addEventListener('change', e => {
+        const t = e.target;
+        if(t && t.classList && t.classList.contains('opt-color-blind-sync')) wodSetColorBlind(!!t.checked);
+    });
+}
 function syncOrderArrowsPathfindingCheckbox() {
     let on = !!(gameData.uiSettings && gameData.uiSettings.orderArrowsUsePathfinding);
     document.querySelectorAll('.opt-order-arrows-follow-pathfinding-sync').forEach(el => { el.checked = on; });
@@ -906,7 +916,7 @@ function wodRenderFactionStats(complete=false) {
     const group=(title,rows)=>`<section class="battle-faction-group"><h4>${title}</h4><dl>${rows.map(([label,value,type])=>`<div${type?' data-stats-unit-type="'+type+'"':''}><dt>${label}</dt><dd>${value}</dd></div>`).join('')}</dl></section>`;
     const num=wodStatNumber,money=wodStatMoney;
     return `<div class="battle-factions">${[...owners].filter(o=>o>0).sort((a,b)=>a===local?-1:b===local?1:a-b).map(owner=>{
-                const r=wodFactionBattleStats(owner,complete,land),m=r.metrics,color=factionColors[owner]||'#94a3b8';
+                const r=wodFactionBattleStats(owner,complete,land),m=r.metrics,color=wodFactionColor(owner)||'#94a3b8';
                 const holdings=group('TERRITORY & HOLDINGS',[
                     [r.fog?'Spotted towns':'Towns',num(r.cities.length)],[r.fog?'Spotted forts':'Forts',num(r.forts.length)],
                     ['Land gained',r.fog?'Unknown':num(m.landGained)],['Land lost',r.fog?'Unknown':num(m.landLost)],
@@ -962,7 +972,7 @@ function wodRenderFactionStats(complete=false) {
 function wodRefreshBattleStats() {
     const root=UI.statsMenu;if(!root||root.classList.contains('hidden'))return;
     const r=wodFactionBattleStats(wodLocalPlayerOwner()),m=r.metrics,stat=wodStatTiles,num=wodStatNumber;
-    document.getElementById('wodStatsIdentity').innerHTML=`<strong style="--side:${factionColors[r.owner]||'#94a3b8'}"><i></i>${wodBattleOwnerLabel(r.owner)} · Your faction</strong><span>${wodPeriodLabel(wodGetMatchPeriod())} · ${formatGameDurationForSummary(wodBattleLedger().seconds)}</span>`;
+    document.getElementById('wodStatsIdentity').innerHTML=`<strong style="--side:${wodFactionColor(r.owner)||'#94a3b8'}"><i></i>${wodBattleOwnerLabel(r.owner)} · Your faction</strong><span>${wodPeriodLabel(wodGetMatchPeriod())} · ${formatGameDurationForSummary(wodBattleLedger().seconds)}</span>`;
     document.getElementById('wodStatsOverview').innerHTML=stat('Land controlled',num(r.land),r.share.toFixed(1)+'% of all land')+stat('Field units',r.units.length,num(r.manpower)+' personnel')+stat('Towns',r.cities.length,r.forts.length+' forts')+stat('Net income',formatDollarRate(r.net),formatGameDurationForSummary(wodBattleLedger().seconds)+' battle time');
     for(const [id,value] of Object.entries({'ui-money':wodStatMoney(r.money),'ui-income':formatDollarRate(r.income),'ui-land-income':formatDollarRate(getOwnerLandIncome(r.owner)),'ui-expenses':formatDollarRate(-r.upkeep),'ui-manpower':num(r.pool),'ui-manpower-income':formatManpowerRate(r.mpGrowth),'ui-troops':num(r.manpower),'ui-motorized-equipment-label':wodMotorizedEquipment().label+' in service','ui-motorized-equipment':num(r.motorizedEquipment),'ui-motorized-personnel-label':wodSpecialistLabel('motorized')+' personnel','ui-motorized-personnel':num(r.motorizedPersonnel),'ui-mountaineer-personnel-label':wodSpecialistLabel('mountaineer')+' personnel','ui-mountaineer-personnel':num(r.mountaineerPersonnel),'ui-tanks':num(r.tanks),'ui-warships-label':wodProductionLabel('ship'),'ui-supply-ships-label':wodProductionLabel('supply'),'ui-ships':r.byType.ship,'ui-transports':r.byType.transport,'ui-supply-ships':r.byType.supply,
         'ui-casualties':num(r.casualties),'ui-tank-casualties':num(r.tankLosses),'ui-ship-casualties':num(r.shipLosses),'ui-enemy-casualties':num(r.kills),'ui-tank-kills':num(r.tankKills),'ui-ship-kills':num(r.shipKills)})) {
@@ -1346,7 +1356,7 @@ function syncInfoCardPanel() {
             delete els.emblem.dataset.unitType;
             els.emblem.style.removeProperty('--unit-color');
             els.emblem.innerText = "T";
-            els.emblem.style.background = sel.owner === 0 ? '#bdc3c7' : factionColors[sel.owner];
+            els.emblem.style.background = sel.owner === 0 ? '#bdc3c7' : wodFactionColor(sel.owner);
             els.name.innerText = sel.name || "City";
             if(els.recordName) els.recordName.innerText = sel.name || "City";
             let pf = wodPeriodFlavor(wodGetMatchPeriod());
@@ -1382,7 +1392,7 @@ function syncInfoCardPanel() {
             els.emblem.innerText = '';
             els.emblem.dataset.unitType = sel.type || 'light';
             els.emblem.style.background = '';
-            els.emblem.style.setProperty('--unit-color', factionColors[sel.owner] || '#6f7b72');
+            els.emblem.style.setProperty('--unit-color', wodFactionColor(sel.owner) || '#6f7b72');
             els.emblem.style.color = '';
             els.emblem.style.fontSize = '';
             els.name.innerText = (sel.isGeneral ? "General · " : "") + (sel.name || "Unit");

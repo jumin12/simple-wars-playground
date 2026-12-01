@@ -41,6 +41,10 @@ const WOD_MP_CHAT_BY_ID = (() => {
 
 const wodMpChat = { log: [], tab: 'emoji', open: false, lastSentAt: 0, muted: false, note: '', noteTimer: 0, fresh: [], to: 0, scroll: { emoji: 0, phrases: 0 } };
 try { wodMpChat.muted = localStorage.getItem('wodMpChatMuted') === '1'; } catch(_) {}
+// (players muted one by one, by name: names are unique, so a mute follows the player into later rooms; kept on this device)
+wodMpChat.mutedNames = new Set();
+wodMpChat.muteMenu = false;
+try { for(const n of JSON.parse(localStorage.getItem('wodMpChatMutedPlayers') || '[]')) if(typeof n === 'string') wodMpChat.mutedNames.add(n); } catch(_) {}
 
 function wodMpChatApi() { return typeof WodMultiplayer !== 'undefined' ? WodMultiplayer : null; }
 function wodMpChatMySlot() { const mp = wodMpChatApi(); return mp ? (mp.api.slot | 0) : 0; }
@@ -50,8 +54,8 @@ function wodMpChatEsc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g,
 /** The colour a seat shows in chat: its faction colour in the match, its lobby colour before. */
 function wodMpChatSlotColor(slot) {
     if(!(slot > 0)) return '#8b97a3';
-    if(wodMpChatInMatch() && typeof factionColors !== 'undefined' && factionColors[slot]) return factionColors[slot];
-    if(typeof wodMpLobbyEffectiveSlotColor === 'function') return wodMpLobbyEffectiveSlotColor(window.wodMpRoomMeta || {}, slot) || '#8b97a3';
+    if(wodMpChatInMatch() && typeof factionColors !== 'undefined' && factionColors[slot]) return wodFactionColor(slot);
+    if(typeof wodMpLobbyEffectiveSlotColor === 'function') return wodShowColor(wodMpLobbyEffectiveSlotColor(window.wodMpRoomMeta || {}, slot)) || '#8b97a3';
     return '#8b97a3';
 }
 
@@ -100,15 +104,30 @@ function wodMpChatSetMuted(muted) {
     try { localStorage.setItem('wodMpChatMuted', muted ? '1' : '0'); } catch(_) {}
     wodMpChatRenderAll(true);
 }
+function wodMpChatNameKey(name) { return String(name || '').trim().toLowerCase(); }
+function wodMpChatPlayerMuted(name) { return wodMpChat.mutedNames.has(wodMpChatNameKey(name)); }
+/** Mute or unmute one player (by name). */
+function wodMpChatSetPlayerMuted(name, muted) {
+    const key = wodMpChatNameKey(name);
+    if(!key) return;
+    if(muted) wodMpChat.mutedNames.add(key); else wodMpChat.mutedNames.delete(key);
+    try { localStorage.setItem('wodMpChatMutedPlayers', JSON.stringify([...wodMpChat.mutedNames].slice(-100))); } catch(_) {}
+    wodMpChatRenderAll(true);
+}
+/** A line this player won't see: from someone else, with everyone muted or that player muted. */
+function wodMpChatLineHidden(l) {
+    if(l.slot === wodMpChatMySlot() && l.slot > 0) return false;
+    return wodMpChat.muted || wodMpChatPlayerMuted(l.name);
+}
 
 function wodMpChatAdd(line, fresh) {
     if(!line || !WOD_MP_CHAT_BY_ID[line.id]) return; // (a preset from a newer game: nothing to show)
     wodMpChat.log.push(line);
     if(wodMpChat.log.length > 40) wodMpChat.log.splice(0, wodMpChat.log.length - 40);
     // (in the lobby, a line from someone else while Match settings is open shows as unread on the Chat tab)
-    if(fresh && !wodMpChatInMatch() && wodMpLobbyPanel.tab === 'settings' && line.slot !== wodMpChatMySlot() && !wodMpChat.muted) wodMpLobbyPanel.unread++;
+    if(fresh && !wodMpChatInMatch() && wodMpLobbyPanel.tab === 'settings' && line.slot !== wodMpChatMySlot() && !wodMpChatLineHidden(line)) wodMpLobbyPanel.unread++;
     // (the match feed shows lines said during the match, not what was said in the lobby before it)
-    if(fresh && wodMpChatInMatch() && !(wodMpChat.muted && line.slot !== wodMpChatMySlot())) {
+    if(fresh && wodMpChatInMatch() && !wodMpChatLineHidden(line)) {
         wodMpChat.fresh.push({ line, until: Date.now() + 9000 });
         if(wodMpChat.fresh.length > 3) wodMpChat.fresh.shift();
     }
@@ -116,8 +135,22 @@ function wodMpChatAdd(line, fresh) {
 }
 
 function wodMpChatVisibleLog() {
-    const mine = wodMpChatMySlot();
-    return wodMpChat.muted ? wodMpChat.log.filter(l => l.slot === mine) : wodMpChat.log;
+    return wodMpChat.log.filter(l => !wodMpChatLineHidden(l));
+}
+
+/** The Mute menu: everyone else, or players one at a time (the other players in the room). */
+function wodMpChatMuteHtml() {
+    const others = wodMpChatOthers(), some = others.filter(o => wodMpChatPlayerMuted(o.name)).length;
+    const label = wodMpChat.muted ? 'Muted' : some ? 'Muted ' + some : 'Mute';
+    const item = (attr, on, text) => '<button type="button" role="menuitemcheckbox" aria-checked="' + on + '" class="mp-chat-mute-item' + (on ? ' on' : '') + '" ' + attr + '>' +
+        '<span class="mp-chat-mute-box" aria-hidden="true"></span><span class="mp-chat-mute-name">' + wodMpChatEsc(text) + '</span></button>';
+    return '<div class="mp-chat-mute-wrap">' +
+        '<button type="button" class="mp-chat-mute" aria-haspopup="true" aria-expanded="' + wodMpChat.muteMenu + '" aria-pressed="' + (wodMpChat.muted || some > 0) + '" data-chat-mute-menu title="Hide messages from everyone else, or from one player">' + label + '</button>' +
+        (wodMpChat.muteMenu ? '<div class="mp-chat-mute-menu" role="menu"><p class="mp-chat-mute-head">Hide messages from</p>' +
+            item('data-chat-mute-all', wodMpChat.muted, 'Everyone else') +
+            others.map(o => item('data-chat-mute-name="' + wodMpChatEsc(o.name) + '"', wodMpChatPlayerMuted(o.name), o.name)).join('') +
+            (others.length ? '' : '<p class="mp-chat-mute-none">No other players here yet.</p>') + '</div>' : '') +
+        '</div>';
 }
 
 /** One line: the sender's colour and name ("You → Name" for a private line you sent) and the emoji or phrase. */
@@ -160,7 +193,7 @@ function wodMpChatPickerHtml() {
         '<div class="mp-chat-tabs" role="tablist">' +
         '<button type="button" role="tab" class="mp-chat-tab' + (tab === 'emoji' ? ' active' : '') + '" aria-selected="' + (tab === 'emoji') + '" data-chat-tab="emoji">Emoji</button>' +
         '<button type="button" role="tab" class="mp-chat-tab' + (tab === 'phrases' ? ' active' : '') + '" aria-selected="' + (tab === 'phrases') + '" data-chat-tab="phrases">Phrases</button></div>' +
-        '<button type="button" class="mp-chat-mute" aria-pressed="' + wodMpChat.muted + '" data-chat-mute title="' + (wodMpChat.muted ? 'Unmute: show messages from other players again' : 'Mute: hide messages from other players') + '">' + (wodMpChat.muted ? 'Unmute' : 'Mute') + '</button></div>' +
+        wodMpChatMuteHtml() + '</div>' +
         '<div class="mp-chat-strip mp-chat-strip--' + tab + '" role="tabpanel">' +
         '<button type="button" class="mp-chat-arrow" data-strip-dir="-1" aria-label="Previous ' + (tab === 'emoji' ? 'emoji' : 'phrases') + '">' + WOD_MP_CHAT_ICONS.prev + '</button>' +
         '<div class="mp-chat-track" data-strip="' + tab + '">' + items + '</div>' +
@@ -208,7 +241,9 @@ function wodMpChatWire(root) {
             if(track) track.scrollBy({ left: (b.dataset.stripDir === '1' ? 1 : -1) * Math.max(80, track.clientWidth - 56), behavior: 'smooth' });
         }
         else if(b.dataset.chatTab) { wodMpChat.tab = b.dataset.chatTab; wodMpChatRenderAll(true); }
-        else if('chatMute' in b.dataset) wodMpChatSetMuted(!wodMpChat.muted);
+        else if('chatMuteMenu' in b.dataset) { wodMpChat.muteMenu = !wodMpChat.muteMenu; wodMpChatRenderAll(true); }
+        else if('chatMuteAll' in b.dataset) wodMpChatSetMuted(!wodMpChat.muted);
+        else if('chatMuteName' in b.dataset) wodMpChatSetPlayerMuted(b.dataset.chatMuteName, !wodMpChatPlayerMuted(b.dataset.chatMuteName));
         else if('chatToggle' in b.dataset) wodMpChatSetOpen(!wodMpChat.open);
     });
     root.addEventListener('change', ev => {
@@ -334,7 +369,8 @@ function wodMpChatSetOpen(open) {
 
 function wodMpChatRenderDock(full) {
     // (a match against AI only has no chat: there is nobody to read it)
-    const inMatch = wodMpChatInMatch() && !wodMpChatAlone();
+    // (nor does someone watching a match: they are not in its room)
+    const inMatch = wodMpChatInMatch() && !gameData.mp.watching && !wodMpChatAlone();
     const dock = inMatch ? wodMpChatEnsureDock() : document.getElementById('wodMpChatDock');
     if(!dock) return;
     if(dock.hidden !== !inMatch) { dock.hidden = !inMatch; full = true; }
@@ -357,8 +393,9 @@ function wodMpChatRenderDock(full) {
         log.innerHTML = lines.length ? lines.map(wodMpChatLineHtml).join('') : '<li class="mp-chat-empty">' + (wodMpChat.muted ? 'Chat is muted.' : 'No messages yet.') + '</li>';
         if(follow) log.scrollTop = log.scrollHeight;
         const pick = pop.querySelector('.mp-chat-picker');
-        if(!wodMpChatSyncRecipients(pick) || !pop._wodWasOpen || pick._wodTab !== wodMpChat.tab + wodMpChat.muted) {
-            pick.innerHTML = wodMpChatPickerHtml(); pick._wodTab = wodMpChat.tab + wodMpChat.muted; pick._wodAlone = wodMpChatAlone(); wodMpChatInitStrip(pick);
+        const pickKey = wodMpChat.tab + wodMpChat.muted + wodMpChat.muteMenu + [...wodMpChat.mutedNames].join('|');
+        if(!wodMpChatSyncRecipients(pick) || !pop._wodWasOpen || pick._wodTab !== pickKey) {
+            pick.innerHTML = wodMpChatPickerHtml(); pick._wodTab = pickKey; pick._wodAlone = wodMpChatAlone(); wodMpChatInitStrip(pick);
         }
     }
     pop._wodWasOpen = wodMpChat.open;
@@ -408,8 +445,18 @@ window.addEventListener('wod-mp-Joined', () => { wodMpChat.log = []; wodMpChat.f
 window.addEventListener('wod-mp-LeftLobby', () => { wodMpChat.log = []; wodMpChat.fresh = []; wodMpChat.open = false; wodMpChat.to = 0; wodMpLobbyPanel.tab = null; wodMpLobbyPanel.unread = 0; wodMpChatRenderAll(true); });
 // (the colours and names in the lobby log, and the To list, follow the seats)
 window.addEventListener('wod-mp-RoomMeta', () => setTimeout(() => wodMpChatRenderAll(), 0));
-// (Escape closes an open chat and goes no further: it doesn't also open the pause menu)
-document.addEventListener('keydown', ev => { if(ev.key === 'Escape' && wodMpChat.open) { ev.stopPropagation(); ev.preventDefault(); wodMpChatSetOpen(false); } }, true);
+// (Escape closes the Mute menu, then an open chat, and goes no further: it doesn't also open the pause menu)
+document.addEventListener('keydown', ev => {
+    if(ev.key !== 'Escape') return;
+    if(wodMpChat.muteMenu) { ev.stopPropagation(); ev.preventDefault(); wodMpChat.muteMenu = false; wodMpChatRenderAll(true); return; }
+    if(wodMpChat.open) { ev.stopPropagation(); ev.preventDefault(); wodMpChatSetOpen(false); }
+}, true);
+// (a click anywhere else closes the Mute menu)
+document.addEventListener('click', ev => {
+    if(!wodMpChat.muteMenu || (ev.target.closest && ev.target.closest('.mp-chat-mute-wrap'))) return;
+    wodMpChat.muteMenu = false;
+    wodMpChatRenderAll(true);
+}, true);
 // (the dock follows the match: shown while one is being played, its feed fading line by line)
 setInterval(() => { if(wodMpChatInMatch() || document.getElementById('wodMpChatDock')?.hidden === false) wodMpChatRenderDock(false); }, 250);
 // (a resized window can make the row fit, or not: its arrows follow)

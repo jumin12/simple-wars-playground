@@ -395,7 +395,7 @@ function wodDrawStructureDestruction(ctx,f) {
     const t=1-f.life/f.maxLife,s=f.structure,fade=Math.max(0,1-t*2.1);
     ctx.save();ctx.globalAlpha=fade;
     if(f.structureKind==='hospital')wodDrawHospital(ctx,s);
-    else drawFortSticker(ctx,s,factionColors[s.owner],false,null,wodGetRenderPeriod());
+    else drawFortSticker(ctx,s,wodFactionColor(s.owner),false,null,wodGetRenderPeriod());
     ctx.globalAlpha=1;ctx.translate(f.x,f.y);
     // Short hot flash over the actual building, followed by debris and dust.
     if(t<.3){const r=8+70*t,g=ctx.createRadialGradient(0,-5,1,0,-5,r);g.addColorStop(0,'#fff7d5');g.addColorStop(.3,'#ffd071');g.addColorStop(.65,'#e97532aa');g.addColorStop(1,'#c74a1800');ctx.fillStyle=g;ctx.globalAlpha=1-t/.3;ctx.beginPath();ctx.arc(0,-5,r,0,Math.PI*2);ctx.fill();}
@@ -455,30 +455,68 @@ function getSpatialCellKey(x, y, cellSize) {
     let cy = (Math.floor(y / cellSize) + 32768) | 0;
     return cx * 65536 + cy;
 }
+// The units by grid cell (cellSize world units square), for "who is near here" questions. The cells are a flat array
+// over the rectangle of cells the living units occupy (a Map keyed by cell was looked up up to sixteen times per question,
+// thousands of questions a frame in a big battle). Units are put in the cell they stand in when the grid is built, in
+// entity order, and a question visits the cells row by row: the same units in the same order as before.
 function buildUnitSpatialGrid(cellSize = 96) {
     let grid = gameData._unitGridScratch;
-    if(!grid || grid.cellSize !== cellSize) {
-        grid = {cellSize, cells: new Map(), _pool: []};
+    if(!grid || grid.cellSize !== cellSize || !grid.dense) {
+        grid = {cellSize, dense: true, a: [], used: [], ox: 0, oy: 0, w: 0, h: 0, cx: new Int32Array(64), cy: new Int32Array(64), _pool: []};
+        // (callers test grid.cells, and a new match clears it)
+        grid.cells = {clear: () => wodEmptyUnitGrid(grid)};
         gameData._unitGridScratch = grid;
-    } else {
-        let pool = grid._pool;
-        for(let bucket of grid.cells.values()) {
-            bucket.length = 0;
-            pool.push(bucket);
-        }
-        grid.cells.clear();
-    }
-    let pool = grid._pool;
-    for(let i = 0; i < gameData.entities.length; i++) {
-        let unit = gameData.entities[i];
+    } else wodEmptyUnitGrid(grid);
+    const ents = gameData.entities, n = ents.length;
+    if(grid.cx.length < n) { grid.cx = new Int32Array(n * 2); grid.cy = new Int32Array(n * 2); }
+    const gx = grid.cx, gy = grid.cy;
+    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+    for(let i = 0; i < n; i++) {
+        const unit = ents[i];
         if(unit.hp <= 0) continue;
         unit._gridIndex = i;
-        let key = getSpatialCellKey(unit.x, unit.y, cellSize);
-        let bucket = grid.cells.get(key);
-        if(!bucket) {
-            bucket = pool.length ? pool.pop() : [];
-            grid.cells.set(key, bucket);
+        const cx = Math.floor(unit.x / cellSize), cy = Math.floor(unit.y / cellSize);
+        // (a unit with no position, NaN, sat in a cell no question ever reached: it is left out)
+        if(!(cx >= -30000 && cx <= 30000 && cy >= -30000 && cy <= 30000)) { gx[i] = 0x7fffffff; continue; }
+        gx[i] = cx; gy[i] = cy;
+        if(cx < x0) x0 = cx; if(cx > x1) x1 = cx; if(cy < y0) y0 = cy; if(cy > y1) y1 = cy;
+    }
+    if(x0 > x1) { grid.w = 0; grid.h = 0; return grid; }
+    const w = x1 - x0 + 1, h = y1 - y0 + 1;
+    if(w * h > 4000000) return wodBuildUnitGridMap(grid, cellSize);
+    grid.ox = x0; grid.oy = y0; grid.w = w; grid.h = h;
+    let a = grid.a;
+    if(a.length < w * h) { a = grid.a = new Array(w * h).fill(undefined); }
+    const pool = grid._pool, used = grid.used;
+    for(let i = 0; i < n; i++) {
+        const unit = ents[i];
+        if(unit.hp <= 0 || gx[i] === 0x7fffffff) continue;
+        const k = (gy[i] - y0) * w + (gx[i] - x0);
+        let bucket = a[k];
+        if(bucket === undefined) {
+            bucket = a[k] = pool.length ? pool.pop() : [];
+            used.push(k);
         }
+        bucket.push(unit);
+    }
+    return grid;
+}
+function wodEmptyUnitGrid(grid) {
+    const a = grid.a, used = grid.used, pool = grid._pool;
+    for(let i = 0; i < used.length; i++) { const b = a[used[i]]; b.length = 0; pool.push(b); a[used[i]] = undefined; }
+    used.length = 0;
+    grid.w = 0; grid.h = 0;
+    if(grid.map) { for(const b of grid.map.values()) { b.length = 0; pool.push(b); } grid.map = null; }
+}
+// (units spread over more than four million cells: the cells by key in a Map instead, as the grid used to be)
+function wodBuildUnitGridMap(grid, cellSize) {
+    const map = grid.map = new Map(), pool = grid._pool, ents = gameData.entities;
+    for(let i = 0; i < ents.length; i++) {
+        const unit = ents[i];
+        if(unit.hp <= 0 || grid.cx[i] === 0x7fffffff) continue;
+        const key = getSpatialCellKey(unit.x, unit.y, cellSize);
+        let bucket = map.get(key);
+        if(!bucket) { bucket = pool.length ? pool.pop() : []; map.set(key, bucket); }
         bucket.push(unit);
     }
     return grid;
@@ -495,9 +533,29 @@ function forEachNearbyUnit(grid, x, y, radius, visitor) {
     let maxCx = Math.floor((x + radius) / cellSize);
     let minCy = Math.floor((y - radius) / cellSize);
     let maxCy = Math.floor((y + radius) / cellSize);
+    if(grid.dense && !grid.map) {
+        // (only the cells inside the occupied rectangle can hold anyone)
+        const ox = grid.ox, oy = grid.oy, w = grid.w, a = grid.a;
+        if(minCx < ox) minCx = ox;
+        if(maxCx > ox + w - 1) maxCx = ox + w - 1;
+        if(minCy < oy) minCy = oy;
+        if(maxCy > oy + grid.h - 1) maxCy = oy + grid.h - 1;
+        for(let cy = minCy; cy <= maxCy; cy++) {
+            const row = (cy - oy) * w - ox;
+            for(let cx = minCx; cx <= maxCx; cx++) {
+                const bucket = a[row + cx];
+                if(bucket === undefined) continue;
+                for(let bi = 0, bl = bucket.length; bi < bl; bi++) {
+                    if(visitor(bucket[bi])) return;
+                }
+            }
+        }
+        return;
+    }
+    const cells = grid.map || grid.cells;
     for(let cy = minCy; cy <= maxCy; cy++) {
         for(let cx = minCx; cx <= maxCx; cx++) {
-            let bucket = grid.cells.get((cx + 32768) * 65536 + (cy + 32768));
+            let bucket = cells.get((cx + 32768) * 65536 + (cy + 32768));
             if(!bucket) continue;
             for(let bi = 0, bl = bucket.length; bi < bl; bi++) {
                 if(visitor(bucket[bi])) return;
@@ -824,7 +882,7 @@ function wodEmitCombatShot(attacker, target) {
     let hitR = (target.radius || 10) * 0.42;
     let hx = tx - (dx / dist) * hitR;
     let hy = ty - (dy / dist) * hitR;
-    let col = factionColors[attacker.owner] || '#f1c40f';
+    let col = wodFactionColor(attacker.owner) || '#f1c40f';
     let heavy = attacker.type === 'heavy';
     let ship = attacker.type === 'ship';
     let marine = attacker.type === 'marine';

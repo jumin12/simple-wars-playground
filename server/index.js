@@ -111,6 +111,12 @@ const MP_DISCONNECT_GRACE_MS = parseInt(process.env.WOD_MP_GRACE_MS || '22500', 
 const MP_STALE_CONNECTION_MS = 90000;
 // A player whose socket still holds this much unsent data is skipped for snapshots until it drains (the snap relay).
 const MP_SNAP_BACKLOG_BYTES = 1536 * 1024;
+// Watchers: players who watch a match they are not in (Watch, in the game browser). They are kept apart from the room's
+// players (room.watchers, never room.clients), so they never host, count as players, report or dispute results, chat or
+// send orders. Snapshots reach them after every player has been sent theirs, at most one per WATCH_SNAP_MS, and none while
+// their line is still backed up: however many watch, and however slow their connections, the match plays the same.
+const MAX_WATCHERS_PER_ROOM = Math.max(0, parseInt(process.env.WOD_MAX_WATCHERS || '8', 10) || 0);
+const WATCH_SNAP_MS = 190;
 // Clans live in clans.json; a player's clan is found by player id, so it follows the profile between sessions.
 const clans = createClans({
   dataDir: DATA_DIR,
@@ -898,9 +904,9 @@ function normalizeSeatTypes(meta) {
   meta.aiCount = bots;
 }
 
-const DEFAULT_SLOT_COLORS = ['#2ecc71', '#e74c3c', '#9b59b6', '#e67e22', '#3498db', '#f1c40f'];
+const DEFAULT_SLOT_COLORS = ['#298e5c', '#ec2922', '#935be1', '#ef9d39', '#4cb2e6', '#feed34'];
 // The colours a seat can pick in the lobby (the game's WOD_MP_LOBBY_PALETTE, js/core.js).
-const LOBBY_PALETTE = ['#2ecc71', '#3498db', '#e74c3c', '#9b59b6', '#e67e22', '#f1c40f', '#1abc9c', '#ecf0f1'];
+const LOBBY_PALETTE = ['#298e5c', '#4cb2e6', '#ec2922', '#935be1', '#ef9d39', '#feed34', '#f65a9b', '#f2f2f2'];
 
 /** The seats that hold a colour, in the order they keep it: players by when they joined, then AI seats. An open seat
  *  (nobody sitting in it yet) holds none, so it never blocks a colour; a closed one is not in the match. */
@@ -1068,6 +1074,7 @@ function endMatchAsLastHuman(room) {
   if (!room || !room.matchStarted) return;
   cancelAllMatchReconnectGrace(room);
   finalizeAbandonedMatch(room);
+  endRoomWatchers(room);
   rooms.delete(room.id);
   broadcastLobbyList();
 }
@@ -1247,6 +1254,7 @@ function cleanupEmptyMultiplayerRooms() {
     const pending = room.pendingReconnect ? room.pendingReconnect.size : 0;
     if (room.clients.length > 0 || pending > 0) continue;
     if (room.matchStarted) finalizeAbandonedMatch(room);
+    endRoomWatchers(room);
     rooms.delete(room.id);
   }
 }
@@ -1259,6 +1267,7 @@ function maybeEndMatchWhenEmpty(room) {
     return;
   }
   if (room.matchStarted) finalizeAbandonedMatch(room);
+  endRoomWatchers(room);
   rooms.delete(room.id);
   broadcastLobbyList();
 }
@@ -1424,6 +1433,30 @@ function broadcastAll(room, msg) {
   for (const c of room.clients) {
     if (c.ws.readyState === 1) c.ws.send(raw);
   }
+  if (room.watchers && room.watchers.size && WATCHER_EVENTS.has(msg.t)) sendToWatchers(room, raw);
+}
+
+// (besides snapshots, watchers are told when a player drops out, comes back or leaves, and when the host changes)
+const WATCHER_EVENTS = new Set(['player_forfeited', 'player_disconnected', 'player_reconnected', 'host_migrated']);
+function sendToWatchers(room, raw) {
+  for (const w of room.watchers || []) {
+    if (w.ws.readyState === 1) { try { w.ws.send(raw); } catch (_) {} }
+  }
+}
+/** A watcher stops watching (they left, or the match is over: reason is then sent to them). */
+function stopWatching(client, reason) {
+  const room = client.watching;
+  if (!room) return false;
+  client.watching = null;
+  if (room.watchers) room.watchers.delete(client);
+  if (reason) cwSend(client, { t: 'watch_ended', reason });
+  broadcastLobbyList();
+  return true;
+}
+/** The room is going away: everyone watching it is told so. */
+function endRoomWatchers(room, reason) {
+  if (!room || !room.watchers || !room.watchers.size) return;
+  for (const w of [...room.watchers]) stopWatching(w, reason || 'ended');
 }
 
 function countOnline() {
@@ -1461,6 +1494,9 @@ function getLobbyListPublic() {
       disconnectedCount: disc,
       // (the game browser shows how long an ongoing match has been going)
       startedAgoSec: inProgress && room.startedAt ? Math.max(0, Math.round((Date.now() - room.startedAt) / 1000)) : null,
+      // (an ongoing match can be watched while it has room for another watcher)
+      watchers: room.watchers ? room.watchers.size : 0,
+      watchable: inProgress && !!room.matchInitPayload && (room.watchers ? room.watchers.size : 0) < MAX_WATCHERS_PER_ROOM,
       listRank,
       rejoinPlayerIds: Object.keys(seatMap).filter((id) => sanitizePlayerId(id)),
       meta: inProgress
@@ -1545,7 +1581,7 @@ function leaveRoom(client) {
   // (the seat is open again: its colour is free for anyone)
   ensureDistinctSeatColors(room);
   if (room.clients.length > 0) broadcastAll(room, { t: 'room_meta', meta: metaWire(room) });
-  if (room.clients.length === 0) rooms.delete(room.id);
+  if (room.clients.length === 0) { endRoomWatchers(room); rooms.delete(room.id); }
   client.room = null;
   client.slot = 0;
   client.isHost = false;
@@ -1616,7 +1652,7 @@ wss.on('connection', (ws, req) => {
         latestVersion: GAME_BUILD.version,
         minBuild: VERSION_GATE ? MIN_CLIENT_BUILD : '',
         // (what this relay can do that an older one can't: a game offers private chat only to a relay that keeps it private)
-        features: ['chat_private'],
+        features: ['chat_private', 'watch'],
       }),
     );
   } catch (_) {}
@@ -1662,7 +1698,7 @@ wss.on('connection', (ws, req) => {
     }
     // (an out-of-date game may keep its profile, friends and clan, but not play: see clientOutdated)
     // (a player coming back to a match already running was let in when it started, so may finish it)
-    if ((t === 'create_lobby' || t === 'join_lobby') && clientOutdated(client) && !(t === 'join_lobby' && returningToMatch(client, msg))) {
+    if ((t === 'create_lobby' || t === 'join_lobby' || t === 'watch_match') && clientOutdated(client) && !(t === 'join_lobby' && returningToMatch(client, msg))) {
       ws.send(JSON.stringify({ t: 'error', reason: 'outdated', latestVersion: GAME_BUILD.version, msg: outdatedMessage(client) }));
       return;
     }
@@ -1670,6 +1706,8 @@ wss.on('connection', (ws, req) => {
       cwSend(client, { t: 'cw_error', reason: 'outdated', latestVersion: GAME_BUILD.version, msg: outdatedMessage(client) });
       return;
     }
+    // (a watcher who hosts, joins or queues stops watching)
+    if ((t === 'create_lobby' || t === 'join_lobby' || t === 'cw_queue') && client.watching) stopWatching(client);
 
     if (t === 'register_player') {
       if(client.identityKey&&!msg.profileToken&&client.identityKey!=='browser:'+crypto.createHash('sha256').update(String(msg.deviceSecret||'')).digest('hex')){ws.send(JSON.stringify({t:'register_failed',reason:'identity_locked',msg:'This connection already belongs to a player profile.'}));return;}
@@ -2470,7 +2508,52 @@ wss.on('connection', (ws, req) => {
     }
 
     if(t==='forfeit'){if(client.room?.matchStarted)await forfeitClientFromMatch(client,!!msg.spectate,!!msg.surrender);else leaveRoom(client);if(!msg.spectate)ws.send(JSON.stringify({t:'left'}));return;}
+    // Watch an ongoing match: sent the match as it started and its latest snapshot, then its snapshots (see WATCH_SNAP_MS).
+    if (t === 'watch_match') {
+      const room = rooms.get(String(msg.id || '').trim());
+      const refuse = (text, reason) => { try { ws.send(JSON.stringify(reason ? { t: 'error', reason, msg: text } : { t: 'error', msg: text })); } catch (_) {} };
+      if (!room || !room.matchStarted || !room.matchInitPayload) return refuse('That match has ended.', 'watch_gone');
+      if (!client.playerId) return refuse('Register your own profile before watching.');
+      // (a player of the match goes back through Rejoin, to play or to watch as the defeated do: never as a watcher)
+      const seat = room.seatByPlayerId && room.seatByPlayerId[client.playerId];
+      if (seat && !(room.forfeitedSlots && room.forfeitedSlots.has(seat) && !(room.observerSlots && room.observerSlots.has(seat))))
+        return refuse('You are in this match. Use Rejoin to go back to it.');
+      if (client.room && client.room.matchStarted) return refuse('Leave your match before watching another.');
+      if (room.password && String(msg.password || '') !== room.password)
+        return refuse(msg.password ? 'Wrong password' : 'Password required', msg.password ? 'wrong_password' : 'password_required');
+      const watchers = room.watchers || (room.watchers = new Set());
+      if (!watchers.has(client) && watchers.size >= MAX_WATCHERS_PER_ROOM)
+        return refuse('This match already has ' + MAX_WATCHERS_PER_ROOM + ' watchers, the most it allows.', 'watch_full');
+      // (each start sends the whole map: at most four a minute)
+      const now = Date.now();
+      client.watchStarts = (client.watchStarts || []).filter((at) => now - at < 60000);
+      if (client.watchStarts.length >= 4) return refuse('Wait a moment before watching again.');
+      client.watchStarts.push(now);
+      if (client.room) leaveRoom(client);
+      if (client.watching && client.watching !== room) stopWatching(client);
+      client.watching = room;
+      client.watchSnapAt = now;
+      watchers.add(client);
+      ws.send(JSON.stringify({
+        t: 'watch_match',
+        code: room.id,
+        lobbyName: room.name,
+        payload: room.matchInitPayload,
+        snap: room.lastSnap || null,
+        meta: { ...room.meta },
+        forfeitedSlots: [...(room.forfeitedSlots || [])],
+        watchers: watchers.size,
+      }));
+      broadcastLobbyList();
+      return;
+    }
+    if (t === 'unwatch') {
+      stopWatching(client);
+      return;
+    }
+
     if (t === 'leave') {
+      stopWatching(client);
       if (client.room && client.room.matchStarted) await forfeitClientFromMatch(client);
       else leaveRoom(client);
       try {
@@ -2556,6 +2639,15 @@ wss.on('connection', (ws, req) => {
         if (c.snapBehind) { c.snapBehind = false; c.ws.send(full || (full = JSON.stringify({ t: 'snap', payload: cached, seq }))); continue; }
         c.ws.send(raw || (raw = JSON.stringify({ t: 'snap', payload: cached, seq })));
       }
+      if (room.watchers && room.watchers.size) {
+        const now = Date.now();
+        for (const w of room.watchers) {
+          if (w.ws.readyState !== 1) continue;
+          if (!endsMatch && (now - (w.watchSnapAt || 0) < WATCH_SNAP_MS || (w.ws.bufferedAmount | 0) > MP_SNAP_BACKLOG_BYTES)) continue;
+          w.watchSnapAt = now;
+          w.ws.send(raw || (raw = JSON.stringify({ t: 'snap', payload: cached, seq })));
+        }
+      }
       return;
     }
     if (t === 'cmd' && !client.isHost) {
@@ -2580,6 +2672,7 @@ wss.on('connection', (ws, req) => {
   }
 
   ws.on('close', () => { try {
+    stopWatching(client);
     if (client.playerId) { cwPartyInvites.delete(client.playerId); for (const [to, i] of [...cwPartyInvites]) if (i.from === client.playerId) cwPartyInvites.delete(to); }
     cwLeaveParty(client, (client.displayName || 'Your teammate') + ' disconnected, so the party ended.');
     if (cwRemove(client)) cwBroadcastStatus();

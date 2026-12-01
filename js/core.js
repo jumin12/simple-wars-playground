@@ -101,6 +101,7 @@ function loadUiSettingsFromStorage() {
                 gameData.uiSettings.commandArrowColor = s.lineColor === 'yellow' ? 'gold' : s.lineColor;
             if(typeof s.mapSkin === 'string')
                 gameData.uiSettings.mapSkin = s.mapSkin;
+            gameData.uiSettings.colorBlind = s.colorBlind === true;
         }
     } catch(e) {}
     wodEnsureUiShopDefaults();
@@ -115,14 +116,69 @@ function saveUiSettings() {
             commandArrowStyle: gameData.uiSettings.commandArrowStyle,
             frontlineColor: gameData.uiSettings.frontlineColor,
             commandArrowColor: gameData.uiSettings.commandArrowColor,
-            mapSkin: gameData.uiSettings.mapSkin
+            mapSkin: gameData.uiSettings.mapSkin,
+            colorBlind: !!gameData.uiSettings.colorBlind
         }));
     } catch(e) {}
 }
+// The eight faction colours (lobby, setup, shop). Chosen 2026-11-30 for the largest smallest difference between any two
+// (CIEDE2000) for normal vision and for simulated protanopia, deuteranopia and tritanopia, each light enough to stand out
+// on the dark map and menus: the old set had Green and Teal almost alike (13), and Red and Orange the same to a
+// red-green colour-blind player. The relay checks lobby picks against its own copy (server/index.js LOBBY_PALETTE).
 const WOD_MP_LOBBY_PALETTE = [
-    ['#2ecc71', 'Green'], ['#3498db', 'Blue'], ['#e74c3c', 'Red'], ['#9b59b6', 'Purple'],
-    ['#e67e22', 'Orange'], ['#f1c40f', 'Yellow'], ['#1abc9c', 'Teal'], ['#ecf0f1', 'Light gray']
+    ['#298e5c', 'Green'], ['#4cb2e6', 'Blue'], ['#ec2922', 'Red'], ['#935be1', 'Purple'],
+    ['#ef9d39', 'Orange'], ['#feed34', 'Yellow'], ['#f65a9b', 'Pink'], ['#f2f2f2', 'White']
 ];
+// Colour-blind colours (Settings, Accessibility): each faction colour is drawn as its counterpart here, a set chosen for
+// colour-blind players (smallest CIEDE2000 difference about 20 under simulated protanopia and deuteranopia, 17 under
+// tritanopia; the Okabe-Ito colours reach 11-12). Only the drawing changes: the colour a faction has (lobby picks,
+// saves, multiplayer) stays, and every player sees their own setting.
+const WOD_CVD_FACTION_COLORS = { '#298e5c': '#2e979e', '#4cb2e6': '#70cfff', '#ec2922': '#f50000', '#935be1': '#5555f1',
+    '#ef9d39': '#dfa590', '#feed34': '#c2ff47', '#f65a9b': '#be376d', '#f2f2f2': '#ffffff' };
+const _wodCvdCache = new Map();
+/** The colour to draw for a faction colour: itself, or with colour-blind colours on its counterpart (a colour outside the
+ *  palette, an AI's generated shade, takes the counterpart of the nearest palette colour). */
+function wodShowColor(hex) {
+    if(!hex || !gameData.uiSettings || !gameData.uiSettings.colorBlind || !/^#[0-9A-Fa-f]{6}$/.test(hex)) return hex;
+    const key = hex.toLowerCase();
+    let out = _wodCvdCache.get(key);
+    if(out) return out;
+    out = WOD_CVD_FACTION_COLORS[key];
+    if(!out) {
+        const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+        const c = rgb(key);
+        let best = Infinity;
+        for(const [pal, cvd] of Object.entries(WOD_CVD_FACTION_COLORS)) {
+            const p = rgb(pal), d = (c[0] - p[0]) ** 2 + (c[1] - p[1]) ** 2 + (c[2] - p[2]) ** 2;
+            if(d < best) { best = d; out = cvd; }
+        }
+    }
+    _wodCvdCache.set(key, out);
+    return out;
+}
+/** The colour to draw for a faction (owner number). */
+function wodFactionColor(owner) {
+    const hex = factionColors[owner];
+    return gameData.uiSettings && gameData.uiSettings.colorBlind ? wodShowColor(hex) : hex;
+}
+/** Settings: colour-blind colours on or off; everything drawn in faction colours is redrawn. */
+function wodSetColorBlind(on) {
+    gameData.uiSettings.colorBlind = !!on;
+    saveUiSettings();
+    document.querySelectorAll('.opt-color-blind-sync').forEach(el => { el.checked = !!on; });
+    try { if(typeof wodMarkTerrainFullDirty === 'function') wodMarkTerrainFullDirty(); } catch(_) {}
+    try { if(typeof wodMpRenderGameLobbyScreen === 'function' && !document.getElementById('mpGameLobbyScreen')?.classList.contains('hidden')) wodMpRenderGameLobbyScreen(); } catch(_) {}
+    try { if(typeof wodMpChatRenderAll === 'function') wodMpChatRenderAll(true); } catch(_) {}
+    try { if(typeof syncShopColorSwatch === 'function') { syncShopColorSwatch('player'); syncShopColorSwatch('ai'); } } catch(_) {}
+    try { if(typeof previewMap === 'function' && document.getElementById('setupPanel') && !document.getElementById('setupPanel').classList.contains('hidden')) previewMap(); } catch(_) {}
+}
+/** A colour from the old palette (saved preferences, older saves) to its new one; any other colour is kept. */
+const WOD_OLD_FACTION_COLORS = { '#2ecc71': '#298e5c', '#3498db': '#4cb2e6', '#e74c3c': '#ec2922', '#9b59b6': '#935be1',
+    '#e67e22': '#ef9d39', '#f1c40f': '#feed34', '#1abc9c': '#4cb2e6', '#ecf0f1': '#f2f2f2' };
+function wodMigrateFactionColor(hex) {
+    const h = String(hex || '').toLowerCase();
+    return WOD_OLD_FACTION_COLORS[h] || hex;
+}
 function wodLocalPlayerOwner() {
     if(gameData.mp && gameData.mp.enabled && gameData.mp.localSlot) return gameData.mp.localSlot;
     return 1;
@@ -433,12 +489,12 @@ function blendColorsFast(c1, c2, alpha) {
 }
 const factionColors = [
     '#000', // 0 = Neutral
-    '#2ecc71', // 1 = Player (Green) — Federation Remnant
-    '#e74c3c', // 2 = AI 1 (Red) — Morren, Concord Field Army
-    '#9b59b6', // 3 = AI 2 (Purple) — Venn, Ashcoast League
-    '#e67e22', // 4 = AI 3 (Orange) — Tal, Highland Host
-    '#3498db', // 5 = AI 4 (Blue)
-    '#f1c40f'  // 6 = AI 5 (Yellow)
+    '#298e5c', // 1 = Player (Green) — Federation Remnant
+    '#ec2922', // 2 = AI 1 (Red) — Morren, Concord Field Army
+    '#935be1', // 3 = AI 2 (Purple) — Venn, Ashcoast League
+    '#ef9d39', // 4 = AI 3 (Orange) — Tal, Highland Host
+    '#4cb2e6', // 5 = AI 4 (Blue)
+    '#feed34'  // 6 = AI 5 (Yellow)
 ];
 /** One war. The Remnant fights Concord, and later the Ashcoast League and Highland Host as allied countries. */
 const WOD_WORLD = {
@@ -675,7 +731,7 @@ function wodSyncSetupOpponentsBrief() {
     if(sel) n = Math.max(1, Math.min(3, parseInt(sel.value, 10) || 1));
     // A roster: who plays, in their colours, with the computer's difficulty beside each opponent.
     const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
-    const colourOf = o => { let c = typeof factionColors !== 'undefined' && factionColors[o]; return /^#[0-9A-Fa-f]{6}$/.test(c || '') ? c : '#888888'; };
+    const colourOf = o => { let c = typeof factionColors !== 'undefined' && factionColors[o]; return /^#[0-9A-Fa-f]{6}$/.test(c || '') ? wodShowColor(c) : '#888888'; };
     let you = document.getElementById('setupPlayerColor'), youColour = you && /^#[0-9A-Fa-f]{6}$/.test(you.value) ? you.value : colourOf(1);
     let level = (WOD_AI_DIFFICULTIES[wodSetupAiDifficulty()] || WOD_AI_DIFFICULTIES.normal).label;
     const line = (colour, name, tag, cls) => '<li class="wod-roster-line' + (cls ? ' ' + cls : '') + '"><span class="wod-roster-dot" style="background:' + colour + '"></span><span class="wod-roster-name">' + esc(name) + '</span><span class="wod-roster-tag">' + esc(tag) + '</span></li>';
@@ -683,16 +739,7 @@ function wodSyncSetupOpponentsBrief() {
     for(let i = 0; i < n; i++) lines.push(line(colourOf(2 + i), wodSideLabel(2 + i), 'Opponent ' + (i + 1) + ' · ' + level));
     el.innerHTML = '<ul class="wod-roster" aria-label="Players in this match">' + lines.join('') + '</ul>';
 }
-const WOD_FACTION_COLOR_OPTIONS = [
-    { value: '#2ecc71', label: 'Green' },
-    { value: '#3498db', label: 'Blue' },
-    { value: '#e74c3c', label: 'Red' },
-    { value: '#9b59b6', label: 'Purple' },
-    { value: '#e67e22', label: 'Orange' },
-    { value: '#f1c40f', label: 'Yellow' },
-    { value: '#1abc9c', label: 'Teal' },
-    { value: '#ecf0f1', label: 'Light gray' }
-];
+const WOD_FACTION_COLOR_OPTIONS = WOD_MP_LOBBY_PALETTE.map(([value, label]) => ({ value, label }));
 function applyPlayerFactionColorFromSetup() {
     let el = document.getElementById('setupPlayerColor');
     let hex = el && el.value;
@@ -700,7 +747,7 @@ function applyPlayerFactionColorFromSetup() {
         factionColors[1] = hex;
         gameData.shopPreviewPlayerColor = hex;
         syncShopColorSwatch('player');
-    } else factionColors[1] = '#2ecc71';
+    } else factionColors[1] = '#298e5c';
     ensureAiFactionColorsDistinctFromPlayer();
 }
 function colorRgbDistance(hexA, hexB) {
@@ -729,9 +776,10 @@ function hslToHex(h, s, l) {
     return '#' + ((1 << 24) + (r << 16) + (g << 8) + b).toString(16).slice(1).padStart(6, '0');
 }
 function ensureAiFactionColorsDistinctFromPlayer() {
-    let playerHex = factionColors[1] || '#2ecc71';
+    let playerHex = factionColors[1] || '#298e5c';
+    // (the palette first, then darker or softer shades)
     let pool = [
-        '#e74c3c', '#9b59b6', '#e67e22', '#3498db', '#f1c40f', '#1abc9c',
+        '#ec2922', '#935be1', '#ef9d39', '#4cb2e6', '#feed34', '#f65a9b', '#298e5c', '#f2f2f2',
         '#c0392b', '#8e44ad', '#d35400', '#2980b9', '#f39c12', '#27ae60', '#16a085',
         '#34495e', '#95a5a6', '#6c5ce7', '#00b894', '#fd79a8', '#636e72'
     ];
@@ -791,6 +839,82 @@ const WOD_ATTACK_INTERVAL_MULT = 2.65;
 const WOD_MORALE_MAX = 100;
 const WOD_MORALE_ROUT_AT = 20;
 const WOD_MORALE_RALLY_AT = 50;
+// Units share one shape. V8 gives every object a hidden class from the order its fields were added, and units gain fields
+// in whatever order their orders, fights and AI plans happen to need them, so a big battle had dozens of classes and every
+// read of a unit field, everywhere in the game, was a slow megamorphic lookup. Every unit starts as this blank, with every
+// field units commonly carry already present (undefined until set), so they all keep one class. A field not listed is
+// still fine: it is added as before. (Collected from the fields units carried over long matches of every kind; the first
+// 120 in one literal, which V8 keeps fast, the rest added one by one.)
+function wodBlankUnit() {
+    const u = {
+        type: undefined, owner: undefined, name: undefined, x: undefined, y: undefined, target: undefined,
+        hp: undefined, maxHp: undefined, manpower: undefined, maxManpower: undefined, tanks: undefined,
+        maxTanks: undefined, selected: undefined, shake: undefined, activeCombatVisual: undefined, speed: undefined,
+        damage: undefined, range: undefined, attackCooldown: undefined, radius: undefined, morale: undefined,
+        maxMorale: undefined, moraleBroken: undefined, xp: undefined, kills: undefined, losses: undefined,
+        tankKills: undefined, tankLosses: undefined, veteran: undefined, uid: undefined, _nameOrder: undefined,
+        _drawX: undefined, _drawY: undefined, path: undefined, orderTarget: undefined, _startDeployment: undefined,
+        isGeneral: undefined, _gridIndex: undefined, _occHexKey: undefined, _ohPop: undefined, _ohWasMask: undefined,
+        _wodWetIdle: undefined, _wodVelocityX: undefined, _wodVelocityY: undefined, _wodVelocityAt: undefined,
+        _combatEnemy: undefined, _combatEngaged: undefined, _combatProxTick: undefined, combatTargetUid: undefined,
+        _combatShotTimer: undefined, amphibInWater: undefined, inWater: undefined, supplyPendingSeconds: undefined,
+        outOfSupplySeconds: undefined, waterExposureSeconds: undefined, encircledFlash: undefined,
+        healingFlash: undefined, _wodRecoveredRetreatWatch: undefined, aiFormationSerial: undefined,
+        _opsUntil: undefined, _opsRole: undefined, _opsSweep: undefined, _aiMoveIntent: undefined,
+        retreating: undefined, holding: undefined, _wodAttackOrder: undefined, _wodAttackApproaching: undefined,
+        _wodPlayerOrderEpoch: undefined, _trafficYield: undefined, _wodRiskRetreat: undefined,
+        _wodRetreatRouteBlocked: undefined, _wodRetreatThreatSignature: undefined, _wodRetreatScanAt: undefined,
+        _wodKeepLandFormation: undefined, _wodAiRescueWater: undefined, _routeArrowBuildGen: undefined,
+        _routeArrowSig: undefined, _routeArrowThrottleUntil: undefined, _routeArrowFrozenPts: undefined,
+        _routeArrowMarchSig: undefined, _routeArrowProgressIdx: undefined, _routeArrowFrozenReady: undefined,
+        blockedTimer: undefined, stuckTimer: undefined, _wodLegRepathQueued: undefined,
+        _wodGreedyStepsLeft: undefined, _wodPathGiveUpUntil: undefined, _wodReplanLandUntil: undefined,
+        _wodRecoveryRetreat: undefined, _wodOrderIntoWater: undefined, _wodShoreExitRouting: undefined,
+        _wodRouteUsesBridge: undefined, _wodAmpPathKey: undefined, _wodAmpPath: undefined, _wodChoseWater: undefined,
+        fullMarchWaypoints: undefined, marchWpCursor: undefined, _opsRoute: undefined, _opsWatch: undefined,
+        _aiFireTarget: undefined, _wodTpKey: undefined, _wodTpKeyX: undefined, _wodTpKeyY: undefined,
+        _wodTrafficProgress: undefined, _wodTerrainRepairCooldown: undefined, _wodSpotTakenT: undefined,
+        _wodTerrainStallT: undefined, _trafficBlockT: undefined, _wodRetreatJamT: undefined, _aiWork: undefined,
+        _lastClaimHexKey: undefined, preferredTargetUid: undefined, _wodOrderedRetreat: undefined,
+        _wodAiFriendBlockT: undefined, _aiLastCombatUid: undefined, _aiLastCombatAt: undefined, _combatHex: undefined,
+        _combatAtkMod: undefined, _combatShotPhase: undefined, _combatShotSlot: undefined
+    };
+    u._combatDefMod = undefined; u.lastAttackerOwner = undefined; u._moraleLastHitAt = undefined;
+    u._wodAvoidSide = undefined; u._wodAvoidUntil = undefined; u._trafficRetryAt = undefined;
+    u._trafficMoving = undefined; u._opsStand = undefined; u.spawnFx = undefined; u.convoySeaRoute = undefined;
+    u.tradeValue = undefined; u.convoyFromKey = undefined; u.convoyToKey = undefined; u.convoyDock = undefined;
+    u._convoyRetryAt = undefined; u._wodReplanAmpUntil = undefined; u.aiOrderUntil = undefined;
+    u._aiRegroupUntil = undefined; u._aiWithdrawal = undefined; u._aiMission = undefined;
+    u._wodAiWatch = undefined; u.aiTfKind = undefined; u.aiOrderResponseId = undefined;
+    u.aiCaptureHexKey = undefined; u.aiOrderIssuedAt = undefined; u.aiOrderKind = undefined;
+    u.aiSectorKey = undefined; u.aiTfRole = undefined; u._aiSupplyTrail = undefined; u.aiTfJobId = undefined;
+    u._aiCombatSupportAt = undefined; u._aiPursuitOrderAt = undefined; u.aiFortGuard = undefined;
+    u.aiCityStriker = undefined; u._aiFrontAssignment = undefined; u._aiFieldWork = undefined;
+    u._aiDefenseLease = undefined; u._needsTransport = undefined; u._wodLaneMap = undefined;
+    u._wodLaneKey = undefined; u._wodLaneVersion = undefined; u._wodLaneNarrow = undefined;
+    u._medicalWaiting = undefined; u._medicalRecovering = undefined; u._medicalGoal = undefined;
+    u._navalGarrison = undefined; u._aiRecoveryGroup = undefined; u._aiTerritoryJob = undefined;
+    u._aiTerritoryAssignedAt = undefined; u._wodPfRelaxUntil = undefined; u._opsFast = undefined;
+    u._opsJoin = undefined; u._wodArrowPathBuild = undefined; u._aiSupplyExit = undefined;
+    u._aiQuietCheckAt = undefined; u._navalAssaultGoal = undefined; u._wodFleeD = undefined;
+    u._wodFleeT = undefined; u.aiOrderPhase = undefined; u._navalAssaultUntil = undefined;
+    u._aiFleetId = undefined; u._aiIdleMission = undefined; u._trafficYieldGaveUpUntil = undefined;
+    u._opsPincerAt = undefined; u.waterFlash = undefined; u._wodGoRoundSide = undefined;
+    u._wodGoRoundBlockT = undefined; u._wodGoRoundProgress = undefined; u._wodGoRoundAt = undefined;
+    u._wodGoRoundLookAt = undefined; u.aiOperationStage = undefined; u._aiFallbackAt = undefined;
+    u._aiGeneralAt = undefined; u._aiGeneralSupport = undefined; u._wodRetreatReplanAt = undefined;
+    u._navalLanded = undefined; u._aiBeachheadPlan = undefined; u._aiBeachheadOrder = undefined;
+    u._navalAdvanceGoal = undefined; u._opsLandTown = undefined; u._wodWedgeX = undefined;
+    u._wodWedgeY = undefined; u._wodWedgeT = undefined; u._wodWedgeAt = undefined; u.combatLockTimer = undefined;
+    u.combatEngaged = undefined; u._moraleSafeSince = undefined; u._moraleRetreatAt = undefined;
+    u._moraleRetreatGoal = undefined; u._moraleThreatAt = undefined; u._moraleChased = undefined;
+    u._routCheck = undefined; u._wodReplanPfUntil = undefined; u._navalScoutGoal = undefined;
+    u._navalEscortUntil = undefined; u._aiFireSupportUntil = undefined; u._opsRest = undefined;
+    u.aiHoldUntil = undefined; u.aiHoldStartAt = undefined; u._opsCutAt = undefined;
+    u.attritionHpLost = undefined; u.attritionLosses = undefined; u._wodAmpFailKey = undefined;
+    u._aiTownResponse = undefined; u._aiCareYieldFor = undefined; u._aiCareYieldUntil = undefined;
+    return u;
+}
 function wodUnitBaseSpeed(unit) {return WOD_UNIT_BASE_SPEED*({heavy:.9,motorized:1.1}[unit?.type]||1);}
 const WOD_UNIT_SPAWN_FX_DUR = 2.0;
 const WOD_OVERHEAD_POP_DUR = 0.55;

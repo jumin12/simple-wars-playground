@@ -11,7 +11,7 @@ function wodDrawStructureWindows(ctx, bx, by, bw, bh) {
 }
 function drawPeriodCityMarker(ctx, city, period) {
     if(city.owner === 0) return;
-    let ownerColor = factionColors[city.owner];
+    let ownerColor = wodFactionColor(city.owner);
     let us = wodUrbanPeriodStyle(period);
     let pal = wodPeriodStructurePalette(period);
     ctx.save();
@@ -83,7 +83,7 @@ function drawPeriodCityMarker(ctx, city, period) {
     ctx.restore();
 }
 function drawCitySkinMarker(ctx, city) {
-    if(wodBoardMapActive()){WodBoardArt.structure(ctx,wodBoardMapActive(),'city',city.x,city.y,factionColors[city.owner]||'#999',1,wodGetRenderPeriod());return;}
+    if(wodBoardMapActive()){WodBoardArt.structure(ctx,wodBoardMapActive(),'city',city.x,city.y,wodFactionColor(city.owner)||'#999',1,wodGetRenderPeriod());return;}
     if(wodHdMapActive()) {
         ctx.save();ctx.translate(city.x,city.y);
         ctx.fillStyle='rgba(20,27,23,.35)';ctx.fillRect(-16,-9,34,22);
@@ -91,7 +91,7 @@ function drawCitySkinMarker(ctx, city) {
         ctx.fillStyle='#767e6d';ctx.fillRect(-16,-9,28,15);
         ctx.strokeStyle='#a7ac94';ctx.lineWidth=1;for(let x=-12;x<=8;x+=5){ctx.beginPath();ctx.moveTo(x,-9);ctx.lineTo(x,6);ctx.stroke();}
         ctx.fillStyle='#d2ccb6';ctx.fillRect(-9,-5,14,7);ctx.fillStyle='#444e43';ctx.fillRect(-7,-3,10,3);
-        ctx.strokeStyle='#ddd4ba';ctx.lineWidth=1.2;ctx.beginPath();ctx.moveTo(18,4);ctx.lineTo(18,-18);ctx.stroke();ctx.fillStyle=factionColors[city.owner]||'#b8b8a0';ctx.fillRect(18,-18,10,6);
+        ctx.strokeStyle='#ddd4ba';ctx.lineWidth=1.2;ctx.beginPath();ctx.moveTo(18,4);ctx.lineTo(18,-18);ctx.stroke();ctx.fillStyle=wodFactionColor(city.owner)||'#b8b8a0';ctx.fillRect(18,-18,10,6);
         ctx.restore();return;
     }
     drawPeriodCityMarker(ctx, city, wodGetRenderPeriod());
@@ -292,14 +292,14 @@ function paintEditorCityScreen(ctx, screenX, screenY, pxPerWorld, city) {
     if(gameData.layers && gameData.layers.cityNames) {
         ctx.shadowColor = 'black';
         ctx.shadowBlur = 4;
-        ctx.fillStyle = city.owner === 0 ? '#bdc3c7' : factionColors[city.owner];
+        ctx.fillStyle = city.owner === 0 ? '#bdc3c7' : wodFactionColor(city.owner);
         ctx.fillText(city.name || '', 0, -10);
         ctx.shadowBlur = 0;
         if(city.hasFactory || city.hasHarbor || city.hasFarm) drawWodCityStructureIcons(ctx, city, false, true);
     } else if(city.owner !== 0) {
         ctx.beginPath();
         ctx.arc(0, -10, 8, 0, Math.PI * 2);
-        ctx.fillStyle = factionColors[city.owner];
+        ctx.fillStyle = wodFactionColor(city.owner);
         ctx.fill();
         ctx.strokeStyle = '#000';
         ctx.lineWidth = 2;
@@ -809,7 +809,7 @@ function drawNapoleonicCounter(ctx, unit, radius, color) {
     let sz = wodNapoleonicBlockSize(unit, r);
     let w = sz.w, h = sz.h;
     let x = -w / 2, y = -h / 2;
-    let blockCol = blendColorsFast(factionColors[unit.owner] || color, '#000000', unit.owner === wodLocalPlayerOwner() ? 0.05 : 0.12);
+    let blockCol = blendColorsFast(wodFactionColor(unit.owner) || color, '#000000', unit.owner === wodLocalPlayerOwner() ? 0.05 : 0.12);
     ctx.save();
     ctx.shadowColor = 'rgba(0,0,0,0.28)';
     ctx.shadowBlur = Math.max(2, r * 0.14);
@@ -885,11 +885,11 @@ function drawPeriodCounter(ctx, unit, radius, color, period, civSkinId) {
     else if(period === 'medieval') fillBase = '#d5d0c4';
     if(civPal) fillBase = civPal.fill;
     let fillCol = unit.owner === 1 ? blendColorsFast(fillBase, color, period === 'medieval' ? 0.14 : 0.08)
-        : blendColorsFast(fillBase, factionColors[unit.owner] || color, 0.42);
+        : blendColorsFast(fillBase, wodFactionColor(unit.owner) || color, 0.42);
     if(civPal) {
         fillCol = unit.owner === 1
             ? blendColorsFast(civPal.fillHi, color, 0.1)
-            : blendColorsFast(civPal.fill, factionColors[unit.owner] || color, 0.32);
+            : blendColorsFast(civPal.fill, wodFactionColor(unit.owner) || color, 0.32);
     }
     let strokeCol = color;
     if(civPal) strokeCol = civPal.rim;
@@ -936,7 +936,7 @@ function drawPeriodCounter(ctx, unit, radius, color, period, civSkinId) {
         roundRect(ctx, x, y, w, h, rr);
         ctx.stroke();
     }
-    let symCol = civPal ? civPal.emblem : (unit.owner !== 1 ? blendColorsFast('#243040', factionColors[unit.owner] || color, 0.42) : '#1a2634');
+    let symCol = civPal ? civPal.emblem : (unit.owner !== 1 ? blendColorsFast('#243040', wodFactionColor(unit.owner) || color, 0.42) : '#1a2634');
     ctx.strokeStyle = symCol;
     ctx.lineWidth = Math.max(2, radius * 0.13);
     ctx.lineCap = 'round';
@@ -1443,7 +1443,7 @@ function drawClassicUnitShape(ctx, type, ur, uColor, unitOpt) {
 }
 function renderHelpMiniDiagrams() {
     for(const e of document.querySelectorAll('[data-wod-specialist-name]'))e.textContent=wodSpecialistLabel(e.dataset.wodSpecialistName)+(e.dataset.suffix||'');
-    let col = factionColors[1] || '#2ecc71';
+    let col = wodFactionColor(1) || '#2ecc71';
     function fillHelpUnitCanvas(id, type, extra) {
         let canvas = document.getElementById(id);
         if(!canvas || !canvas.getContext) return;

@@ -6,6 +6,13 @@
 // check (wodClientBuild in js/game.js, multiplayer-client.js, server/index.js): after changing it, run
 // scripts/stamp-assets.js, which also writes the relay's copy (server/game-build.json).
 const WOD_CHANGELOG = [
+    {at:"2026-12-01T03:20:00Z",title:"Watch live matches, colour-blind colours and smoother big battles",items:[
+        "Watch a multiplayer match that is already under way: press Watch next to it under Ongoing matches in Browse games. You see the whole map and every faction, and you can leave at any time. Watchers can't give orders or chat, and they never slow down the players' game.",
+        "Mute now lets you hide messages from one player, or from everyone else.",
+        "The eight faction colours are easier to tell apart: green, blue, red, purple, orange, yellow, pink and white.",
+        "New in Settings: Colour-blind colours. Factions are drawn in a set of colours chosen to stay distinct with red-green or blue-yellow colour blindness. It only changes your own screen.",
+        "Big battles run much more smoothly: with 200 to 300 units on the map, the game does its work for each frame in less than half the time it took before."
+    ]},
     {at:"2026-11-29T21:42:00Z",title:"Multiplayer chat and a clearer lobby",items:[
         "Send preset phrases and emoji in the multiplayer lobby and during the match. Send to everyone, or choose a player in the To menu to message them privately. You can mute chat at any time.",
         "The lobby now has separate Chat and Match settings tabs below the player seats, with a layout that fits smaller screens. Guests can see the match settings and the host can change them.",

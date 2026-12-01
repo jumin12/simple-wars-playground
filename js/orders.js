@@ -237,8 +237,8 @@ function wodStepTradeConvoySpawns() {
             const probe={type:'convoy',owner,convoySeaRoute:sea,x:origin.x,y:origin.y},start=getNearestWalkableHexForUnit(probe,origin.x,origin.y);
             const path=start?findPathAroundTerrain(probe,destination,start):[];
             if(path.length>1&&wodPathReachesTarget(path,destination)&&(sea||!wodPathCrossesOpenWater(path))) {
-                const convoy={type:'convoy',owner,convoySeaRoute:sea,name:generateUnitName('convoy',sea,owner),x:origin.x,y:origin.y,target:null,path:null,orderTarget:null,
-                    hp:50,maxHp:50,speed:WOD_UNIT_BASE_SPEED,damage:0,range:0,attackCooldown:10,selected:false,shake:0,radius:6,tradeValue:300,convoyFromKey:convoyCityKey(from)};
+                const convoy=Object.assign(wodBlankUnit(),{type:'convoy',owner,convoySeaRoute:sea,name:generateUnitName('convoy',sea,owner),x:origin.x,y:origin.y,target:null,path:null,orderTarget:null,
+                    hp:50,maxHp:50,speed:WOD_UNIT_BASE_SPEED,damage:0,range:0,attackCooldown:10,selected:false,shake:0,radius:6,tradeValue:300,convoyFromKey:convoyCityKey(from)});
                 gameData.entities.push(convoy);initConvoyRoute(convoy,to,path);return;
             }
         }

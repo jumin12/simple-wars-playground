@@ -52,7 +52,7 @@ function wodTerritoryOverlayChunk(w, batchSize) {
         let hex = list[i];
         let owner = hex.owner;
         if(owner <= 0 || isWaterHex(hex)) continue;
-        overlayCtx.fillStyle = factionColors[owner];
+        overlayCtx.fillStyle = wodFactionColor(owner);
         wodFillCellSquare(overlayCtx,hex,ox,oy,spacing);
     }
     w.hi = end;
@@ -624,7 +624,7 @@ function wodRoundPoliticalCorners(ctx,ox,oy,list) {
             if(h.owner!==wodCornerPinchedOwner(cells,gameData.hexes))continue;
         }
         const x=Math.round(h.x+ox+sx*sp/2),y=Math.round(h.y+oy+sy*sp/2);
-        ctx.fillStyle=factionColors[a.owner];ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x-sx*radius,y);
+        ctx.fillStyle=wodFactionColor(a.owner);ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x-sx*radius,y);
         ctx.quadraticCurveTo(x,y,x,y-sy*radius);ctx.closePath();ctx.fill();
       }
     }
@@ -654,7 +654,7 @@ function drawTerritoryOverlay(ctx, offsetX, offsetY) {
     overlayCtx.clearRect(0, 0, w, h);
     for(const hex of gameData.hexList) {
         if(hex.owner<=0||isWaterHex(hex))continue;
-        overlayCtx.fillStyle=factionColors[hex.owner];
+        overlayCtx.fillStyle=wodFactionColor(hex.owner);
         wodFillCellSquare(overlayCtx,hex,offsetX,offsetY,spacing);
     }
     wodRoundPoliticalCorners(overlayCtx,offsetX,offsetY);
@@ -1464,7 +1464,7 @@ function wodPatchTerritoryOverlay(halo, x0, y0, w, h, ox, oy) {
     overlayCtx.clearRect(x0, y0, w, h);
     for(const hex of halo) {
         if(hex.owner<=0||isWaterHex(hex))continue;
-        overlayCtx.fillStyle=factionColors[hex.owner];
+        overlayCtx.fillStyle=wodFactionColor(hex.owner);
         wodFillCellSquare(overlayCtx,hex,ox,oy,spacing);
     }
     wodRoundPoliticalCorners(overlayCtx,ox,oy,halo);

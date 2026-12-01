@@ -1755,7 +1755,7 @@ function previewLoadedMap(canvasOrId) {
         wodPaintMapPreviewPolitical(pCtx, gameData.hexList, gameData.cities, null, cx, cy, scale, gameData.hexRadius, hxLookup);
         for(let u of gameData.entities) {
             if(!u.owner || u.hp <= 0 || u.type === 'convoy') continue;
-            let col = factionColors[u.owner] || '#bbb';
+            let col = wodFactionColor(u.owner) || '#bbb';
             let px = cx + u.x * scale;
             let py = cy + u.y * scale;
             let sz = Math.max(1.25, scale * 1.65);

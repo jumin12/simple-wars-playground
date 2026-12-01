@@ -162,25 +162,31 @@ function wodOverheadPopScale(remaining, total) {
     let p = 1 - remaining / total;
     return wodEaseOutBack(Math.min(1, Math.max(0, p)));
 }
+// The badges over a unit (fighting, fort, cut off, unpaid, healing, in the water) pop when they appear. Which were up last
+// step is a bit mask (an object of flags was made for every unit every step).
 function wodUpdateUnitOverheadPops(unit, dt) {
     if(!unit || unit.hp <= 0 || unit.type === 'convoy') return;
-    if(!unit._ohPop) unit._ohPop = {};
-    if(!unit._ohWasActive) unit._ohWasActive = {};
-    let combatOn = unit.damage > 0 &&
-        (unit.activeCombatVisual || 0) > 0.04;
-    let active = {};
-    if(combatOn) active.combat = true;
-    if(wodFortDefenseDamageMultiplier(unit) < 1) active.fort = true;
-    if((unit.encircledFlash || 0) > 0) active.encircled = true;
-    if((unit.unpaidFlash || 0) > 0) active.unpaid = true;
-    if(wodUnitHealingIcon(unit)) active.heal = true;
-    if((unit.waterFlash || 0) > 0 && !wodUnitOnBridgeDeck(unit)) active.water = true;
-    for(let k in active) {
-        if(active[k] && !unit._ohWasActive[k]) unit._ohPop[k] = WOD_OVERHEAD_POP_DUR;
+    let pop = unit._ohPop;
+    if(!pop) pop = unit._ohPop = {};
+    let mask = 0;
+    if(unit.damage > 0 && (unit.activeCombatVisual || 0) > 0.04) mask |= 1;
+    if(wodFortDefenseDamageMultiplier(unit) < 1) mask |= 2;
+    if((unit.encircledFlash || 0) > 0) mask |= 4;
+    if((unit.unpaidFlash || 0) > 0) mask |= 8;
+    if(wodUnitHealingIcon(unit)) mask |= 16;
+    if((unit.waterFlash || 0) > 0 && !wodUnitOnBridgeDeck(unit)) mask |= 32;
+    const fresh = mask & ~(unit._ohWasMask | 0);
+    if(fresh) {
+        if(fresh & 1) pop.combat = WOD_OVERHEAD_POP_DUR;
+        if(fresh & 2) pop.fort = WOD_OVERHEAD_POP_DUR;
+        if(fresh & 4) pop.encircled = WOD_OVERHEAD_POP_DUR;
+        if(fresh & 8) pop.unpaid = WOD_OVERHEAD_POP_DUR;
+        if(fresh & 16) pop.heal = WOD_OVERHEAD_POP_DUR;
+        if(fresh & 32) pop.water = WOD_OVERHEAD_POP_DUR;
     }
-    unit._ohWasActive = active;
-    for(let k in unit._ohPop) {
-        if(unit._ohPop[k] > 0) unit._ohPop[k] = Math.max(0, unit._ohPop[k] - dt);
+    unit._ohWasMask = mask;
+    for(let k in pop) {
+        if(pop[k] > 0) pop[k] = Math.max(0, pop[k] - dt);
     }
 }
 function drawWodWrenchGlyph(ctx, size) {
@@ -1198,7 +1204,7 @@ function wodDrawHospital(ctx,h) {
     ctx.fillStyle='#f2e9dc';ctx.beginPath();ctx.roundRect(-7,-20,14,12,2);ctx.fill();ctx.fillStyle='#e775a7';ctx.fillRect(-1.8,-18,3.6,8);ctx.fillRect(-4,-15.8,8,3.6);
     ctx.fillStyle='#244454';ctx.fillRect(-4,7,8,11);ctx.fillStyle='#9ab8bb';ctx.fillRect(-3,8,2.5,6);ctx.fillRect(.5,8,2.5,6);
     ctx.fillStyle='#bec3b4';ctx.fillRect(-8,18,16,3);ctx.fillStyle='#e2dfcc';ctx.fillRect(-11,21,22,2);
-    ctx.strokeStyle='#d5d8c7';ctx.beginPath();ctx.moveTo(27,12);ctx.lineTo(27,-17);ctx.stroke();ctx.fillStyle=factionColors[h.owner]||'#93aaa8';ctx.beginPath();ctx.moveTo(27,-17);ctx.lineTo(37,-14);ctx.lineTo(27,-10);ctx.fill();ctx.restore();
+    ctx.strokeStyle='#d5d8c7';ctx.beginPath();ctx.moveTo(27,12);ctx.lineTo(27,-17);ctx.stroke();ctx.fillStyle=wodFactionColor(h.owner)||'#93aaa8';ctx.beginPath();ctx.moveTo(27,-17);ctx.lineTo(37,-14);ctx.lineTo(27,-10);ctx.fill();ctx.restore();
 }
 function wodDrawMedicalAndCommandAuras(ctx,structures=true,lite=false) {
     const radius=wodFortCombatAuraRadiusPx(),local=wodLocalPlayerOwner();
@@ -1532,12 +1538,13 @@ function wodSyncTransportControls() {
 }
 function createUnitAt(type, x, y, owner, opts) {
     opts = opts || {};
-    let unit = {
+    // (on the shared unit shape, wodBlankUnit)
+    let unit = Object.assign(wodBlankUnit(), {
         type: type, owner: owner,
         name: wodAllocateUnitName(type, owner, false),
         x: x, y: y, target: null, hp: 100, maxHp: 100, manpower: 1000, maxManpower: 1000, tanks: 0, maxTanks: 0, selected: false,
         shake: 0, activeCombatVisual: 0
-    };
+    });
 
     if(WOD_SPECIALIST_UNITS[type]) {
         Object.assign(unit,wodSpecialistStats(type));

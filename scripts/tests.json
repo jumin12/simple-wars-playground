@@ -1037,6 +1037,20 @@
       "timeout": 900,
       "desc": "Over a local relay with three players: every player and AI seat keeps a colour of its own (a joiner on a taken default colour, or an AI seat the host opens, gets a free one; taken colours are greyed out and named; the relay refuses taken and off-palette colours), and the lobby and match chat carries only preset emoji and phrases: rate-limited, history for late joiners, mute, the in-match feed, Escape closes it. Lobby colours carry into the match, also through a mid-match profile update."
     },
+    "verify-mp-watch": {
+      "tiers": [
+        "mp"
+      ],
+      "timeout": 900,
+      "desc": "Over a local relay: a third player watches an ongoing match from the game browser. They see the whole battle as nobody's faction (spectator bar, no production, chat or result, nothing counted); nothing they send reaches the players, who get their snapshots as before; the relay counts them apart from the players, never makes them host when the host leaves, and forgets them on Exit; one still watching when the last player leaves is told the match is over."
+    },
+    "verify-color-blind": {
+      "tiers": [
+        "ui"
+      ],
+      "timeout": 600,
+      "desc": "The eight faction colours are far apart (CIEDE2000 at least 20 for normal vision); Settings > Colour-blind colours draws each faction in a counterpart set that stays apart under simulated protanopia, deuteranopia and tritanopia, only on this player's screen, and is remembered after a reload."
+    },
     "verify-mp-lobby-switch": {
       "tiers": [
         "mp"
