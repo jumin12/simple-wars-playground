@@ -96,6 +96,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
         ended: !!gameData._campaignEnded, title: document.getElementById('campaignSummaryTitle')?.textContent || '',
         gold: gameData._lifetimeMatch?.goldReward?.amount ?? null, goldWhy: gameData._lifetimeMatch?.goldReward?.ineligibleReason || '',
         outcome: gameData._lifetimeMatch?.outcome || '', battlesWon: wodProgress.lifetime.battlesWon || 0, wallet: gameData.gold | 0,
+        // (a won match can also complete a daily quest, which pays its own gold)
+        questGold: (gameData._questResults || []).reduce((s, x) => s + (x.first ? x.q.gold : 0), 0),
     }));
     const backToMenu = async cs => { for(const c of cs) await c.page.evaluate(() => { try { returnToMenu(); } catch(e) {} }); };
 
@@ -119,8 +121,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
             await shot(host, 'win-host.png'); await shot(guest, 'win-guest.png');
             assert(/victory/i.test(after.host.title) && after.host.outcome === 'victory', 'the host sees its victory: ' + JSON.stringify(after.host));
             assert(/defeat/i.test(after.guest.title) && after.guest.outcome === 'defeat', 'the guest sees its defeat: ' + JSON.stringify(after.guest));
-            assert(after.host.gold > 0 && after.host.wallet === before.host.wallet + after.host.gold, 'the winner is paid match gold: ' + JSON.stringify(after.host));
-            assert(after.guest.gold > 0 && after.guest.wallet === before.guest.wallet + after.guest.gold, 'the loser is paid match gold for a defeat, as in single player: ' + JSON.stringify(after.guest));
+            assert(after.host.gold > 0 && after.host.wallet === before.host.wallet + after.host.gold + after.host.questGold, 'the winner is paid match gold: ' + JSON.stringify(after.host));
+            assert(after.guest.gold > 0 && after.guest.wallet === before.guest.wallet + after.guest.gold + after.guest.questGold, 'the loser is paid match gold for a defeat, as in single player: ' + JSON.stringify(after.guest));
             assert(after.host.gold > after.guest.gold, 'a win pays more than a defeat');
             assert.equal(after.host.battlesWon, before.host.battlesWon + 1, 'a multiplayer win counts as a battle won');
             assert.equal(after.guest.battlesWon, before.guest.battlesWon, 'a defeat does not');

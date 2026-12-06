@@ -3,17 +3,22 @@
  * Host-authoritative: host runs full sim; server forwards snapshots & player commands.
  * Lobby browser: list open games and ongoing matches, optional password, online count.
  */
-const { NAME_TAKEN_PLACEHOLDER, stripInvisible, nameMatchKey, isPlaceholderName } = require('./names');
+const { NAME_TAKEN_PLACEHOLDER, stripInvisible, nameMatchKey, nameLookKey, isPlaceholderName } = require('./names');
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const crypto=require('crypto');
 const { WebSocketServer } = require('ws');
 const profiles = require('./profiles');
-const commerceHttp = require('./commerce-http').createCommerceHttp();
+// (gold spent in the Steam game's own shop is counted for the admin tab: recordSteamSpend below)
+const commerceHttp = require('./commerce-http').createCommerceHttp(process.env, undefined, { onSpend: (steamId, req, result) => recordSteamSpend(steamId, req, result) });
 const profileHttp = require('./profile-http').createProfileHttp(profiles);
 const { createClans } = require('./clans');
 const { createAdmin, parseAdminIds } = require('./admin');
+const { createMapLibrary } = require('./map-library');
+const { createShopStats } = require('./shop-stats');
+const storeCatalog = require('./store-catalog');
+const { createCredits } = require('./credits');
 
 const PORT = parseInt(process.env.PORT || '8080', 10);
 const MAX_PLAYERS = 4;
@@ -117,6 +122,8 @@ const MP_SNAP_BACKLOG_BYTES = 1536 * 1024;
 // their line is still backed up: however many watch, and however slow their connections, the match plays the same.
 const MAX_WATCHERS_PER_ROOM = Math.max(0, parseInt(process.env.WOD_MAX_WATCHERS || '8', 10) || 0);
 const WATCH_SNAP_MS = 190;
+// Map pings (a marker a player puts on the map in a match): the kinds a game may send.
+const MAP_PING_KINDS = new Set(['look', 'attack', 'defend', 'danger']);
 // Clans live in clans.json; a player's clan is found by player id, so it follows the profile between sessions.
 const clans = createClans({
   dataDir: DATA_DIR,
@@ -130,9 +137,110 @@ const clans = createClans({
 // is no way in: an ID belongs to the device or Steam account it was first bound to, and anyone else asking for it is
 // given a new one, server/profile-store.js bind.)
 const DEFAULT_ADMIN_PLAYER_IDS = 'WOD-AM4P-MUAM,WOD-THCE-WLFB';
+// The shared map library (server/map-library.js): maps and scenarios published from the Map Editor.
+const mapLibrary = createMapLibrary({
+  dataDir: DATA_DIR,
+  pool: process.env.DATABASE_URL ? new (require('pg').Pool)({ connectionString: process.env.DATABASE_URL, max: 1, connectionTimeoutMillis: 10000, statement_timeout: 30000 }) : null,
+});
+// What players buy with gold, for the admin tab (server/shop-stats.js), and the supporters' names in the credits
+// (server/credits.js): a player who has the Supporter Pack may put one name there.
+const shopStats = createShopStats({
+  dataDir: DATA_DIR,
+  pool: process.env.DATABASE_URL ? new (require('pg').Pool)({ connectionString: process.env.DATABASE_URL, max: 1, connectionTimeoutMillis: 10000, statement_timeout: 30000 }) : null,
+});
+const credits = createCredits({
+  dataDir: DATA_DIR,
+  pool: process.env.DATABASE_URL ? new (require('pg').Pool)({ connectionString: process.env.DATABASE_URL, max: 1, connectionTimeoutMillis: 10000, statement_timeout: 30000 }) : null,
+});
+const profileNameOf = (pid) => String((pid && profiles.peekProfile(pid) && profiles.peekProfile(pid).profile.mpDisplayName) || '');
+function shopStatsKey(req) { return req && req.kind === 'skin_bulk' ? String(req.section || '') : String((req && req.itemId) || ''); }
+function recordSteamSpend(steamId, req, result) {
+  const pid = profiles.playerIdForSteam(steamId);
+  shopStats.record({ playerId: pid || 'steam:' + steamId, name: profileNameOf(pid), kind: String(req && req.kind || ''), itemId: shopStatsKey(req), cost: result && result.cost });
+}
+// Community maps cost gold (store-catalog.js communityMap): a player buys each once (server/map-library.js), and its maker
+// gets a share of every sale. A Steam player's gold is their Steam wallet's (server/steam-commerce.js), anyone else's is
+// the profile's. One purchase at a time per player.
+const mapBuying = new Set();
+async function buyCommunityMap(client, m) {
+  const pid = client.playerId, price = storeCatalog.communityMap.price, key = 'cmap:' + m.id, steamId = profiles.steamIdForPlayer(pid);
+  let wallet = null;
+  if (steamId) {
+    const paid = await commerceHttp.spendGold(steamId, price, key);
+    if (!paid) throw Error('Your Steam wallet is unavailable right now. Try again later.');
+    profiles.applySteamWallet(pid, wallet = paid.wallet);
+  } else {
+    const r = profiles.spendGold(pid, price);
+    if (!r.ok) throw Error(r.msg === 'Not enough gold' ? 'Not enough gold.' : r.msg);
+  }
+  let kept = null;
+  try { kept = await mapLibrary.recordPurchase(m.id, pid); } catch (e) { console.warn('[maps] a purchase could not be kept:', e.message); }
+  if (!kept) {
+    // (the purchase could not be kept, or the map is gone: the gold goes back)
+    if (steamId) { try { const back = await commerceHttp.refundGold(steamId, key); if (back) profiles.applySteamWallet(pid, wallet = back.wallet); } catch (_) {} }
+    else profiles.refundGold(pid, price);
+    await profiles.flush();
+    throw Error(mapLibrary.get(m.id) ? 'The purchase could not be saved, so no gold was taken. Try again.' : 'That map is no longer in the library.');
+  }
+  shopStats.record({ playerId: pid, name: profileNameOf(pid), kind: 'cmap', itemId: m.id, label: m.name, cost: price });
+  profiles.attachClientProfile(client, client.displayName);
+  await profiles.flush();
+  return { wallet };
+}
+// The maker's share of each sale of their community maps. A Steam player's goes into their Steam wallet straight away,
+// online or not. Anyone else's gold lives in their game (the profile keeps the larger of the two, profiles.syncProgress),
+// so their share is handed to their game while it is connected (a game too old to take it gets nothing yet): the sales wait
+// for their next sign-in. Each sale is paid once.
+// (a sale while the maker is being paid is paid straight after: mapPayAgain)
+const mapPaying = new Set(), mapPayAgain = new Set();
+async function payMapEarnings(authorId) {
+  if (!authorId) return;
+  if (mapPaying.has(authorId)) { mapPayAgain.add(authorId); return; }
+  const owedSales = mapLibrary.unpaidFor(authorId);
+  if (!owedSales.length) return;
+  const share = storeCatalog.communityMap.makerShare, c = onlineByPlayerId.get(authorId), steamId = profiles.steamIdForPlayer(authorId);
+  const names = [...new Set(owedSales.map((s) => s.name))].slice(0, 5);
+  mapPaying.add(authorId);
+  try {
+    if (steamId) {
+      const r = await commerceHttp.earnGold(steamId, share, owedSales.map((s) => 'cmapsale:' + s.mapId + ':' + s.buyerId));
+      if (!r) return;
+      await mapLibrary.markPaid(owedSales);
+      profiles.applySteamWallet(authorId, r.wallet);
+      await profiles.flush();
+      if (c && r.paid) { profiles.attachClientProfile(c, c.displayName); cwSend(c, { t: 'map_earnings', gold: r.gold, count: r.paid, names, wallet: r.wallet, profile: profiles.exportProfile(authorId) }); }
+      return;
+    }
+    if (!c || !c.mapEarnings || !c.ws || c.ws.readyState !== 1) return;
+    await mapLibrary.markPaid(owedSales);
+    cwSend(c, { t: 'map_earnings', gold: owedSales.length * share, count: owedSales.length, names });
+  } catch (e) { console.warn('[maps] paying a map maker failed:', e.message); }
+  finally {
+    mapPaying.delete(authorId);
+    if (mapPayAgain.delete(authorId)) void payMapEarnings(authorId);
+  }
+}
+/** How many players own each shop item (from every profile): purchases from before the shop stats were kept count here. */
+function shopOwnerCounts() {
+  const skins = {}, visuals = {};
+  for (const pid of profiles.getAllPlayerIds()) {
+    const p = profiles.peekProfile(pid) && profiles.peekProfile(pid).profile;
+    if (!p) continue;
+    for (const [id, yes] of Object.entries(p.ownedUnitSkins || {})) if (yes && id !== 'nato') skins[id] = (skins[id] | 0) + 1;
+    for (const [id, yes] of Object.entries(p.ownedShopVisuals || {})) if (yes) visuals[id] = (visuals[id] | 0) + 1;
+  }
+  return { players: profiles.getAllPlayerIds().length, skins, visuals };
+}
+async function adminShopReport() {
+  let packs;
+  try { packs = await commerceHttp.goldPackStats(); } catch (e) { packs = { available: false, error: 'The Steam purchase records could not be read.' }; }
+  if (packs && packs.recent) packs.recent = packs.recent.map((o) => { const pid = profiles.playerIdForSteam(o.steamId); return { at: o.at, sku: o.sku, refunded: o.refunded, playerId: pid, name: profileNameOf(pid) }; });
+  return { t: 'admin_shop', ...shopStats.report(100), owners: shopOwnerCounts(), packs };
+}
 const admin = createAdmin({
   adminIds: parseAdminIds(process.env.WOD_ADMIN_PLAYER_IDS ?? DEFAULT_ADMIN_PLAYER_IDS, sanitizePlayerId),
   profiles, clans, sanitizePlayerId, knownPlayerNames, validateDisplayNameForPlayer, displayNameKey, playerNameFlagged,
+  shopReport: adminShopReport, credits,
   isOnline: (pid) => onlineByPlayerId.has(pid),
   // (a renamed player who is online takes the new name at once: their game is told it as if they had just registered)
   onPlayerRenamed(pid, name) {
@@ -459,6 +567,13 @@ function sanitizeDisplayName(raw) {
 function displayNameKey(raw) {
   return nameMatchKey(sanitizeDisplayName(raw));
 }
+// (the second key: names that look alike only in some fonts, a capital I for a small l)
+function displayNameLookKey(raw) {
+  return nameLookKey(sanitizeDisplayName(raw));
+}
+function sameDisplayName(a, b) {
+  return displayNameKey(a) === displayNameKey(b) || displayNameLookKey(a) === displayNameLookKey(b);
+}
 const DEFAULT_NAME_KEY = displayNameKey('Player');
 
 // Which of two players is older: the profile made first (one made before profiles kept the date counts as oldest),
@@ -484,8 +599,10 @@ function playerNameHolderMap() {
   for (const [pid, n] of knownPlayerNames()) {
     const k = displayNameKey(n);
     if (k === DEFAULT_NAME_KEY) continue;
-    const h = out.get(k);
-    if (!h || comparePlayersByAge(pid, h) < 0) out.set(k, pid);
+    for (const key of ['1:' + k, '2:' + displayNameLookKey(n)]) {
+      const h = out.get(key);
+      if (!h || comparePlayersByAge(pid, h) < 0) out.set(key, pid);
+    }
   }
   playerNameHolders = out; playerNameHoldersAt = Date.now();
   return out;
@@ -496,8 +613,8 @@ function playerNameFlagged(pid, name) {
   if (isPlaceholderName(name)) return true;
   const k = displayNameKey(name);
   if (k === DEFAULT_NAME_KEY) return false;
-  const h = playerNameHolderMap().get(k);
-  return !!h && h !== pid;
+  const holders = playerNameHolderMap(), h1 = holders.get('1:' + k), h2 = holders.get('2:' + displayNameLookKey(name));
+  return !!(h1 && h1 !== pid) || !!(h2 && h2 !== pid);
 }
 function shownPlayerName(pid, name) {
   return playerNameFlagged(pid, name) ? NAME_TAKEN_PLACEHOLDER : name;
@@ -511,10 +628,10 @@ function validateDisplayNameForPlayer(displayName, playerId) {
   const name = sanitizeDisplayName(raw);
   if (isPlaceholderName(name)) return { ok: false, reason: 'display_name_taken', msg: 'Pick a different display name.' };
   // A new name must be free. A player keeping their own name loses it only to an older player with the same name.
-  const key = displayNameKey(name), current = playerId ? profiles.getProfile(playerId)?.profile.mpDisplayName : '';
-  const keeping = !!current && displayNameKey(current) === key;
+  const current = playerId ? profiles.getProfile(playerId)?.profile.mpDisplayName : '';
+  const keeping = !!current && sameDisplayName(current, name);
   for (const [pid, n] of knownPlayerNames()) {
-    if (pid === playerId || displayNameKey(n) !== key) continue;
+    if (pid === playerId || !sameDisplayName(n, name)) continue;
     if (!keeping || comparePlayersByAge(pid, playerId) < 0) {
       return { ok: false, reason: 'display_name_taken', msg: keeping
         ? 'Another player had this name first. Pick a new display name: until you do, it shows as "' + NAME_TAKEN_PLACEHOLDER + '".'
@@ -1428,6 +1545,19 @@ function broadcast(room, msg, exceptWs) {
   }
 }
 
+/** The day's quest leaderboard as one player sees it: the top (limit, at most 50), how many scored, and their own place. */
+function questBoardFor(client, day, limit) {
+  const rows = profiles.dailyQuestRows(day), n = Math.max(1, Math.min(50, parseInt(limit, 10) || 5));
+  const nameOf = (pid) => shownPlayerName(pid, String((profiles.peekProfile(pid) && profiles.peekProfile(pid).profile.mpDisplayName) || 'Player'));
+  const at = rows.findIndex((r) => r.playerId === client.playerId);
+  const mine = profiles.peekProfile(client.playerId), today = mine && mine.dailyQuest && mine.dailyQuest.day === day ? mine.dailyQuest : null;
+  return {
+    t: 'quest_board', day, count: rows.length,
+    top: rows.slice(0, n).map((r, i) => ({ rank: i + 1, name: nameOf(r.playerId), total: r.total, me: r.playerId === client.playerId })),
+    me: today ? { rank: at >= 0 ? at + 1 : 0, total: at >= 0 ? rows[at].total : 0, quests: { ...today.quests } } : null,
+  };
+}
+
 function broadcastAll(room, msg) {
   const raw = JSON.stringify(msg);
   for (const c of room.clients) {
@@ -1652,7 +1782,7 @@ wss.on('connection', (ws, req) => {
         latestVersion: GAME_BUILD.version,
         minBuild: VERSION_GATE ? MIN_CLIENT_BUILD : '',
         // (what this relay can do that an older one can't: a game offers private chat only to a relay that keeps it private)
-        features: ['chat_private', 'watch'],
+        features: ['chat_private', 'watch', 'map_ping', 'quests', 'map_library', 'map_buy', 'profiles'],
       }),
     );
   } catch (_) {}
@@ -1725,11 +1855,14 @@ wss.on('connection', (ws, req) => {
         ws.send(JSON.stringify({ t: 'register_failed', reason: result.reason, msg: result.msg }));
         return;
       }
+      // (a game that takes its share of community map sales: payMapEarnings)
+      client.mapEarnings = !!msg.mapEarnings;
       await profiles.flush();
       ws.send(JSON.stringify({ t: 'registered', playerId: result.playerId, profile: result.profile || null, clan: clans.summary(clans.clanOf(result.playerId)), ...(admin.isAdmin(result.playerId) ? { admin: true } : {}) }));
       clans.touch(result.playerId);
       flushFriendRemovalsForClient(client);
       flushFriendRequestsForClient(client);
+      void payMapEarnings(result.playerId);
       return;
     }
 
@@ -1772,9 +1905,10 @@ wss.on('connection', (ws, req) => {
         return;
       }
       const steamId=profiles.steamIdForPlayer(playerId);
-      let result;
+      let result, spent = 0;
+      const goldBefore = (profiles.peekProfile(playerId) && profiles.peekProfile(playerId).profile.gold) | 0;
       if(steamId){
-        try{const paid=await commerceHttp.profileWallet(steamId,null,msg);if(!paid)throw Error('Steam wallet is unavailable.');profiles.applySteamWallet(playerId,paid.wallet);result={ok:true,profile:profiles.exportProfile(playerId),alreadyOwned:paid.alreadyOwned};}
+        try{const paid=await commerceHttp.profileWallet(steamId,null,msg);if(!paid)throw Error('Steam wallet is unavailable.');profiles.applySteamWallet(playerId,paid.wallet);spent=paid.cost|0;result={ok:true,profile:profiles.exportProfile(playerId),alreadyOwned:paid.alreadyOwned};}
         catch(error){ws.send(JSON.stringify({t:'shop_failed',msg:error.message||'Your Steam wallet could not be updated.'}));return;}
       }else result=profiles.shopPurchase(playerId,msg);
       if (!result.ok) {
@@ -1782,6 +1916,10 @@ wss.on('connection', (ws, req) => {
         return;
       }
       if (client.playerId === playerId) profiles.attachClientProfile(client, client.displayName);
+      if (!result.alreadyOwned) {
+        if (!steamId) spent = Math.max(0, goldBefore - ((profiles.peekProfile(playerId) && profiles.peekProfile(playerId).profile.gold) | 0));
+        shopStats.record({ playerId, name: profileNameOf(playerId), kind: String(msg.kind || ''), itemId: shopStatsKey(msg), cost: spent });
+      }
       await profiles.flush();
       ws.send(JSON.stringify({ t: 'shop_purchase_ok', profile: result.profile, alreadyOwned: !!result.alreadyOwned }));
       return;
@@ -2002,7 +2140,29 @@ wss.on('connection', (ws, req) => {
       return;
     }
 
-    if (/^admin_/.test(String(t || ''))) { cwSend(client, admin.handle(client, msg)); await profiles.flush(); return; }
+    if (/^admin_/.test(String(t || ''))) { cwSend(client, await admin.handle(client, msg)); await profiles.flush(); return; }
+
+    // The supporters in the credits (server/credits.js): anyone may read the names; a registered player who has the Supporter
+    // pack on Steam may put one name there (credits_status says whether they may, and the name they have).
+    if (t === 'credits_list') { cwSend(client, { t: 'credits_list', names: credits.list() }); return; }
+    if (t === 'credits_status' || t === 'credits_set') {
+      const pid = client.playerId;
+      if (!pid) { cwSend(client, { t: 'credits_error', msg: 'Connect your multiplayer profile first.' }); return; }
+      const now = Date.now();
+      client.creditTimes = (client.creditTimes || []).filter((at) => now - at < 60000);
+      if (client.creditTimes.length >= 20) { cwSend(client, { t: 'credits_error', msg: 'Wait a moment, then try again.' }); return; }
+      client.creditTimes.push(now);
+      const steamId = profiles.steamIdForPlayer(pid);
+      let eligible = false;
+      try { eligible = !!(steamId && await commerceHttp.supporterFor(steamId)); } catch (_) { eligible = false; }
+      if (t === 'credits_status') { cwSend(client, { t: 'credits_status', eligible, entry: credits.get(pid) }); return; }
+      if (!eligible) { cwSend(client, { t: 'credits_error', msg: 'Names in the credits come with the Supporter Pack.' }); return; }
+      const r = await credits.set(pid, steamId, msg.name);
+      if (!r.ok) { cwSend(client, { t: 'credits_error', msg: r.msg }); return; }
+      console.log('[credits] ' + pid + ' is in the credits as ' + JSON.stringify(r.name));
+      cwSend(client, { t: 'credits_saved', name: r.name, names: credits.list() });
+      return;
+    }
 
     if (/^(clan|cw)_/.test(String(t || ''))) {
       const pid = client.playerId;
@@ -2461,6 +2621,141 @@ wss.on('connection', (ws, req) => {
       return;
     }
 
+    // A map ping in a match: a point and a kind, nothing else. A player with allies pings them only; in a free-for-all
+    // (nobody allied with them) every player in the match sees it. Watchers see every ping. A defeated player looking on
+    // sees the whole map, so may not ping. At most three in five seconds, and not two within 0.4 s.
+    if (t === 'map_ping') {
+      const room = client.room;
+      if (!room || !room.matchStarted || client.spectating || (room.forfeitedSlots && room.forfeitedSlots.has(client.slot))) return;
+      const kind = String(msg.kind || ''), x = Number(msg.x), y = Number(msg.y);
+      if (!MAP_PING_KINDS.has(kind) || !Number.isFinite(x) || !Number.isFinite(y) || Math.abs(x) > 1e6 || Math.abs(y) > 1e6) return;
+      const now = Date.now();
+      client.pingTimes = (client.pingTimes || []).filter((at) => now - at < 5000);
+      if (client.pingTimes.length >= 3 || now - (client.pingTimes[client.pingTimes.length - 1] || 0) < 400) return;
+      client.pingTimes.push(now);
+      const slot = client.slot | 0, allies = new Set();
+      for (const pair of (room.matchInitPayload && room.matchInitPayload.alliances) || []) {
+        if (!Array.isArray(pair)) continue;
+        const a = pair[0] | 0, b = pair[1] | 0;
+        if (a === slot && b > 0) allies.add(b);
+        else if (b === slot && a > 0) allies.add(a);
+      }
+      const raw = JSON.stringify({ t: 'map_ping', slot, name: cleanShownText(client.displayName, 32) || 'Player ' + slot, kind, x: Math.round(x * 10) / 10, y: Math.round(y * 10) / 10, at: now });
+      for (const c of room.clients) {
+        if (c === client || c.ws.readyState !== 1) continue;
+        if (allies.size && !allies.has(c.slot | 0)) continue;
+        try { c.ws.send(raw); } catch (_) {}
+      }
+      sendToWatchers(room, raw);
+      return;
+    }
+
+    // The shared map library (server/map-library.js; js/map-library.js in the game). A registered player only.
+    // Publishing comes in parts (each under the 2 MB a message may be): the map gzipped and in base64, at most 6 MB packed.
+    // A map is bought once (map_buy, buyCommunityMap) before it can be downloaded; its maker and admins need not.
+    if (t === 'maps_list' || t === 'map_get' || t === 'map_rate' || t === 'map_delete' || t === 'map_upload' || t === 'map_buy') {
+      const req = msg.req | 0;
+      if (!client.playerId) { cwSend(client, { t: 'map_error', req, msg: 'Register your profile to use the map library.' }); return; }
+      const nameOf = (pid) => shownPlayerName(pid, String((profiles.peekProfile(pid) && profiles.peekProfile(pid).profile.mpDisplayName) || 'Player'));
+      const now = Date.now();
+      client.mapTimes = (client.mapTimes || []).filter((at) => now - at < 60000);
+      if (t !== 'map_upload' && client.mapTimes.length >= 60) { cwSend(client, { t: 'map_error', req, msg: 'Wait a moment, then try again.' }); return; }
+      if (t !== 'map_upload') client.mapTimes.push(now);
+      if (t === 'maps_list') { cwSend(client, { t: 'maps_list', req, ...mapLibrary.list(msg, client.playerId, nameOf) }); return; }
+      const itemOf = (meta) => Object.assign(mapLibrary.view(meta, client.playerId), { author: nameOf(meta.authorId) });
+      if (t === 'map_get') {
+        const meta = mapLibrary.get(msg.id), owner = !!meta && mapLibrary.owns(meta.id, client.playerId);
+        if (meta && !owner && !admin.isAdmin(client.playerId)) { cwSend(client, { t: 'map_error', req, code: 'not_owned', msg: 'Buy this map to play it.', item: itemOf(meta) }); return; }
+        // (an admin looking at a map they have not bought is not counted as a download)
+        const got = await mapLibrary.download(msg.id, owner ? client.playerId : null);
+        if (!got) { cwSend(client, { t: 'map_error', req, msg: 'That map is no longer in the library.' }); return; }
+        cwSend(client, { t: 'map_data', req, item: Object.assign(mapLibrary.view(got.meta, client.playerId), { author: nameOf(got.meta.authorId) }), gz: got.gz.toString('base64') });
+        return;
+      }
+      if (t === 'map_buy') {
+        const m = mapLibrary.get(msg.id);
+        if (!m) { cwSend(client, { t: 'map_error', req, msg: 'That map is no longer in the library.' }); return; }
+        if (mapLibrary.owns(m.id, client.playerId)) { cwSend(client, { t: 'map_bought', req, item: itemOf(m), alreadyOwned: true, profile: profiles.exportProfile(client.playerId) }); return; }
+        if (mapBuying.has(client.playerId)) { cwSend(client, { t: 'map_error', req, msg: 'Wait a moment, then try again.' }); return; }
+        mapBuying.add(client.playerId);
+        let bought;
+        try { bought = await buyCommunityMap(client, m); }
+        catch (e) { cwSend(client, { t: 'map_error', req, code: /not enough gold/i.test(e.message) ? 'no_gold' : 'buy_failed', msg: e.message || 'The map could not be bought.' }); return; }
+        finally { mapBuying.delete(client.playerId); }
+        cwSend(client, { t: 'map_bought', req, item: itemOf(m), alreadyOwned: false, profile: profiles.exportProfile(client.playerId), ...(bought.wallet ? { wallet: bought.wallet } : {}) });
+        void payMapEarnings(m.authorId);
+        return;
+      }
+      if (t === 'map_rate') {
+        const r = await mapLibrary.rate(msg.id, client.playerId, msg.stars);
+        cwSend(client, r.ok ? { t: 'map_rated', req, item: Object.assign(mapLibrary.view(r.meta, client.playerId), { author: nameOf(r.meta.authorId) }) } : { t: 'map_error', req, msg: r.msg });
+        return;
+      }
+      if (t === 'map_delete') {
+        const r = await mapLibrary.remove(msg.id, client.playerId, admin.isAdmin(client.playerId));
+        cwSend(client, r.ok ? { t: 'map_deleted', req, id: String(msg.id || '') } : { t: 'map_error', req, msg: r.msg });
+        return;
+      }
+      // map_upload: { uploadId, part, parts, chunk } (+ name, description, thumb with part 0)
+      const parts = msg.parts | 0, part = msg.part | 0, uploadId = String(msg.uploadId || '').slice(0, 32);
+      if (!uploadId || parts < 1 || parts > 8 || part < 0 || part >= parts || typeof msg.chunk !== 'string' || !/^[A-Za-z0-9+/=]*$/.test(msg.chunk)) return;
+      let up = client.mapUpload;
+      if (part === 0) up = client.mapUpload = { id: uploadId, parts, chunks: [], chars: 0, meta: { name: msg.name, description: msg.description, thumb: msg.thumb } };
+      if (!up || up.id !== uploadId || up.parts !== parts || up.chunks.length !== part) { client.mapUpload = null; cwSend(client, { t: 'map_published', req, ok: false, msg: 'The upload was interrupted. Try publishing again.' }); return; }
+      up.chunks.push(msg.chunk); up.chars += msg.chunk.length;
+      if (up.chars > mapLibrary.MAX_GZ_BYTES * 1.4) { client.mapUpload = null; cwSend(client, { t: 'map_published', req, ok: false, msg: 'That map is too large to publish (the limit is 6 MB packed).' }); return; }
+      if (up.chunks.length < parts) return;
+      client.mapUpload = null;
+      const r = await mapLibrary.publish(client.playerId, up.meta, Buffer.from(up.chunks.join(''), 'base64'));
+      cwSend(client, r.ok ? { t: 'map_published', req, ok: true, item: Object.assign(mapLibrary.view(r.meta, client.playerId), { author: nameOf(client.playerId) }) } : { t: 'map_published', req, ok: false, msg: r.msg });
+      return;
+    }
+
+    // Daily quests (js/quests.js): a quest's best score today, and the day's leaderboard (UTC days). A registered player
+    // only; at most twelve scores a minute and three quests a day (server/profiles.js recordQuestScore).
+    if (t === 'quest_score' || t === 'quest_board') {
+      if (!client.playerId) return;
+      const day = new Date().toISOString().slice(0, 10);
+      if (t === 'quest_score') {
+        const now = Date.now();
+        client.questTimes = (client.questTimes || []).filter((at) => now - at < 60000);
+        if (client.questTimes.length >= 12) return;
+        client.questTimes.push(now);
+        if (String(msg.day || '') !== day) return;
+        profiles.recordQuestScore(client.playerId, day, String(msg.questId || ''), Number(msg.score) || 0);
+      }
+      cwSend(client, questBoardFor(client, day, t === 'quest_board' ? msg.limit : 5));
+      return;
+    }
+
+    // Profiles (js/profile.js): any registered player may open another's card (name, clan, single-player and
+    // multiplayer stats, last five battles); at most thirty a minute. A player's game reports its last battles
+    // (js/replay.js) after each one; at most ten reports a minute.
+    if (t === 'public_profile') {
+      if (!client.playerId) return;
+      const req = msg.req | 0, now = Date.now();
+      client.profileTimes = (client.profileTimes || []).filter((at) => now - at < 60000);
+      if (client.profileTimes.length >= 30) { cwSend(client, { t: 'public_profile', req, ok: false, msg: 'Too many profiles opened. Wait a minute.' }); return; }
+      client.profileTimes.push(now);
+      const pid = sanitizePlayerId(msg.playerId || ''), pub = pid ? profiles.publicProfile(pid) : null;
+      if (!pub) { cwSend(client, { t: 'public_profile', req, ok: false, msg: 'That player could not be found.' }); return; }
+      const name = String(profiles.peekProfile(pid).profile.mpDisplayName || '').trim() || 'Player';
+      pub.displayName = shownPlayerName(pid, name);
+      pub.clan = clans.summary(clans.clanOf(pid));
+      pub.online = onlineByPlayerId.has(pid);
+      cwSend(client, { t: 'public_profile', req, ok: true, profile: pub });
+      return;
+    }
+    if (t === 'battle_log') {
+      if (!client.playerId) return;
+      const now = Date.now();
+      client.battleLogTimes = (client.battleLogTimes || []).filter((at) => now - at < 60000);
+      if (client.battleLogTimes.length >= 10) return;
+      client.battleLogTimes.push(now);
+      profiles.recordBattleLog(client.playerId, msg.battles);
+      return;
+    }
+
     if (t === 'lobby_profile') {
       if (!client.room || client.room.matchStarted) return;
       const rawName = msg.displayName != null ? String(msg.displayName) : '';
@@ -2703,11 +2998,11 @@ setInterval(() => {
 loadLeaderboardFromDisk();
 loadFriendRemovalsFromDisk();
 loadFriendRequestsFromDisk();
-profiles.initialize().then(()=>clans.init()).then(()=>{
+profiles.initialize().then(()=>clans.init()).then(()=>mapLibrary.init()).then(()=>shopStats.init()).then(()=>credits.init()).then(()=>{
   hydrateLeaderboardFromProfiles();scheduleLeaderboardSave();
   server.listen(PORT,()=>console.log(`simple-wars-mp listening on ${PORT} (max ${MAX_PLAYERS} players / room)`));
 }).catch(()=>{console.error('[profiles] durable storage unavailable; refusing to start with empty profiles');process.exitCode=1;});
-let closing=false;async function shutdown(){if(closing)return;closing=true;try{await clans.flush();}catch(_){}server.close();for(const ws of wss.clients)ws.close();try{await profiles.close();await commerceHttp.close();}finally{process.exit(0);}}
+let closing=false;async function shutdown(){if(closing)return;closing=true;try{await clans.flush();}catch(_){}try{mapLibrary.flush();}catch(_){}try{await shopStats.flush();}catch(_){}try{credits.flush();}catch(_){}server.close();for(const ws of wss.clients)ws.close();try{await profiles.close();await commerceHttp.close();}finally{process.exit(0);}}
 process.on('SIGTERM',shutdown);process.on('SIGINT',shutdown);
 // (one bad message or timer must not take every match down with it: logged, and the relay carries on)
 process.on('uncaughtException',(e)=>console.error('[relay] uncaught exception:',e&&e.stack||e));

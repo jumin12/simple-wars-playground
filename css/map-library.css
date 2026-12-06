@@ -1,0 +1,87 @@
+/* Community maps (js/map-library.js): the finder, a card per map, the detail and the Publish online dialog. */
+.wod-cm-panel { max-width: min(1180px, calc(100vw - 32px)); max-height: calc(100vh - 32px); overflow-y: auto; box-sizing: border-box; }
+#communityMapsPanel .wod-cm-detail, #communityMapsPanel .wod-cm-detail p, #communityMapsPanel .wod-cm-grid, #wodCmPublishDlg p, #wodCmPublishDlg label { text-align: left; }
+#communityMapsPanel .wod-cm-detail p { font-size: 13px; line-height: 1.5; }
+#communityMapsPanel .wod-cm-detail .wod-cm-by, #communityMapsPanel .wod-cm-detail .wod-cm-note, #communityMapsPanel .wod-cm-detail .wod-cm-msg { font-size: 12px; }
+.wod-cm-sub { margin: 0 0 10px; color: #9fb2c2; font-size: 13px; line-height: 1.45; }
+.wod-cm-filters { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; }
+.wod-cm-search { flex: 1 1 220px; min-width: 0; min-height: 36px; padding: 6px 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,.18); background: rgba(8,14,22,.9); color: #ecf0f1; font: 14px "Segoe UI", Arial, sans-serif; }
+.wod-cm-filters select { min-height: 36px; border-radius: 8px; }
+.wod-cm-kinds { display: inline-flex; border: 1px solid rgba(255,255,255,.18); border-radius: 9px; overflow: hidden; }
+.wod-cm-kinds button { min-height: 34px; padding: 0 12px; border: 0; background: transparent; color: #cfd9e2; font: 600 13px "Segoe UI", Arial, sans-serif; cursor: pointer; }
+.wod-cm-kinds button.active { background: rgba(244,200,74,.18); color: #fff3cf; }
+.wod-cm-mine { display: inline-flex; gap: 6px; align-items: center; color: #cfd9e2; font-size: 13px; }
+.wod-cm-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(260px, 340px); gap: 14px; align-items: start; }
+.wod-cm-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; min-height: 120px; }
+.wod-cm-card { display: flex; flex-direction: column; gap: 4px; padding: 8px; border-radius: 10px; border: 1px solid rgba(255,255,255,.1); background: rgba(255,255,255,.04); color: #ecf0f1; text-align: left; cursor: pointer; font: 13px "Segoe UI", Arial, sans-serif; }
+.wod-cm-card:hover { border-color: rgba(244,200,74,.55); }
+.wod-cm-card.selected { border-color: #f4c84a; background: rgba(244,200,74,.08); }
+.wod-cm-card img, .wod-cm-nothumb { width: 100%; aspect-ratio: 5 / 3; object-fit: cover; border-radius: 6px; background: #0b1520; display: block; }
+.wod-cm-card-name { font-weight: 700; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wod-cm-card-by, .wod-cm-card-tags { color: #9fb2c2; font-size: 12px; }
+.wod-cm-kind { display: inline-block; margin-right: 6px; padding: 1px 6px; border-radius: 999px; font-size: 10.5px; font-weight: 700; background: rgba(76,178,230,.18); color: #bfe6fb; }
+.wod-cm-kind--scenario { background: rgba(244,200,74,.18); color: #f5d779; }
+.wod-cm-card-stats { display: flex; justify-content: space-between; gap: 6px; align-items: center; font-size: 12px; color: #cfd9e2; }
+.wod-cm-stars { color: #f4c84a; letter-spacing: 1px; }
+.wod-cm-stars .off { color: rgba(255,255,255,.18); }
+.wod-cm-stars small { color: #9fb2c2; letter-spacing: 0; }
+.wod-cm-dl { color: #9fb2c2; }
+.wod-cm-empty { grid-column: 1 / -1; margin: 18px 4px; color: #9fb2c2; font-size: 13px; line-height: 1.5; }
+.wod-cm-pager { display: flex; gap: 10px; align-items: center; justify-content: center; margin-top: 10px; color: #9fb2c2; font-size: 12px; }
+.wod-cm-detail { position: sticky; top: 0; padding: 12px; border-radius: 12px; border: 1px solid rgba(255,255,255,.1); background: rgba(8,14,22,.6); color: #ecf0f1; font-size: 13px; }
+.wod-cm-detail h3 { margin: 8px 0 4px; font-size: 17px; }
+.wod-cm-big { width: 100%; aspect-ratio: 5 / 3; object-fit: cover; border-radius: 8px; background: #0b1520; display: block; }
+.wod-cm-by { margin: 0 0 8px; color: #9fb2c2; font-size: 12px; }
+.wod-cm-desc { margin: 0 0 8px; line-height: 1.5; white-space: pre-wrap; }
+.wod-cm-stats { margin: 0 0 8px; color: #cfd9e2; }
+.wod-cm-note, .wod-cm-msg { margin: 6px 0; color: #9fb2c2; font-size: 12px; min-height: 1em; }
+.wod-cm-rate { display: flex; align-items: center; gap: 2px; margin: 6px 0 10px; }
+.wod-cm-rate span { margin-right: 8px; color: #9fb2c2; font-size: 12px; }
+.wod-cm-rate button { width: 32px; height: 32px; padding: 0; border: 0; background: transparent; color: rgba(255,255,255,.25); font-size: 22px; line-height: 1; cursor: pointer; }
+.wod-cm-rate button.on, .wod-cm-rate button:hover { color: #f4c84a; }
+.wod-cm-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.wod-cm-foot { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-top: 14px; }
+.wod-cm-foot .wod-cm-sub { margin: 0; }
+.wod-cm-dialog { position: fixed; inset: 0; z-index: 100005; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(4,8,14,.62); }
+.wod-cm-dialog.hidden { display: none; }
+.wod-cm-dialog-card { width: min(480px, 100%); max-height: calc(100vh - 32px); overflow: auto; padding: 16px; border-radius: 14px; border: 1px solid rgba(212,175,55,.55); background: linear-gradient(180deg, rgba(12,20,30,.98), rgba(8,14,22,.97)); color: #ecf0f1; box-sizing: border-box; }
+.wod-cm-dialog-card h2 { margin: 0 0 6px; color: #f5d779; font-size: 20px; }
+.wod-cm-field { display: flex; flex-direction: column; gap: 4px; margin: 10px 0 0; font-size: 13px; color: #cfd9e2; }
+.wod-cm-field input, .wod-cm-field textarea { padding: 7px 9px; border-radius: 8px; border: 1px solid rgba(255,255,255,.18); background: rgba(8,14,22,.9); color: #ecf0f1; font: 14px "Segoe UI", Arial, sans-serif; resize: vertical; }
+.wod-cm-kindnote { margin: 10px 0 0; color: #9fb2c2; font-size: 12px; }
+@media (max-width: 760px) {
+    .wod-cm-layout { grid-template-columns: 1fr; }
+    .wod-cm-detail { position: static; order: -1; }
+    .wod-cm-grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+}
+
+/* Custom maps: the two tabs, and the Map editor tab (your saved maps and the maps you shared, each with its buttons). */
+.wod-cm-tabs { margin-bottom: 12px; }
+.wod-cm-editor-head { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; margin-bottom: 6px; }
+.wod-cm-editor-head .wod-cm-sub { flex: 1 1 320px; margin: 0; text-align: left; }
+.wod-cm-h3 { margin: 14px 0 8px; color: #f5d779; font-size: 15px; text-align: left; }
+#communityMapsPanel .wod-cm-pane > .wod-cm-sub { text-align: left; }
+.wod-cm-card--own { cursor: default; }
+.wod-cm-card--own img { cursor: pointer; }
+.wod-cm-own-actions { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.wod-cm-own-actions .wod-editor-btn { min-height: 30px; padding: 0 10px; font-size: 12px; }
+.wod-cm-kind--yours { background: rgba(105,198,140,.2); color: #b8f0cb; }
+/* community maps cost gold */
+.wod-cm-kind--owned { background: rgba(76,178,230,.18); color: #bfe6fb; }
+.wod-cm-price { display: inline-flex; align-items: center; gap: 4px; background: rgba(244,200,74,.18); color: #f5d779; }
+.wod-cm-price .wod-gold-coin, .wod-cm-price-note .wod-gold-coin, .wod-cm-earn .wod-gold-coin { --coin-size: 14px; box-shadow: inset 0 0 0 1px #b87920; vertical-align: -2px; }
+.wod-cm-price-note { margin: 8px 0; color: #f5d779; font-size: 12.5px; }
+#communityMapsPanel .wod-cm-pane > .wod-cm-sub.wod-cm-earn, .wod-cm-dialog .wod-cm-earn { margin-top: -4px; color: #f5d779; }
+.wod-cm-card-sales { display: block; margin-top: 2px; color: #f5d779; font-size: 11.5px; }
+.wod-cm-sales { color: #f5d779 !important; }
+.wod-cm-era--locked { color: #e8b86a; }
+/* Missions › Custom */
+.wod-mission-group-heading { margin: 10px 2px 6px; color: #f5d779; font: 700 12.5px "Segoe UI", Arial, sans-serif; text-transform: none; letter-spacing: .02em; text-align: left; }
+.wod-mission-group-heading:first-child { margin-top: 0; }
+.wod-mission-row-badge.map, .wod-mission-row-badge.scenario { margin-left: 8px; padding: 1px 7px; border-radius: 999px; font-size: 10.5px; font-weight: 700; vertical-align: 1px; }
+.wod-mission-row-badge.map { background: rgba(76,178,230,.18); color: #bfe6fb; }
+.wod-mission-row-badge.scenario { background: rgba(244,200,74,.18); color: #f5d779; }
+.wod-mission-row-lock { color: #e8b86a !important; }
+.wod-cm-pager[hidden] { display: none; }
+#communityMapsPanel .wod-cm-grid--own .wod-cm-empty { margin: 6px 2px 12px; font-size: 13px; text-align: left; }
+#communityMapsPanel .wod-cm-pane > .wod-cm-earn .wod-gold-coin { --coin-size: 16px; vertical-align: 0; }

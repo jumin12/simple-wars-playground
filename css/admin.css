@@ -39,3 +39,19 @@
 .adm-sub-h { margin: 6px 0 0; font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--wod-text-muted); }
 .adm-empty { margin: 4px 0; color: var(--wod-text-muted); font-size: 14px; }
 .adm-log .adm-row { padding: 8px 12px; }
+
+/* The Shop view: gold packs and every shop item (js/admin.js wodAdminShopHtml). */
+.adm-shop { display: flex; flex-direction: column; gap: 10px; }
+.adm-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.adm-table th { text-align: left; font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--wod-text-muted); padding: 6px 8px; border-bottom: 1px solid rgba(255, 255, 255, 0.12); }
+.adm-table td { padding: 6px 8px; border-bottom: 1px solid rgba(255, 255, 255, 0.06); vertical-align: top; }
+.adm-table tfoot td { color: var(--wod-text-muted); font-weight: 700; border-bottom: none; }
+.adm-table td:nth-child(n+3), .adm-table th:nth-child(n+3) { text-align: right; white-space: nowrap; }
+.adm-table .adm-row-quiet td { color: var(--wod-text-muted); }
+.adm-table .adm-row-sub td:first-child { color: var(--wod-gold-bright); }
+.adm-shop-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 12px; color: var(--wod-text-muted); }
+.adm-shop-filters span { margin-left: 6px; }
+.adm-view--sm { padding: 4px 10px; font-size: 12px; }
+@media (max-width: 620px) {
+    .adm-table { display: block; overflow-x: auto; }
+}

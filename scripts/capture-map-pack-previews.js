@@ -23,9 +23,9 @@ try{
   const geometry=gameData.hexList.map(h=>[h.q,h.r,h.type,h.owner]);return{kind:'Actual generated skirmish, captured through draw() on the game canvas',cells:geometry.length,cities:gameData.cities.length,units:gameData.entities.length,terrain:[...new Set(gameData.hexList.map(h=>h.type))],visibleTerrain,camera:{...gameData.camera},geometry};
  });
  const geometryHash=require('crypto').createHash('sha256').update(JSON.stringify(metadata.geometry)).digest('hex');delete metadata.geometry;metadata.geometryHash=geometryHash;metadata.images=[];
- for(const pack of ['default','atlas_hd','chalkboard','whiteboard'])for(const era of ['ancient','medieval','napoleonic','modern']){
+ for(const pack of ['default','atlas_hd','chalkboard','whiteboard','diorama3d'])for(const era of ['ancient','medieval','napoleonic','modern']){
   const data=await page.evaluate(({pack,era})=>{
-   gameData.ownedShopVisuals={map_atlas_hd:true,map_chalkboard:true,map_whiteboard:true};gameData.ownedUnitSkins={nato:true,ancient:true,medieval:true,napoleonic:true};gameData.uiSettings.mapSkin=pack;gameData.unitSkin=era==='modern'?'nato':era;gameData.aiUnitSkin=gameData.unitSkin;gameData.gamePeriod=era;gameData._matchPeriod=era;
+   gameData.ownedShopVisuals={map_atlas_hd:true,map_chalkboard:true,map_whiteboard:true,map_diorama3d:true};gameData.ownedUnitSkins={nato:true,ancient:true,medieval:true,napoleonic:true};gameData.uiSettings.mapSkin=pack;gameData.unitSkin=era==='modern'?'nato':era;gameData.aiUnitSkin=gameData.unitSkin;gameData.gamePeriod=era;gameData._matchPeriod=era;
    wodMarkTerrainFullDirty();updateTerrainCache();draw();
    const shot=document.createElement('canvas');shot.width=1280;shot.height=720;const g=shot.getContext('2d');const sourceRatio=canvas.width/canvas.height,targetRatio=1280/720;let sx=0,sy=0,sw=canvas.width,sh=canvas.height;if(sourceRatio<targetRatio){sh=sw/targetRatio;sy=(canvas.height-sh)/2;}else{sw=sh*targetRatio;sx=(canvas.width-sw)/2;}g.drawImage(canvas,sx,sy,sw,sh,0,0,1280,720);return shot.toDataURL('image/webp',.94);
   },{pack,era});

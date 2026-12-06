@@ -124,6 +124,15 @@
           api.chatPrivate = Array.isArray(msg.features) && msg.features.includes('chat_private');
           // (ongoing matches can be watched through a relay that keeps watchers apart from the players)
           api.canWatch = Array.isArray(msg.features) && msg.features.includes('watch');
+          // (and map pings, through a relay that sends each to the right players)
+          api.mapPings = Array.isArray(msg.features) && msg.features.includes('map_ping');
+          // (and the daily quests' leaderboard)
+          api.quests = Array.isArray(msg.features) && msg.features.includes('quests');
+          api.profiles = Array.isArray(msg.features) && msg.features.includes('profiles');
+          // (and the shared map library)
+          api.mapLibrary = Array.isArray(msg.features) && msg.features.includes('map_library');
+          // (whose maps are bought with gold: a relay without it gives them away)
+          api.mapBuy = Array.isArray(msg.features) && msg.features.includes('map_buy');
           api.latestVersion = String(msg.latestVersion || '');
           {
             const mine = Date.parse(clientBuild()), need = Date.parse(msg.minBuild || '');
@@ -250,6 +259,26 @@
         // Room chat: preset lines by id (js/mp-chat.js turns them into emoji and phrases).
         case 'chat':
           emit('Chat', { slot: msg.slot | 0, name: String(msg.name || ''), id: String(msg.id || ''), at: +msg.at || Date.now(), to: msg.to | 0, toName: String(msg.toName || '') });
+          break;
+        // The shared map library (js/map-library.js): each answer carries the req number of the request it answers.
+        case 'maps_list': emit('MapsList', msg); break;
+        case 'map_data': emit('MapData', msg); break;
+        case 'map_rated': emit('MapRated', msg); break;
+        case 'map_deleted': emit('MapDeleted', msg); break;
+        case 'map_published': emit('MapPublished', msg); break;
+        case 'map_error': emit('MapError', msg); break;
+        case 'map_bought': emit('MapBought', msg); break;
+        // (the maker's share of their community maps' sales)
+        case 'map_earnings': emit('MapEarnings', msg); break;
+        // The day's quest leaderboard (js/quests.js).
+        case 'quest_board':
+          emit('QuestBoard', { day: String(msg.day || ''), count: msg.count | 0, top: Array.isArray(msg.top) ? msg.top.slice(0, 50) : [], me: msg.me || null });
+          break;
+        // Another player's profile card (js/profile.js), answering the request with the same req number.
+        case 'public_profile': emit('PublicProfile', msg); break;
+        // A map ping from another player (js/mp-ping.js draws it).
+        case 'map_ping':
+          emit('MapPing', { slot: msg.slot | 0, name: String(msg.name || ''), kind: String(msg.kind || ''), x: +msg.x, y: +msg.y, at: +msg.at || Date.now() });
           break;
         case 'chat_gone':
           emit('ChatGone', { to: msg.to | 0 });
@@ -398,6 +427,8 @@
           }
           // Admin tools (js/admin.js; the relay answers admins only).
           else if (/^admin_/.test(String(msg.t || ''))) emit('Admin', msg);
+          // The supporters in the credits (js/credits.js): credits_list, credits_status, credits_saved, credits_error.
+          else if (/^credits_/.test(String(msg.t || ''))) emit('Credits', msg);
           break;
       }
     };
@@ -477,6 +508,12 @@
     },
     adminSend(obj) {
       if (obj && /^admin_/.test(String(obj.t || ''))) send(obj);
+    },
+    /** The supporters in the credits: credits_list (anyone), credits_status and credits_set {name} (a registered player). */
+    creditsSend(obj) {
+      if (!obj || !['credits_list', 'credits_status', 'credits_set'].includes(obj.t) || !api.socketOpen) return false;
+      send(obj);
+      return true;
     },
     clanSend(obj) {
       if (obj && obj.t === 'cw_queue' && api.outdated) { emit('Outdated', { latestVersion: api.latestVersion }); return; }
@@ -563,6 +600,53 @@
       send(seat ? { t: 'chat', id: String(id || ''), to: seat } : { t: 'chat', id: String(id || '') });
       return true;
     },
+    /** The shared map library (js/map-library.js). Each sends a request numbered req; the answer carries it back. */
+    mapLibrary(type, fields) {
+      if (!api.mapLibrary || !['maps_list', 'map_get', 'map_rate', 'map_delete', 'map_buy'].includes(type)) return false;
+      send(Object.assign({}, fields || {}, { t: type }));
+      return true;
+    },
+    /** Publishes a map: gzBase64 is the map JSON, gzipped and in base64, sent in parts of at most 1.5 MB. */
+    mapUpload(req, meta, gzBase64) {
+      if (!api.mapLibrary) return false;
+      const size = 1500000, parts = Math.max(1, Math.ceil(gzBase64.length / size)), uploadId = 'u' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+      if (parts > 8) return false;
+      for (let i = 0; i < parts; i++) {
+        const m = { t: 'map_upload', req, uploadId, part: i, parts, chunk: gzBase64.slice(i * size, (i + 1) * size) };
+        if (i === 0) Object.assign(m, { name: String(meta.name || ''), description: String(meta.description || ''), thumb: String(meta.thumb || '') });
+        send(m);
+      }
+      return true;
+    },
+    /** A daily quest's best score today (js/quests.js); the relay answers with the day's leaderboard. */
+    sendQuestScore(day, questId, score) {
+      if (!api.quests) return false;
+      send({ t: 'quest_score', day: String(day || ''), questId: String(questId || ''), score: Math.max(0, Math.floor(+score || 0)) });
+      return true;
+    },
+    requestQuestBoard(limit) {
+      if (!api.quests) return false;
+      send({ t: 'quest_board', limit: limit | 0 });
+      return true;
+    },
+    /** Another player's profile card (js/profile.js); the relay answers with public_profile. */
+    requestPublicProfile(req, playerId) {
+      if (!api.profiles) return false;
+      send({ t: 'public_profile', req: req | 0, playerId: String(playerId || '') });
+      return true;
+    },
+    /** This player's last battles, summed up (js/replay.js): shown on their profile card. */
+    sendBattleLog(battles) {
+      if (!api.profiles) return false;
+      send({ t: 'battle_log', battles: Array.isArray(battles) ? battles.slice(0, 5) : [] });
+      return true;
+    },
+    /** A map ping in the match (kind: look, attack, defend or danger). False when the relay can't route pings. */
+    sendMapPing(kind, x, y) {
+      if (!api.mapPings) return false;
+      send({ t: 'map_ping', kind: String(kind || ''), x: +x, y: +y });
+      return true;
+    },
     sendLobbyProfile(payload) {
       const p = payload && typeof payload === 'object' ? payload : {};
       send({
@@ -579,6 +663,8 @@
       send({
         t: 'register_player',
         deviceSecret:String(p.deviceSecret||''),profileToken:String(p.profileToken||''),autoName:!!p.autoName,
+        // (this game takes its share of its community maps' sales: map_earnings)
+        mapEarnings: true,
         playerId: p.playerId != null ? String(p.playerId) : '',
         displayName: p.displayName != null ? String(p.displayName) : '',
         unitSkin: p.unitSkin != null ? String(p.unitSkin) : 'nato',

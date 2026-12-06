@@ -1,5 +1,5 @@
 'use strict';
-// The shop's era battles (scripts/era-battles.js, custom-maps/): four battles in every older era, sold only to a player
+// The shop's era battles (scripts/era-battles.js, custom-maps/): six battles in every older era, sold only to a player
 // who owns that era's army as well as the gold, listed in the shop by era with the modern era first.
 //   - every older era has attacks and defences (and a fleet action at Salamis and Trafalgar), marked with its era; the
 //     catalog and the server's copy know it
@@ -10,7 +10,7 @@
 //   - each battle loads in its era with its era's troops: the whole authored army (named units, cavalry, skirmishers
 //     or archers, heavy troops), the era's unit art, its objective; in the attacks the defenders raise manpower at a
 //     quarter of the usual rate; a minute of each battle plays without errors
-//   - the four standalone modern missions are rebuilt the same way: their full named armies, objectives and limits
+//   - the eight standalone modern missions are built the same way: their full named armies, objectives and limits
 // Usage: node scripts/verify-era-battles.js
 const assert = require('assert/strict'), fs = require('fs'), path = require('path'), vm = require('vm');
 const H = require('./lib/harness');
@@ -20,11 +20,14 @@ const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'custom-maps/manifes
 const serverCatalog = JSON.parse(fs.readFileSync(path.join(ROOT, 'server/mission-catalog.json'), 'utf8'));
 const BATTLES = {
     ancient: [{ id: 'gaugamela-331', objective: 'capture' }, { id: 'thermopylae-480', objective: 'hold', named: 'Spartan hoplites I' },
-        { id: 'salamis-480', objective: 'fleet', named: "Themistocles' flagship" }, { id: 'cannae-216', objective: 'hold', named: 'Libyan infantry I' }],
+        { id: 'salamis-480', objective: 'fleet', named: "Themistocles' flagship" }, { id: 'cannae-216', objective: 'hold', named: 'Libyan infantry I' },
+        { id: 'marathon-490', objective: 'capture', named: 'Plataean hoplites I' }, { id: 'alesia-52', objective: 'hold', named: "Reginus' legion" }],
     medieval: [{ id: 'hastings-1066', objective: 'capture' }, { id: 'agincourt-1415', objective: 'hold', named: 'English longbowmen I' },
-        { id: 'stirling-bridge-1297', objective: 'capture', named: "Wallace's spearmen I" }, { id: 'hattin-1187', objective: 'hold', named: 'Ayyubid archers I' }],
+        { id: 'stirling-bridge-1297', objective: 'capture', named: "Wallace's spearmen I" }, { id: 'hattin-1187', objective: 'hold', named: 'Ayyubid archers I' },
+        { id: 'orleans-1429', objective: 'capture', named: 'Joan of Arc' }, { id: 'grunwald-1410', objective: 'capture', named: 'Polish banners I' }],
     napoleonic: [{ id: 'austerlitz-1805', objective: 'capture' }, { id: 'waterloo-1815', objective: 'hold', named: 'British line I' },
-        { id: 'borodino-1812', objective: 'capture', named: 'Voltigeurs I' }, { id: 'trafalgar-1805', objective: 'fleet', named: 'HMS Victory' }]
+        { id: 'borodino-1812', objective: 'capture', named: 'Voltigeurs I' }, { id: 'trafalgar-1805', objective: 'fleet', named: 'HMS Victory' },
+        { id: 'jena-1806', objective: 'capture', named: "Suchet's division I" }, { id: 'aspern-essling-1809', objective: 'hold', named: "Molitor's division I" }]
 };
 // the standalone modern missions, rebuilt the same way (scripts/modern-battles.js)
 const MODERN = [
@@ -33,7 +36,9 @@ const MODERN = [
     { id: 'midway-1942', objective: 'fleet', named: 'Enterprise task group', levy: null },
     { id: 'el-alamein-1942', objective: 'capture', named: '9th Australian Division', levy: .25 },
     { id: 'stalingrad-1942', objective: 'hold', named: '284th Rifle Division', levy: null },
-    { id: 'bastogne-1944', objective: 'capture', named: '501st Parachute Infantry', levy: .25 }
+    { id: 'bastogne-1944', objective: 'capture', named: '501st Parachute Infantry', levy: .25 },
+    { id: 'guadalcanal-1942', objective: 'hold', named: '1st Raider Battalion', levy: null },
+    { id: 'monte-cassino-1944', objective: 'capture', named: '12th Podolian Lancers', levy: .25 }
 ];
 const CASES = [
     ...Object.entries(BATTLES).flatMap(([era, list]) => list.map(b => ({ id: b.id, era, objective: b.objective, named: b.named || null, levy: b.objective === 'capture' ? .25 : null, art: true }))),
@@ -79,7 +84,7 @@ assert.equal(catalog.shopItems({ kind: 'map', itemId: 'shop_map_normandy-dday' }
             gameData.gold = 3000; gameData.ownedUnitSkins = { nato: true, medieval: true }; gameData.ownedShopVisuals = {};
             showPanel('shop'); switchShopTab('missions'); await renderShopMapsTab();
         });
-        await page.waitForFunction(() => document.querySelectorAll('#shopMapOptions .shop-mission-card').length === 21);
+        await page.waitForFunction(() => document.querySelectorAll('#shopMapOptions .shop-mission-card').length === 29);
         const shop = await page.evaluate(() => {
             const rows = [...document.querySelectorAll('#shopMapOptions > .shop-mission-era, #shopMapOptions > .shop-mission-card')];
             const sections = [];
@@ -91,8 +96,8 @@ assert.equal(catalog.shopItems({ kind: 'map', itemId: 'shop_map_normandy-dday' }
         });
         assert.deepEqual(shop.map(s => s.era), ['modern', 'napoleonic', 'medieval', 'ancient'], 'one section per era, modern first');
         assert.ok(shop.every(s => s.cards.every(c => c.era === s.era)), 'each mission sits in its own era');
-        assert.equal(shop[0].cards.length, 9);
-        for(const s of shop.slice(1)) assert.deepEqual(s.cards.map(c => c.id).sort(), BATTLES[s.era].map(b => b.id).sort(), s.era + ': its four battles');
+        assert.equal(shop[0].cards.length, 11);
+        for(const s of shop.slice(1)) assert.deepEqual(s.cards.map(c => c.id).sort(), BATTLES[s.era].map(b => b.id).sort(), s.era + ': its six battles');
         const by = era => shop.find(s => s.era === era);
         assert.ok(!by('modern').locked && !by('medieval').locked && by('napoleonic').locked && by('ancient').locked, 'only the eras whose army you lack are locked');
         assert.ok(by('napoleonic').get && by('ancient').get && !by('medieval').get, '"Get the army" only where the army is missing');
@@ -144,14 +149,18 @@ assert.equal(catalog.shopItems({ kind: 'map', itemId: 'shop_map_normandy-dday' }
                     named: live.some(u => u.owner === 1 && u.name === named) || null, mine: types(1), theirs: types(2),
                     art: [...new Set(live.filter(u => u.type !== 'ship').map(u => getEffectiveUnitSkin(u)))]
                 };
-                // a minute of the battle
-                const mp0 = gameData.aiManpowerByOwner[2], inc = getOwnerManpowerIncome(2);
+                // a minute of the battle; the enemy's manpower income is what the economy step adds each tick (its
+                // recruits take manpower out in steps, so the net change can fall even though the rate is applied)
+                const inc = getOwnerManpowerIncome(2);
+                let gained = 0;
                 for(let i = 0; i < 600; i++) {
+                    const mpBefore = gameData.aiManpowerByOwner[2] || 0;
                     gameData.speed = 1; wodBeginSimPfBudget(gameData.entities.length); gameData._wodPfFrameActive = true;
                     try { update(.1); } finally { gameData._wodPfFrameActive = false; }
                     wodDrainAiMoveQueue(); if(wodMissionPopupOpen()) wodHideMissionPopup(); if(gameData._missionRuntime) gameData._missionRuntime.popupOpen = false;
+                    gained += Math.max(0, (gameData.aiManpowerByOwner[2] || 0) - mpBefore);
                 }
-                out.levyRate = +((gameData.aiManpowerByOwner[2] - mp0 + 0) / (inc * 60)).toFixed(2);
+                out.levyRate = +(gained / (inc * 60)).toFixed(2);
                 out.fought = gameData.entities.some(u => (u.activeCombatVisual || 0) > 0) || (gameData._combatFx || []).length > 0;
                 out.ended = !!gameData._campaignEnded;
                 gameState = 'PLAYING'; draw();

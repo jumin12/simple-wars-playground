@@ -94,31 +94,52 @@
       "timeout": 600
     },
     "verify-bridge-crowd-water": {
-      "tiers": ["fast", "game"],
+      "tiers": [
+        "fast",
+        "game"
+      ],
       "desc": "Five regiments crossing a bridge whose far end the enemy holds queue on the deck and fight at its end without wading into the river (no water attrition); a click in the water right beside a deck sends a regiment to the bank there, not out along the deck and off its side."
     },
     "verify-retreat-pursuit": {
-      "tiers": ["fast", "game"],
+      "tiers": [
+        "fast",
+        "game"
+      ],
       "desc": "A retreat the player orders keeps pulling back (up to three legs) while enemies chase it, staying out of their reach; with nobody following it is one short pullback."
     },
     "verify-match-loading": {
-      "tiers": ["fast", "ui"],
+      "tiers": [
+        "fast",
+        "ui"
+      ],
       "desc": "A skirmish opens behind the loading screen: the clock stays stopped while it is up, the bar moves only forward through the real steps to 100%, the terrain is painted before it lifts, no other loading overlay covers it, and the match then runs at normal speed."
     },
     "verify-supply-checkerboard": {
-      "tiers": ["fast", "game"],
+      "tiers": [
+        "fast",
+        "game"
+      ],
       "desc": "Where two factions' land meets in a checkerboard corner, supply follows the map: the side drawn joined keeps its road and the other is cut (both sides used to be cut, so two whole regions starved over one corner)."
     },
     "verify-bridge-pair-routes": {
-      "tiers": ["fast", "game"],
+      "tiers": [
+        "fast",
+        "game"
+      ],
       "desc": "With two bridges landing a few cells apart, a unit crossing one is not routed over to the other bridge's end and back (the bridge planner and fallback search now measure distance, and a bridge link over open water is charged)."
     },
     "verify-boats-pass": {
-      "tiers": ["fast", "game"],
+      "tiers": [
+        "fast",
+        "game"
+      ],
       "desc": "Enemy landing craft (and supply ships) sailing straight at each other get past one another and arrive, instead of stopping bow to bow for good."
     },
     "verify-draw-recovery": {
-      "tiers": ["fast", "ui"],
+      "tiers": [
+        "fast",
+        "ui"
+      ],
       "desc": "A frame that throws part-way through drawing no longer spoils later frames (the map used to repeat at other sizes), and multiplayer starts leave the menu battle paused."
     },
     "verify-menu-responsiveness": {
@@ -220,7 +241,7 @@
       "tiers": [
         "ui"
       ],
-      "desc": "Map board packs render in every era and class, with safe ownership and cache reuse."
+      "desc": "Map board packs render in every era and class, with safe ownership and cache reuse; in every pack (Default, Atlas HD, Chalkboard, Whiteboard) each unit and structure looks different in each era."
     },
     "verify-lifetime-stats": {
       "tiers": [
@@ -1037,6 +1058,61 @@
       "timeout": 900,
       "desc": "Over a local relay with three players: every player and AI seat keeps a colour of its own (a joiner on a taken default colour, or an AI seat the host opens, gets a free one; taken colours are greyed out and named; the relay refuses taken and off-palette colours), and the lobby and match chat carries only preset emoji and phrases: rate-limited, history for late joiners, mute, the in-match feed, Escape closes it. Lobby colours carry into the match, also through a mid-match profile update."
     },
+    "verify-mp-pings": {
+      "tiers": [
+        "mp"
+      ],
+      "timeout": 900,
+      "desc": "Map pings over a local relay: a ping reaches the sender's allies only, or everyone when the sender has none; watchers see all; junk and floods are dropped; defeated players can't ping. In a match Alt+click pings Look here, Ping > a kind then a click places it, Escape stops an armed ping, an off-screen ping gets a clickable edge arrow above the panels, and muted players' pings are hidden."
+    },
+    "verify-daily-quests": {
+      "tiers": [
+        "mp"
+      ],
+      "timeout": 900,
+      "desc": "Daily quests over a local relay: three a day (50/100/150 gold), the same all day for a player, never asking for anything locked over 400 days and including owned eras and bought missions; won battles complete them once and keep the best score (faster, more kills, fewer losses), losses, surrenders and the tutorial never count; the menu banner shows the day's top score, top five and your place, Full leaderboard lists all; the relay keeps three quests a day and today only; Play sets up the battle; the state survives a reload and the banner fits a phone."
+    },
+    "verify-keybinds": {
+      "tiers": [
+        "ui"
+      ],
+      "timeout": 600,
+      "desc": "Key bindings: Settings, Controls lists eight actions with two keys each; a key button takes the next key and saves it, a key another action had moves over, digits and Esc stay reserved, Esc cancels, Backspace clears, Reset to defaults. In a match the saved keys pan, zoom and pause and the old ones do not; the help guide follows; Esc while a key waits keeps the pause menu open."
+    },
+    "verify-replays": {
+      "tiers": [
+        "game"
+      ],
+      "timeout": 600,
+      "desc": "Battle log and replays: a skirmish is recorded as it is played and logged with a gzip replay in IndexedDB on surrender; the profile card lists it with Replay; the replay plays with its own bar, seeks, changes speed, pauses and goes back 15 s; Exit returns to the menu with the card open; only the last five battles are kept; a quick quit is not logged."
+    },
+    "verify-profiles": {
+      "tiers": [
+        "mp"
+      ],
+      "timeout": 900,
+      "desc": "Player profiles over a local relay: battle logs are cleaned and kept newest five without replays; any registered player opens another’s card (name, online, single-player and multiplayer stats, battles), at most thirty a minute. In the game another player’s card shows their battles without Replay buttons, a name in a battle opens that card, Change name refuses a taken name and keeps the player signed in, and a new player is asked for a name on first launch."
+    },
+    "verify-map-library": {
+      "tiers": [
+        "mp"
+      ],
+      "timeout": 900,
+      "desc": "Community maps over a local relay: the Map Editor publishes a map (name, description, picture) and a map with mission events becomes a scenario; another player finds them by search, kind and sort, rates one (one changeable vote, never one's own), buys the map (its price, 100 gold, and the 5 gold its maker gets are shown, and the game asks first) and plays it in skirmish setup, and the scenario (offered for sale first) as a mission; the maker's gold rises 5 for each sale; opens one in the editor and saves one to their maps; downloads count once per player; only the author deletes; everything survives a relay restart; the screen fits a phone."
+    },
+    "verify-map-purchases": {
+      "tiers": [
+        "mp"
+      ],
+      "timeout": 600,
+      "desc": "Community maps cost 100 gold, 5 of it to the map's maker: the Steam wallet takes the gold once per map, refuses without enough, gives it back if the relay could not keep the purchase and pays each sale once (never to an account whose game has not signed in); the map library's ledger on Postgres keeps purchases and what each maker is owed across a restart and after a map is deleted; over a local relay a map not bought cannot be downloaded, buying takes 100 gold once and pays an online maker at once, a player without the gold is refused and keeps it, an offline maker (or one on a game too old to take it) is paid at their next sign-in, once; the maker sees the sales; an admin downloads without buying, uncounted; the admin's Shop tab counts community maps by name; everything survives a relay restart."
+    },
+    "verify-custom-maps": {
+      "tiers": [
+        "mp"
+      ],
+      "desc": "Custom maps and Missions › Custom over a local relay, for a player who owns only the Modern era: one Custom maps button on the main menu opens two tabs, Community maps and Map editor (open the editor, your saved maps with Edit, Share and Delete, and the maps you shared with View and Delete); a saved Napoleonic scenario shows locked, opens in the editor in Modern where the Napoleonic era cannot be picked, and the editor's exit returns to Custom maps; Share publishes a saved map (Yours in Community maps), playing it is remembered for Missions › Custom, which lists saved maps and scenarios and the Community maps played; the scenario starts as a mission in Modern with no campaign progress, the map opens the battle setup, a unit skin written into a custom map that the player does not own is dropped while the game's own missions keep theirs; once the era is owned it opens in it; deleting a shared map asks first and takes it out of the library, deleting a saved map removes it; both screens fit a phone."
+    },
     "verify-mp-watch": {
       "tiers": [
         "mp"
@@ -1225,6 +1301,12 @@
       ],
       "desc": "The relay's admin tools against a local relay with bare sockets: only the player named in WOD_ADMIN_PLAYER_IDS is told they are an admin, and everyone else's admin requests are refused; the admin finds players and clans, renames a clan (members told) and a player (their game told at once, and a game still holding the old name given the new one, while a name they pick is theirs), changes a clan's leader, removes a member and disbands a clan (members told); every change is logged, and all of it survives a relay restart."
     },
+    "verify-shop-stats-credits": {
+      "tiers": [
+        "mp"
+      ],
+      "desc": "What players buy and supporters in the credits: the credits name filter passes player names and first and last names (at most 32 characters, Dick Van Dyke and Nazir included) and refuses links, markup, offensive words in any spelling and staff titles; the Supporter Pack bought in the game and not refunded lets a player add a name; a gold pack does not, and the gold packs are counted per product with refunds apart; the credits list keeps one name each, oldest first, across a restart; on a local relay, skins and visuals bought with gold are counted once each with the gold and the buyer, the admin's Shop tab shows them with owner counts from every profile (and the gold packs as unavailable without Postgres), a player without the Supporter Pack cannot add a name, the admin sees the credits and takes a name out (logged), nobody else sees either tab, and the counts survive a restart."
+    },
     "verify-unique-names": {
       "tiers": [
         "mp"
@@ -1254,6 +1336,13 @@
         "ui"
       ],
       "desc": "Combat effects by era, from fights staged on open ground and water: modern units fire tracers; ancient and medieval foot lunge and meet in the middle with a clash, horse charge further and knock back a unit that is not fighting them, rangers and warships loose arrows, ancient skirmishers throw javelins; Napoleonic lines volley every few seconds with lingering smoke, chasseurs fire single shots, ships fire broadsides; no unit stays drawn out of place; the fighting icon above units is crossed swords in the ancient and medieval eras and the burst in the Napoleonic and modern ones. Screenshots in output/era-combat-fx."
+    },
+    "verify-i18n": {
+      "tiers": [
+        "ui"
+      ],
+      "timeout": 600,
+      "desc": "Languages: with a test dictionary built from scripts/i18n-source.json the main menu, panels, a match HUD and map text are translated, values carried into {0} texts land in place, texts the game writes later and tooltips are translated, English never loads a dictionary and switching back restores every text; the menu language button and Settings list pick a language that is remembered after a reload; Arabic turns on right-to-left text; every shipped lang/<code>.json has only known texts and keeps each {0}, {1}."
     }
   }
 }

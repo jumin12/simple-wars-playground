@@ -3,6 +3,7 @@
 // and two clans that already share a name, written differently ("Dev Lead" / "dev<zero-width space> lead", "The Old
 // Guard" / "the old  guard"), as happened on the live relay with "the dev clan". Bare relay sockets stand in for the players:
 //   - names that differ only in case, spacing, punctuation, accents, invisible characters or look-alike letters match
+//     (a capital I and a small l too: "EarIy Bird" is "Early Bird")
 //   - the older player and clan keep the name; the younger show as "thanks for noticing" in the rankings and lists
 //   - the younger player cannot play under the name and is told why; with a new name they can
 //   - the younger clan's leader can change nothing until the clan is renamed; the older clan's leader can
@@ -12,7 +13,7 @@
 const H = require('./lib/harness');
 const http = require('http'), fs = require('fs'), path = require('path'), assert = require('assert/strict'), crypto = require('crypto'), { fork } = require('child_process');
 const { WebSocket } = require('../server/node_modules/ws');
-const { nameMatchKey, isPlaceholderName, NAME_TAKEN_PLACEHOLDER } = require('../server/names');
+const { nameMatchKey, sameName, isPlaceholderName, NAME_TAKEN_PLACEHOLDER } = require('../server/names');
 const ROOT = path.resolve(__dirname, '..'), OUT = path.join(ROOT, 'output/unique-names');
 fs.mkdirSync(OUT, { recursive: true });
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -23,6 +24,9 @@ for(const n of same) assert.equal(nameMatchKey(n), 'thedevclan', 'reads as "the 
 assert.notEqual(nameMatchKey('Dev Clan'), nameMatchKey('The Dev Clan'), 'a different name stays different');
 assert.notEqual(nameMatchKey('!!!'), nameMatchKey('???'), 'names of symbols alone stay apart');
 assert.ok(isPlaceholderName('Thanks, for noticing!') && !isPlaceholderName('Thanks'));
+// (a capital I, a small l and | look alike in most fonts: "BiIIy" is "Billy"; a capital L does not look like them)
+for(const [a, b] of [['Billy', 'BiIIy'], ['Early Bird', 'EarIy Bird'], ['Al', 'AI'], ['Il Duce', 'll Duce'], ['Kill|er', 'Killler']]) assert.ok(sameName(a, b), a + ' and ' + b + ' look alike');
+for(const [a, b] of [['Lion', 'Iion'], ['Dev Lead', 'Dev Iead'], ['Billy', 'Bitty']]) assert.ok(!sameName(a, b), a + ' and ' + b + ' do not look alike');
 
 // ---- the relay, with the duplicates already in its data
 const dataDir = fs.mkdtempSync(path.join(OUT, 'relay-'));
@@ -112,7 +116,7 @@ async function connect(label) {
         assert.equal((await older.wait('leaderboard')).rows.find(r => r.playerId === P2).displayName, 'Fresh Name', 'renamed, the player shows their new name');
         // a new player cannot take a used name in another spelling, nor the placeholder; their clan neither
         const P3 = 'WOD-CCCC-3333', S3 = secret();
-        for(const n of ['DEV LEAD', 'Dеv Lеad', 'dev.lead', 'Thanks for noticing', 'Fresh  name'])
+        for(const n of ['DEV LEAD', 'Dеv Lеad', 'dev.lead', 'Thanks for noticing', 'Fresh  name', 'EarIy Bird', 'Fresh NaME'])
             assert.equal((await fresh.register(P3, S3, n)).t, 'register_failed', 'refused: ' + JSON.stringify(n));
         assert.equal((await fresh.register(P3, S3, 'Third Person')).t, 'registered');
         for(const n of ['THE OLD GUARD', 'Thе Old Guаrd', 'the old​guard', 'THE DEV CLAN', 'Thе Dеv Clаn', 'the dev​clan', 'second-squad', 'thanks for noticing'])

@@ -2266,8 +2266,9 @@
           <button type="button" class="editor-btn" id="editorExportJson">Export map JSON</button>
           <button type="button" class="editor-btn editor-btn-main" id="editorExportMission">Export mission</button>
           <button type="button" class="editor-btn" id="editorImportJsonBtn">Import map JSON…</button>
+          <button type="button" class="editor-btn" id="editorExportCommunity" title="Share this map with every player in Community maps">Export to community…</button>
           <input type="file" id="editorImportJsonFile" accept=".json,application/json" style="display:none" />
-          <p class="editor-gen-hint">Map JSON includes terrain and units. <strong>Export mission</strong> bundles the map plus scripted events (popups, timers, kills, reinforcements).</p>
+          <p class="editor-gen-hint">Map JSON includes terrain and units. <strong>Export mission</strong> bundles the map plus scripted events (popups, timers, kills, reinforcements). <strong>Export to community</strong> shares it online with every player, on the web and on Steam.</p>
         </div>
       </div>
       <div class="editor-panel editor-left">
@@ -2280,6 +2281,7 @@
             <button type="button" class="editor-btn" id="editorRandom">Random gen</button>
             <button type="button" class="editor-btn" id="editorSave">Save to library…</button>
             <button type="button" class="editor-btn" id="editorBrowseLib">Browse library…</button>
+            <button type="button" class="editor-btn" id="editorPublish" title="Share this map with every player in Community maps">Export to community…</button>
           </div>
         </section>
         <section class="editor-card">
@@ -2619,8 +2621,14 @@
     };
     if (editorMapPeriod && window.WOD) {
       editorMapPeriod.addEventListener("change", () => {
+        // (an era is built in only once unlocked: the list shows the others locked)
+        if (typeof window.wodIsPeriodUnlocked === "function" && !window.wodIsPeriodUnlocked(editorMapPeriod.value)) {
+          editorMapPeriod.value = (WOD.gameData && WOD.gameData.gamePeriod) || "modern";
+          if (typeof window.showNotification === "function") window.showNotification("Unlock this era in the Shop to build maps in it.");
+          return;
+        }
         if (typeof WOD.wodApplyGamePeriod === "function") {
-          WOD.wodApplyGamePeriod(editorMapPeriod.value, { saveProfile: true, allowAnyPeriod: true });
+          WOD.wodApplyGamePeriod(editorMapPeriod.value, { saveProfile: true });
         }
         refreshEditorMapKey();
       });
@@ -2633,7 +2641,7 @@
     app.querySelector("#editorRandom").addEventListener("click", async () => {
       const edPer = app.querySelector("#editorMapPeriod");
       if (edPer && window.WOD && typeof WOD.wodApplyGamePeriod === "function") {
-        WOD.wodApplyGamePeriod(edPer.value, { saveProfile: true, allowAnyPeriod: true });
+        WOD.wodApplyGamePeriod(edPer.value, { saveProfile: true });
       }
       document.getElementById("setupMapSize").value = app.querySelector("#editorSize").value;
       WOD.gameData.mapRadius = parseInt(app.querySelector("#editorSize").value, 10);
@@ -2707,6 +2715,11 @@
 
   function openMapEditor() {
     ensureEditorDom();
+    // (where the exit button goes: the main menu, unless Custom maps opened the editor and relabels it)
+    const exitBtn = document.getElementById("editorExitBtn");
+    if (exitBtn) exitBtn.textContent = "← Main menu";
+    // (eras bought since the editor was last open are offered; a locked one is not)
+    if (window.WOD && typeof WOD.wodRebuildEditorPeriodSelectEl === "function") WOD.wodRebuildEditorPeriodSelectEl(document.getElementById("editorMapPeriod"));
     if (window.WOD && typeof WOD.pauseMenuBackgroundBattle === "function") WOD.pauseMenuBackgroundBattle();
     document.getElementById("mainMenu").classList.add("hidden");
     document.querySelectorAll(".overlay:not(#mainMenu)").forEach(p => p.classList.add("hidden"));
@@ -2828,6 +2841,8 @@
     WOD.invalidateTerrain();
     if (window.WOD && typeof WOD.resumeMenuBackgroundBattle === "function") WOD.resumeMenuBackgroundBattle();
     else if (window.WOD && typeof WOD.bootstrapMenuBackgroundBattle === "function") WOD.bootstrapMenuBackgroundBattle();
+    // (opened from Custom maps: back to its Map editor tab; js/map-library.js)
+    if (typeof window.wodAfterMapEditorClosed === "function") window.wodAfterMapEditorClosed();
   }
 
   function resizeEditorCanvas() {

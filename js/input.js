@@ -1028,10 +1028,12 @@ function updateCamera(dt) {
     // Ignore typing focus / chord modifiers so WASD does not fight text fields.
     let camSpeed = 800 * Math.max(0, dt || 0);
     if(camSpeed <= 0) return;
-    if(keys['w'] || keys['arrowup']) gameData.camera.y -= camSpeed;
-    if(keys['s'] || keys['arrowdown']) gameData.camera.y += camSpeed;
-    if(keys['a'] || keys['arrowleft']) gameData.camera.x -= camSpeed;
-    if(keys['d'] || keys['arrowright']) gameData.camera.x += camSpeed;
+    // (the keys are the player's own: Settings, Controls; js/keybinds.js)
+    if(typeof wodKeyHeld !== 'function') return;
+    if(wodKeyHeld('panUp')) gameData.camera.y -= camSpeed;
+    if(wodKeyHeld('panDown')) gameData.camera.y += camSpeed;
+    if(wodKeyHeld('panLeft')) gameData.camera.x -= camSpeed;
+    if(wodKeyHeld('panRight')) gameData.camera.x += camSpeed;
 }
 function wodHideMissionPopup() {
     let ov = document.getElementById('wodMissionPopupOverlay');

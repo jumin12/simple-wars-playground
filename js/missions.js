@@ -7,6 +7,8 @@ function wodRecordMissionCompleted() {
     let entry = gameData._selectedMissionEntry;
     if(!entry || !entry.id || !gameData.mission) return;
     if(!wodProgress) return;
+    // (a community scenario, js/map-library.js: no mission to unlock or mark done)
+    if(entry.community) { showNotification('Scenario complete!'); return; }
     if(entry.storeMission) {
         if(!wodProgress.storeMissions) wodProgress.storeMissions = { completed: {}, spent: {} };
         if(!wodProgress.storeMissions.completed) wodProgress.storeMissions.completed = {};
@@ -73,7 +75,8 @@ let wodMissionCatalogLoaded = false;
 let wodMissionRenderToken = 0;
 let _wodSelectedMissionId = null;
 let _wodMissionListTab = 'campaign';
- // 'campaign' | 'store'
+ // 'campaign' | 'store' | 'custom'
+let _wodCustomMissionEntries = [];
 let wodMissionTabsBound = false;
 async function wodLoadMissionCatalog() {
     if(wodMissionCatalogLoaded) return wodMissionCatalog;
@@ -90,6 +93,7 @@ async function wodLoadMissionCatalog() {
     return wodMissionCatalog;
 }
 function wodGetActiveMissionCatalog() {
+    if(_wodMissionListTab === 'custom') return (_wodCustomMissionEntries = wodCustomMissionEntries());
     if(_wodMissionListTab === 'store') {
         return wodShopMissionStages().map(m => Object.assign({}, m, {
             storeMission: true,
@@ -100,6 +104,8 @@ function wodGetActiveMissionCatalog() {
 }
 function wodFindMissionEntryById(id) {
     if(!id) return null;
+    let custom = _wodCustomMissionEntries.find(m => m.id === id);
+    if(custom) return custom;
     let camp = wodMissionCatalog.find(m => m.id === id);
     if(camp) return Object.assign({}, camp, { storeMission: false });
     let store = wodShopMissionStages().find(m => m.id === id);
@@ -142,6 +148,7 @@ function wodPaintMissionPreviewPlaceholder(cnv, msg) {
 async function wodFetchMissionData(entry, opts) {
     opts = opts || {};
     if(!entry || !entry.id) return null;
+    if(entry.custom) return wodCustomMissionData(entry, { noBuy: true });
     if(!opts.force && wodMissionDataCache[entry.id]) return wodMissionDataCache[entry.id];
     let file = entry.file || (entry.id + '.json');
     let dir = entry.storeMission ? WOD_SHOP_MAPS_DIR : WOD_MISSIONS_DIR;
@@ -171,7 +178,10 @@ function wodMissionTriggerSummary(data) {
 function wodSelectMissionEntry(entry) {
     _wodSelectedMissionId = entry && entry.id ? entry.id : null;
     let startBtn = document.getElementById('wodMissionStartBtn');
-    if(startBtn) startBtn.disabled = !_wodSelectedMissionId || !!(entry?.storeMission&&!wodStoreMissionPlayable(entry));
+    if(startBtn) {
+        startBtn.disabled = !_wodSelectedMissionId || !!(entry?.storeMission&&!wodStoreMissionPlayable(entry));
+        startBtn.textContent = wodMissionStartLabel(entry);
+    }
     let list = document.getElementById('wodMissionList');
     if(list) {
         list.querySelectorAll('.wod-mission-row, .wod-mission-codex-card').forEach(btn => {
@@ -188,10 +198,11 @@ function wodSelectMissionEntry(entry) {
         }
         return;
     }
-    if(meta) meta.innerHTML = '<p><strong>' + (entry.name || entry.id) + '</strong></p><p class="wod-map-lib-meta-sub">Loading preview…</p>';
+    if(meta) meta.innerHTML = '<p><strong' + (entry.custom ? ' data-no-i18n' : '') + '>' + wodEscapeHtml(entry.name || entry.id) + '</strong></p><p class="wod-map-lib-meta-sub">Loading preview…</p>';
     if(cv) wodPaintMissionPreviewPlaceholder(cv, 'Loading map…');
     void wodFetchMissionData(entry).then(data => {
         if(_wodSelectedMissionId !== entry.id) return;
+        if(entry.custom) { wodRenderCustomMissionMeta(entry, data, meta, cv); return; }
         if(!data) {
             if(meta) meta.innerHTML = '<p><strong>' + (entry.name || entry.id) + '</strong></p><p class="wod-map-lib-meta-sub" style="color:#e74c3c">Could not load this mission. Try again from the main menu.</p>';
             if(cv) wodPaintMissionPreviewPlaceholder(cv, 'Load failed');
@@ -203,8 +214,8 @@ function wodSelectMissionEntry(entry) {
         if(entry.date)html+='<p class="wod-map-lib-meta-sub">'+wodEscapeHtml(entry.date)+' · '+wodEscapeHtml(wodPeriodLabel(entry.gamePeriod||'modern'))+'</p>';
         if(entry.description&&entry.description!==entry.history) html += '<p>' + wodEscapeHtml(entry.description) + '</p>';
         let vic = data.mission?.objective?.label || ((data.mission && data.mission.victoryMode === 'annihilation') ? 'Annihilation' : 'Domination');
-        html += '<p class="wod-map-lib-meta-sub">Victory: ' + vic + ' · ' + evtN + ' battle event' + (evtN === 1 ? '' : 's');
-        if(trig) html += ' · ' + trig;
+        html += '<p class="wod-map-lib-meta-sub"><span>Victory: ' + vic + '</span> · <span>' + (evtN === 1 ? '1 battle event' : evtN + ' battle events') + '</span>';
+        if(trig) html += ' · <span>' + trig + '</span>';
         html += '</p>';
         if(entry.storeMission) {
             let oneshot = wodIsStoreMissionOneShot(entry);
@@ -250,12 +261,16 @@ async function wodRefreshMissionsPanel() {
     await wodLoadShopMapCatalog();
     if(token !== wodMissionRenderToken) return;
 
-    let storeTab = _wodMissionListTab === 'store';
+    let storeTab = _wodMissionListTab === 'store', customTab = _wodMissionListTab === 'custom';
     if(sub) {
-        sub.textContent = storeTab
+        sub.textContent = customTab
+            ? 'Your own maps and scenarios from the Map Editor, and the Community maps you played. Scenarios start as missions; maps open the battle setup.'
+            : storeTab
             ? 'Purchased missions and historical campaigns. Win each campaign stage to unlock the next; unlocked stages remain replayable.'
             : 'Ten linked battles across land and sea. Win each mission to unlock the next.';
     }
+    let customBtn = document.getElementById('wodMissionCustomMapsBtn');
+    if(customBtn) customBtn.classList.toggle('hidden', !customTab);
 
     let catalog = wodGetActiveMissionCatalog();
     if(storeTab) {
@@ -268,7 +283,9 @@ async function wodRefreshMissionsPanel() {
         if(missionPanel) missionPanel.classList.toggle('wod-store-codex', storeTab);
         if(empty) empty.classList.remove('hidden');
         if(emptyHint) {
-            emptyHint.textContent = storeTab
+            emptyHint.textContent = customTab
+                ? 'Build a map or scenario in Custom maps, in the Map editor tab, or play one from Community maps. They show up here.'
+                : storeTab
                 ? 'Buy missions in the Shop → Missions tab. Owned store missions will show up here.'
                 : 'Missions could not be loaded. Return to the main menu and try again.';
         }
@@ -281,6 +298,7 @@ async function wodRefreshMissionsPanel() {
     let missionPanel = document.getElementById('missionsPanel');
     if(missionPanel) missionPanel.classList.toggle('wod-store-codex', storeTab);
 
+    if(customTab) { wodRenderCustomMissionList(list, catalog); return; }
     let previousPack=null;
     for(let entry of catalog) {
         if(storeTab&&entry.packId&&entry.packId!==previousPack) {
@@ -350,7 +368,7 @@ async function wodApplyMissionEntry(entry) {
     if(entry.storeMission&&!wodStoreMissionPlayable(entry)){showNotification('Locked — own the pack and complete the preceding stages first.');return false;}
     let data = await wodFetchMissionData(entry, { force: true });
     if(!data) return false;
-    if(window.WOD && typeof WOD.loadMapData === 'function') WOD.loadMapData(data);
+    if(window.WOD && typeof WOD.loadMapData === 'function') WOD.loadMapData(data, { official: true });
     else return false;
     gameData.loadedCustomMap = true;
     gameData._selectedMissionEntry = entry;
@@ -387,6 +405,7 @@ function wodWireMissionStartButtonOnce() {
             showNotification('Select a mission first.');
             return;
         }
+        if(entry.custom) { void wodStartCustomMissionEntry(entry, btn); return; }
         if(entry.storeMission) {
             if(!wodStoreMissionPlayable(entry)) {
                 showNotification(wodIsStoreMissionSpent(entry.id)
@@ -409,7 +428,7 @@ function wodWireMissionStartButtonOnce() {
         else if(entry.periodHint) wodApplyGamePeriod(entry.periodHint, { saveProfile: true });
         showNotification('Loading mission map…');
         void wodApplyMissionEntry(entry).then(ok => {
-            btn.textContent = 'Start mission';
+            btn.textContent = wodMissionStartLabel(entry);
             btn.disabled = !_wodSelectedMissionId;
             if(!ok) {
                 gameData._launchingMission = false;
@@ -419,6 +438,112 @@ function wodWireMissionStartButtonOnce() {
             startGame('ai', { mission: true });
         });
     });
+}
+// ---------- Missions › Custom: the player's own maps and scenarios (saved on this device) and the Community maps they
+// played (remembered here; downloaded again when picked). Played only with the eras and skins the player has unlocked
+// (WOD.loadMapData). ----------
+const WOD_CUSTOM_RECENT_KEY = 'wodCustomRecent';
+function wodMissionStartLabel(entry) { return entry && entry.custom && entry.kind !== 'scenario' ? 'Set up battle' : 'Start mission'; }
+function wodCustomRecentList() {
+    try { const l = JSON.parse(localStorage.getItem(WOD_CUSTOM_RECENT_KEY) || '[]'); return Array.isArray(l) ? l.filter(e => e && e.id && e.name).slice(0, 12) : []; } catch(_) { return []; }
+}
+/** Community maps (js/map-library.js wodCmPlay) remembers a map or scenario the player played, for the Custom tab. */
+function wodCustomRememberCommunity(item) {
+    if(!item || !item.id) return;
+    const rec = { id: String(item.id), name: String(item.name || 'Map').slice(0, 60), kind: item.kind === 'scenario' ? 'scenario' : 'map', era: String(item.era || 'modern'), players: item.players | 0, author: String(item.author || '').slice(0, 40), at: Date.now() };
+    const list = [rec].concat(wodCustomRecentList().filter(e => e.id !== rec.id)).slice(0, 12);
+    try { localStorage.setItem(WOD_CUSTOM_RECENT_KEY, JSON.stringify(list)); } catch(_) {}
+}
+function wodCustomMissionEntries() {
+    const out = [];
+    for(const m of (typeof wodGetSavedMapsList === 'function' ? wodGetSavedMapsList() : [])) {
+        if(!m || !m.data || !Array.isArray(m.data.hexList) || !m.data.hexList.length) continue;
+        const scen = !!(m.data.mission && Array.isArray(m.data.mission.events) && m.data.mission.events.length);
+        const factions = new Set((m.data.cities || []).map(c => c && c.owner).filter(o => o > 0)).size;
+        out.push({ id: 'custom_saved_' + m.id, name: m.name || 'Map', custom: true, source: 'saved', savedId: m.id, kind: scen ? 'scenario' : 'map', era: m.data.gamePeriod || 'modern', players: factions, storeMission: false });
+    }
+    for(const r of wodCustomRecentList())
+        out.push({ id: 'custom_cm_' + r.id, name: r.name, custom: true, source: 'community', communityId: r.id, kind: r.kind, era: r.era, author: r.author, players: r.players, storeMission: false });
+    return out;
+}
+/** A custom mission's map. A community map not bought yet is offered for sale (not with opts.noBuy, the preview); with
+ * opts.buy the reason it could not be had is thrown (cancelled: the player chose not to buy it). */
+async function wodCustomMissionData(entry, opts) {
+    if(entry.source === 'saved') {
+        const m = (typeof wodGetSavedMapsList === 'function' ? wodGetSavedMapsList() : []).find(x => x && x.id === entry.savedId);
+        return m && m.data ? m.data : null;
+    }
+    if(entry.source === 'community' && typeof wodCmMapData === 'function') {
+        try { if(typeof wodMpEnsureConnected === 'function') await wodMpEnsureConnected(); } catch(_) {}
+        try { return await wodCmMapData({ id: entry.communityId, name: entry.name, kind: entry.kind, author: entry.author }, { noBuy: !(opts && opts.buy) }); }
+        catch(e) { if(opts && opts.buy) throw e; return null; }
+    }
+    return null;
+}
+function wodRenderCustomMissionList(list, catalog) {
+    list.classList.remove('wod-mission-codex');
+    let missionPanel = document.getElementById('missionsPanel');
+    if(missionPanel) missionPanel.classList.remove('wod-store-codex');
+    let heading = null;
+    for(const entry of catalog) {
+        if(entry.source !== heading) {
+            heading = entry.source;
+            const h = document.createElement('header');
+            h.className = 'wod-mission-group-heading';
+            h.textContent = heading === 'saved' ? 'Your maps and scenarios' : 'Played from Community maps';
+            list.appendChild(h);
+        }
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.dataset.missionId = entry.id;
+        btn.className = 'wod-mission-row wod-mission-row--custom';
+        const locked = !wodIsPeriodUnlocked(entry.era);
+        btn.innerHTML = '<span class="wod-mission-row-title"><span data-no-i18n>' + wodEscapeHtml(entry.name) + '</span>' +
+            '<span class="wod-mission-row-badge ' + (entry.kind === 'scenario' ? 'scenario' : 'map') + '">' + (entry.kind === 'scenario' ? 'Scenario' : 'Map') + '</span></span>' +
+            '<span class="wod-mission-row-desc"><span>' + wodEscapeHtml(wodPeriodLabel(entry.era)) + '</span>' + (locked ? ' <span aria-hidden="true">🔒</span>' : '') +
+            (entry.players > 1 ? ' · <span>' + (entry.players + ' factions') + '</span>' : '') +
+            (entry.author ? ' · <span data-no-i18n>' + wodEscapeHtml(entry.author) + '</span>' : '') + '</span>' +
+            (locked ? '<span class="wod-mission-row-desc wod-mission-row-lock">' + wodEscapeHtml(wodLockedEraShort(entry.era)) + '</span>' : '');
+        btn.addEventListener('click', () => wodSelectMissionEntry(entry));
+        list.appendChild(btn);
+    }
+    if(catalog.length) wodSelectMissionEntry(catalog[0]);
+}
+function wodRenderCustomMissionMeta(entry, data, meta, cv) {
+    if(!data) {
+        if(meta) meta.innerHTML = '<p><strong data-no-i18n>' + wodEscapeHtml(entry.name) + '</strong></p><p class="wod-map-lib-meta-sub" style="color:#e74c3c">' +
+            (entry.source === 'community' ? 'This map could not be downloaded. Check your internet connection and try again.' : 'This map could not be loaded.') + '</p>';
+        if(cv) wodPaintMissionPreviewPlaceholder(cv, 'Preview unavailable');
+        return;
+    }
+    const scen = entry.kind === 'scenario', era = WOD_PERIOD_IDS.includes(data.gamePeriod) ? data.gamePeriod : 'modern';
+    let html = '<p><strong data-no-i18n>' + wodEscapeHtml(entry.name) + '</strong></p>';
+    html += '<p class="wod-map-lib-meta-sub"><span>' + (scen ? 'Scenario' : 'Map') + '</span> · <span>' + wodEscapeHtml(wodPeriodLabel(era)) + '</span>' +
+        (entry.players > 1 ? ' · <span>' + entry.players + ' factions</span>' : '') + ' · <span>' + (entry.source === 'saved' ? 'Saved on this device' : 'From Community maps') + '</span></p>';
+    if(entry.author) html += '<p class="wod-map-lib-meta-sub"><span>Made by</span> <span data-no-i18n>' + wodEscapeHtml(entry.author) + '</span></p>';
+    if(!wodIsPeriodUnlocked(era)) html += '<p class="wod-map-lib-meta-sub wod-mission-row-lock"><span aria-hidden="true">🔒</span> <span>' + wodEscapeHtml(wodLockedEraShort(era)) + '</span></p>';
+    if(scen) {
+        const evtN = data.mission.events.length, vic = data.mission?.objective?.label || (data.mission.victoryMode === 'annihilation' ? 'Annihilation' : 'Domination');
+        html += '<p class="wod-map-lib-meta-sub"><span>Victory: ' + wodEscapeHtml(vic) + '</span> · <span>' + (evtN === 1 ? '1 battle event' : evtN + ' battle events') + '</span></p>';
+    } else html += '<p class="wod-map-lib-meta-sub">Set up battle opens the battle setup with this map, where you choose your opponents and start.</p>';
+    if(meta) meta.innerHTML = html;
+    if(cv) {
+        cv.width = 960; cv.height = 560;
+        try { wodPaintMapDataOnCanvas(cv, data); } catch(_) { wodPaintMissionPreviewPlaceholder(cv, 'Preview unavailable'); }
+    }
+}
+async function wodStartCustomMissionEntry(entry, btn) {
+    btn.disabled = true;
+    btn.textContent = 'Loading…';
+    let data = null, cancelled = false;
+    try { data = await wodCustomMissionData(entry, { buy: true }); } catch(e) { cancelled = !!(e && e.cancelled); }
+    btn.textContent = wodMissionStartLabel(entry);
+    btn.disabled = false;
+    if(cancelled) return;
+    if(!data) { showNotification(entry.source === 'community' ? 'This map could not be downloaded. Check your internet connection and try again.' : 'This map could not be loaded.'); return; }
+    if(entry.source === 'community') wodCustomRememberCommunity({ id: entry.communityId, name: entry.name, kind: entry.kind, era: entry.era, players: entry.players, author: entry.author });
+    const err = wodPlayCustomMapData(data, { id: entry.id, name: entry.name, scenario: entry.kind === 'scenario', panel: 'missionsPanel' });
+    if(err) showNotification(err);
 }
 function wodNormalizeMission(raw) {
     if(!raw || typeof raw !== 'object') return null;
@@ -439,7 +564,8 @@ function wodNormalizeMission(raw) {
                 anchor: ['enemy_city', 'player_city', 'faction_city', 'map_center', 'coords'].includes(r.anchor) ? r.anchor : 'enemy_city',
                 cityOwner: parseInt(r.cityOwner, 10) || 0,
                 x: Number.isFinite(r.x) ? r.x : null,
-                y: Number.isFinite(r.y) ? r.y : null
+                y: Number.isFinite(r.y) ? r.y : null,
+                ...(r.group ? { group: String(r.group).replace(/[^\w -]/g,'').slice(0,40) } : {})
             };
         }).filter(Boolean) : [];
         let pathOrders = Array.isArray(evt.pathOrders) ? evt.pathOrders.map(p => {
@@ -447,7 +573,8 @@ function wodNormalizeMission(raw) {
             if(!Number.isFinite(p.x) || !Number.isFinite(p.y)) return null;
             return {
                 owner: Math.max(1, parseInt(p.owner, 10) || 2),
-                scope: p.scope === 'reinforcements' ? 'reinforcements' : 'all',
+                scope: p.scope === 'reinforcements' ? 'reinforcements' : p.scope === 'group' && p.group ? 'group' : 'all',
+                ...(p.scope === 'group' && p.group ? { group: String(p.group).replace(/[^\w -]/g,'').slice(0,40) } : {}),
                 x: p.x,
                 y: p.y
             };
@@ -475,7 +602,13 @@ function wodNormalizeMission(raw) {
         zone:goal.zone&&Number.isFinite(goal.zone.x)&&Number.isFinite(goal.zone.y)?{x:goal.zone.x,y:goal.zone.y,radius:Math.max(1,Math.min(2000,Number(goal.zone.radius)||100))}:null
     }:null;
     const battlefield=raw.battlefield&&typeof raw.battlefield==='object'?{version:1,northUp:raw.battlefield.northUp!==false,note:String(raw.battlefield.note||'').slice(0,600),features:(Array.isArray(raw.battlefield.features)?raw.battlefield.features:[]).filter(f=>f&&Number.isFinite(f.x)&&Number.isFinite(f.y)).slice(0,32).map(f=>({name:String(f.name||'').slice(0,80),x:f.x,y:f.y,kind:f.kind==='water'?'water':'land'}))}:null;
-    return {version:1,title:String(raw.title||'').slice(0,80),victoryMode:raw.victoryMode==='annihilation'?'annihilation':'domination',...(objective?{objective}:{}),...(battlefield?{battlefield}:{}),...(raw.fullStartingArmy===true?{fullStartingArmy:true}:{}),...(Number.isFinite(raw.enemyManpowerRate)?{enemyManpowerRate:Math.max(0,Math.min(1,raw.enemyManpowerRate))}:{}),events};
+    // (an enemy that fights on several fronts at once is one AI player with several wings: each wing is a list of its
+    // authored units, and the events order and reinforce one wing at a time)
+    const groups={};
+    if(raw.groups&&typeof raw.groups==='object')for(const [k,list] of Object.entries(raw.groups).slice(0,16)){
+        const name=String(k).replace(/[^\w -]/g,'').slice(0,40);if(name&&Array.isArray(list))groups[name]=list.slice(0,256).map(id=>String(id).slice(0,64));
+    }
+    return {version:1,title:String(raw.title||'').slice(0,80),...(Object.keys(groups).length?{groups}:{}),victoryMode:raw.victoryMode==='annihilation'?'annihilation':'domination',...(objective?{objective}:{}),...(battlefield?{battlefield}:{}),...(raw.fullStartingArmy===true?{fullStartingArmy:true}:{}),...(Number.isFinite(raw.enemyManpowerRate)?{enemyManpowerRate:Math.max(0,Math.min(1,raw.enemyManpowerRate))}:{}),events};
 }
 function wodMissionHasEvents() {
     return !!(gameData.mission && Array.isArray(gameData.mission.events) && gameData.mission.events.length);
@@ -520,10 +653,16 @@ function wodInitMissionRuntime() {
         elapsed: 0,
         ...(gameData.mission.objective?.type==='evacuate'?{evacueeUids:new Set(gameData.entities.filter(u=>u.owner===lo&&!wodIsNavalUnit(u)&&(!gameData.mission.objective.unitPrefix||String(u.name||'').startsWith(gameData.mission.objective.unitPrefix))).map(u=>u.uid))}:{}),
         fired: new Set(),
+        groups: wodMissionGroupSets(),
         killsBaseline: (getOwnerTroopKills(lo) | 0) + (getOwnerTankKills(lo) | 0) + (getOwnerShipKills(lo) | 0),
         popupOpen: false,
         resumeSpeed: 1
     };
+}
+function wodMissionGroupSets() {
+    const out = {}, groups = gameData.mission && gameData.mission.groups;
+    if(groups) for(const k of Object.keys(groups)) out[k] = new Set(groups[k]);
+    return out;
 }
 function wodMissionPlayerAlive() {
     let lo = wodLocalPlayerOwner();
@@ -601,8 +740,11 @@ function wodMissionApplyPathOrder(spec, spawnedUnits) {
     let localOwner = typeof wodLocalPlayerOwner === 'function' ? wodLocalPlayerOwner() : 1;
     if(owner === localOwner || owner === 1) return;
     let units = [];
+    const wing = spec.scope === 'group' && spec.group ? gameData._missionRuntime?.groups?.[spec.group] : null;
     if(spec.scope === 'reinforcements' && spawnedUnits && spawnedUnits.length) {
         units = spawnedUnits.filter(u => u && u.owner === owner && u.hp > 0 && u.type !== 'convoy');
+    } else if(wing) {
+        units = (gameData.entities || []).filter(u => u && u.owner === owner && u.hp > 0 && u.type !== 'convoy' && wing.has(u.uid));
     } else {
         units = (gameData.entities || []).filter(u => u && u.owner === owner && u.hp > 0 && u.type !== 'convoy');
     }
@@ -621,7 +763,10 @@ function wodFireMissionEvent(evt) {
     if(evt.reinforcements && evt.reinforcements.length) {
         for(let r of evt.reinforcements) {
             let batch = wodSpawnMissionReinforcementGroup(r);
-            if(batch && batch.length) spawnedUnits = spawnedUnits.concat(batch);
+            if(batch && batch.length) {
+                spawnedUnits = spawnedUnits.concat(batch);
+                if(r.group) { const groups = rt.groups || (rt.groups = {}), set = groups[r.group] || (groups[r.group] = new Set()); for(const u of batch) if(u && u.uid != null) set.add(u.uid); }
+            }
         }
     }
     if(evt.pathOrders && evt.pathOrders.length) {

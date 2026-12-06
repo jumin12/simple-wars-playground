@@ -21,9 +21,9 @@ function wodSyncSpectatorUi() {
     // (someone watching a match they are not in has no result of their own, and leaves rather than surrenders)
     const watching=!!state?.watching,label=document.getElementById('wodSpectatorLabel');
     document.body.classList.toggle('wod-watching',watching&&!state.finished);
-    if(label)label.textContent=watching?'Watching '+(gameData.mp?.watchName||'a match'):'Spectating';
+    if(label)label.textContent=gameData.mp?.replay?'Replay':watching?'Watching '+(gameData.mp?.watchName||'a match'):'Spectating';
     document.getElementById('wodSpectatorResultBtn')?.classList.toggle('hidden',watching);
-    const leave=document.getElementById('wodEscSurrenderBtn');if(leave)leave.textContent=watching?'Stop watching':state?'Leave battle':'Surrender';
+    const leave=document.getElementById('wodEscSurrenderBtn');if(leave)leave.textContent=gameData.mp?.replay?'Exit replay':watching?'Stop watching':state?'Leave battle':'Surrender';
 }
 function wodSaveSpectatorReport() {
     if(!gameData.mp?.enabled||!gameData._spectator||gameData._restoringSpectator)return;
@@ -224,6 +224,7 @@ async function wodMpReconnectToMatch(sess, attempt) {
 }
 function wodMpLeaveActiveMatch() {
     if(!gameData.mp || !gameData.mp.enabled || gameState !== 'PLAYING') return false;
+    if(gameData.mp.replay) return true;
     if(gameData.mp.watching) {
         try { if(typeof WodMultiplayer !== 'undefined' && WodMultiplayer.stopWatching) WodMultiplayer.stopWatching(); } catch(e) { console.warn(e); }
         return true;
@@ -1220,7 +1221,7 @@ function wodMpApplySnapPayload(s) {
                 ex._wodRiskRetreat=!!ed._wodRiskRetreat;
                 // Large host snaps must not leave smooth-draw coords far from auth
                 // position — that made deselected units fail frustum culling and vanish.
-                if(jumpX * jumpX + jumpY * jumpY > 64 * 64 || ex._drawX == null) {
+                if(jumpX * jumpX + jumpY * jumpY > (gameData.mp && gameData.mp.replay ? 400 * 400 : 64 * 64) || ex._drawX == null) {
                     ex._drawX = ex.x;
                     ex._drawY = ex.y;
                     ex._netFromX = ex.x; ex._netFromY = ex.y;
@@ -1610,8 +1611,11 @@ async function wodMpRegisterWithServer() {
     if(typeof WodMultiplayer === 'undefined' || !WodMultiplayer.registerPlayer) return;
     if(!WodMultiplayer.api || !WodMultiplayer.api.socketOpen) return;
     try{await wodMpSteamIdentity();}catch(e){showNotification(e.message);return;}
-    let dn=wodMpGetDisplayName(),autoName=!dn;
+    // (a stand-in name stays a stand-in until the relay answers: connecting registers twice in a row, and the second
+    // call must not save "Commander …" over the name the relay keeps for this player)
+    let dn=wodMpGetDisplayName(),autoName=!dn||(!!window._wodMpAutoNamePending&&dn===window._wodMpAutoNamePending);
     if(!dn){dn='Commander '+wodEnsurePlayerId().slice(4).replace('-','');wodProgress.profile.mpDisplayName=dn;}
+    window._wodMpAutoNamePending=autoName?dn:'';
     window._wodMpPendingDisplayName=dn;
     const payload=wodMpBuildRegisterPayload();payload.displayName=dn;payload.autoName=autoName;
     WodMultiplayer.registerPlayer(payload);
@@ -1621,6 +1625,7 @@ function wodMpConfirmRegisteredDisplayName(serverName) {
     if(!pending || !wodProgress || !wodProgress.profile) return;
     wodProgress.profile.mpDisplayName = pending;
     window._wodMpPendingDisplayName = '';
+    window._wodMpAutoNamePending = '';
     wodMpClearDisplayNameEditing();
     scheduleSaveWodProgress();
     wodMpSetDisplayNameFieldInvalid(false);
@@ -1633,6 +1638,8 @@ function wodMpHandleDisplayNameRejected(detail) {
     let msg = (detail && detail.msg) ? detail.msg : 'That display name is already taken.';
     wodMpSetDisplayNameFieldInvalid(true, msg);
     showNotification(msg);
+    // (no two players share a name: the name box asks for a new one, js/profile.js)
+    if(detail && detail.reason === 'display_name_taken' && typeof wodProfileNameRefused === 'function') wodProfileNameRefused(msg);
 }
 function wodMpRefreshProfileCard() {
     wodRefreshAccountOptions();
@@ -1863,7 +1870,7 @@ function wodMpRenderLeaderboardPage() {
         if(row.playerId && row.playerId === myId && typeof WodMultiplayer !== 'undefined' && WodMultiplayer.api && WodMultiplayer.api.socketOpen)
             isOnline = true;
         meta.innerHTML =
-            '<div class="mp-lb-name">' + wodMpEscapeHtml(row.displayName || row.playerId || 'Player') + (typeof wodClanBadgeHtml === 'function' ? wodClanBadgeHtml(row.clan, 'sm') : '') + '</div>' +
+            '<div class="mp-lb-name wod-profile-namelink"' + ((row.playerId) ? ' data-profile-id="' + wodMpEscapeHtml(row.playerId) + '" data-profile-name="' + wodMpEscapeHtml(row.displayName || 'Player') + '" role="button" tabindex="0" title="View profile"' : '') + '><span data-no-i18n>' + wodMpEscapeHtml(row.displayName || row.playerId || 'Player') + '</span>' + (typeof wodClanBadgeHtml === 'function' ? wodClanBadgeHtml(row.clan, 'sm') : '') + '</div>' +
             '<div class="mp-lb-val">' + statBits.join(' · ') + '</div>' +
             '<div class="mp-lb-status ' + (isOnline ? 'online' : 'offline') + '">' +
             (isOnline ? '● Online' : '○ Offline') + '</div>';
@@ -2214,7 +2221,7 @@ function wodMpRenderFriendsList() {
         let meta = document.createElement('div');
         meta.className = 'mp-friend-meta';
         meta.innerHTML =
-            '<div class="mp-friend-name">' + wodMpEscapeHtml(name) + '</div>' +
+            '<div class="mp-friend-name wod-profile-namelink"' + ((f.playerId) ? ' data-profile-id="' + wodMpEscapeHtml(f.playerId) + '" data-profile-name="' + wodMpEscapeHtml(name) + '" role="button" tabindex="0" title="View profile"' : '') + ' data-no-i18n>' + wodMpEscapeHtml(name) + '</div>' +
             '<div class="mp-friend-id">' + wodMpEscapeHtml(f.playerId) + '</div>' +
             '<div class="mp-friend-status ' + (online ? 'online' : 'offline') + '">' +
             (online ? ('Online' + (online.inLobby ? ' · in a lobby' : '')) : 'Offline') +
@@ -2477,6 +2484,7 @@ function wodMpOpenPlayerProfileDlg(slot) {
         '<div style="margin-top:6px"><strong>Light unit skin</strong> ' + wodMpEscapeHtml(skinLab) + '</div>' +
         (pp.playerId ? '<div style="margin-top:6px;font-size:12px;opacity:0.82"><strong>Player ID</strong> ' + wodMpEscapeHtml(pp.playerId) + '</div>' : '') +
         statsHtml +
+        (pp.playerId ? '<div style="margin-top:10px"><button type="button" class="build-btn" data-profile-id="' + wodMpEscapeHtml(pp.playerId) + '" data-profile-name="' + wodMpEscapeHtml(name) + '" onclick="wodMpClosePlayerProfileDlg()">Full profile</button></div>' : '') +
         '</div></div>';
     let cv = document.getElementById('mpDlgProfileSkin');
     if(cv && seatT !== 'closed') renderShopSkinThumbCanvas(cv, skinId);
@@ -4221,7 +4229,7 @@ function wodMpRenderLobbyList(lobbies) {
     const waiting = shown.filter(l => !wodMpLobbyInProgress(l)), ongoing = shown.filter(wodMpLobbyInProgress);
     let html = '';
     if(waiting.length) html += '<div class="mp-lobby-section">Lobbies <span>' + waiting.length + '</span></div>' + waiting.map(row).join('');
-    else html += '<p class="mp-lobby-none">No lobbies are waiting for players' + (wodMpLobbyFilter === 'open' ? ' without a password' : wodMpLobbyFilter === 'locked' ? ' with a password' : '') + '. Host one from the Host tab.</p>';
+    else html += '<p class="mp-lobby-none">' + (wodMpLobbyFilter === 'open' ? 'No lobbies without a password are waiting for players.' : wodMpLobbyFilter === 'locked' ? 'No lobbies with a password are waiting for players.' : 'No lobbies are waiting for players.') + ' Host one from the Host tab.</p>';
     if(ongoing.length) html += '<div class="mp-lobby-section mp-lobby-section--match">Ongoing matches <span>' + ongoing.length + '</span></div>' + ongoing.map(row).join('');
     el.innerHTML = html;
     el.querySelectorAll('.mp-join-btn, .mp-rejoin-btn').forEach(btn => {
@@ -4547,7 +4555,7 @@ function wodMpInitGlobalHandlers() {
     addEventListener('wod-mp-Close', (ev) => {
         let d = ev && ev.detail;
         let sess = window._wodMpSession;
-        if(gameData.mp && gameData.mp.watching && gameState === 'PLAYING') wodMpWatchEnded('lost');
+        if(gameData.mp && gameData.mp.watching && !gameData.mp.replay && gameState === 'PLAYING') wodMpWatchEnded('lost');
         if(sess && sess.inMatch && gameState === 'PLAYING' && gameData.mp && gameData.mp.enabled) {
             wodMpFlushStatsToServer();
             showNotification('Connection lost — reconnecting…');

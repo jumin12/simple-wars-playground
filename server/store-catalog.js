@@ -24,7 +24,10 @@
     ruse: ['ruseUsa', 'ruseUk', 'ruseFrance', 'ruseGermany', 'ruseUssr', 'ruseJapan', 'ruseItaly', 'ruseChina'],
   });
   const skins = Object.values(sections).flat();
-  const mapPacks = Object.freeze({default:{shopId:null,price:0},atlas_hd:{shopId:'map_atlas_hd',price:500},chalkboard:{shopId:'map_chalkboard',price:2500},whiteboard:{shopId:'map_whiteboard',price:2500}});
+  // A map or scenario from Community maps (server/map-library.js): a player buys each once, and its maker gets makerShare
+  // gold from every sale.
+  const communityMap = Object.freeze({ price: 100, makerShare: 5 });
+  const mapPacks = Object.freeze({default:{shopId:null,price:0},atlas_hd:{shopId:'map_atlas_hd',price:2500},chalkboard:{shopId:'map_chalkboard',price:2500},whiteboard:{shopId:'map_whiteboard',price:2500},diorama3d:{shopId:'map_diorama3d',price:5000}});
   const visualCost = id => Object.values(mapPacks).find(pack => pack.shopId === id)?.price || price(100);
   const visuals = [...Object.values(mapPacks).map(pack => pack.shopId).filter(Boolean), ...['dotted', 'double', 'dashed', 'dashdot', 'thick', 'glow'].map(x => 'viz_frontline_' + x),
     ...['dotted', 'line', 'dashed', 'chevron', 'bold', 'rail'].map(x => 'viz_arrow_' + x),
@@ -50,5 +53,5 @@
     }
     throw new Error('Unknown shop item');
   }
-  return Object.freeze({ version: 3, PRICE_MULTIPLIER, products, ancient, sections, skins, visuals, mapPacks, visualCost, price, skinCost, shopItems, missionEraSkin, premiumBase, premiumPeriod, premiumVariants, achievementIds });
+  return Object.freeze({ version: 3, PRICE_MULTIPLIER, products, communityMap, ancient, sections, skins, visuals, mapPacks, visualCost, price, skinCost, shopItems, missionEraSkin, premiumBase, premiumPeriod, premiumVariants, achievementIds });
 });

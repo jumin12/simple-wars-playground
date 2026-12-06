@@ -6,93 +6,107 @@
   "terrain": [
     "water",
     "sand",
-    "swamp",
     "grass",
-    "hill",
     "forest",
     "urban",
-    "mountain"
+    "mountain",
+    "hill"
   ],
   "visibleTerrain": {
-    "sand": 90,
-    "grass": 625,
-    "water": 117,
-    "hill": 346,
-    "mountain": 151,
-    "forest": 298,
-    "swamp": 50,
-    "urban": 28
+    "water": 124,
+    "sand": 422,
+    "grass": 897,
+    "urban": 33,
+    "forest": 159,
+    "mountain": 36,
+    "hill": 34
   },
   "camera": {
     "zoom": 1.05,
     "x": -800,
-    "y": -273.2
+    "y": -726.8
   },
-  "geometryHash": "0818eafcb9be537751b08f9778cf7213e2a6f933ce3f1980c25587abdbc423b7",
+  "geometryHash": "ae9a336ec04f5303c5b9daeccd736582428a838cb1aba159ae9b00aa82402f12",
   "images": [
     {
       "file": "default-ancient.webp",
-      "bytes": 114120
+      "bytes": 85108
     },
     {
       "file": "default-medieval.webp",
-      "bytes": 111912
+      "bytes": 81686
     },
     {
       "file": "default-napoleonic.webp",
-      "bytes": 112726
+      "bytes": 82522
     },
     {
       "file": "default-modern.webp",
-      "bytes": 113156
+      "bytes": 83850
     },
     {
       "file": "atlas_hd-ancient.webp",
-      "bytes": 178348
+      "bytes": 168186
     },
     {
       "file": "atlas_hd-medieval.webp",
-      "bytes": 178348
+      "bytes": 167738
     },
     {
       "file": "atlas_hd-napoleonic.webp",
-      "bytes": 181624
+      "bytes": 167558
     },
     {
       "file": "atlas_hd-modern.webp",
-      "bytes": 172142
+      "bytes": 166612
     },
     {
       "file": "chalkboard-ancient.webp",
-      "bytes": 96630
+      "bytes": 67668
     },
     {
       "file": "chalkboard-medieval.webp",
-      "bytes": 93732
+      "bytes": 68148
     },
     {
       "file": "chalkboard-napoleonic.webp",
-      "bytes": 93708
+      "bytes": 67592
     },
     {
       "file": "chalkboard-modern.webp",
-      "bytes": 93710
+      "bytes": 67500
     },
     {
       "file": "whiteboard-ancient.webp",
-      "bytes": 141256
+      "bytes": 84152
     },
     {
       "file": "whiteboard-medieval.webp",
-      "bytes": 141334
+      "bytes": 84554
     },
     {
       "file": "whiteboard-napoleonic.webp",
-      "bytes": 141328
+      "bytes": 84458
     },
     {
       "file": "whiteboard-modern.webp",
-      "bytes": 141404
+      "bytes": 84162
+    },
+    {
+      "file": "diorama3d-ancient.webp",
+      "bytes": 172360
+    },
+    {
+      "file": "diorama3d-medieval.webp",
+      "bytes": 171804
+    },
+    {
+      "file": "diorama3d-napoleonic.webp",
+      "bytes": 172254
+    },
+    {
+      "file": "diorama3d-modern.webp",
+      "bytes": 171776
     }
   ]
 }

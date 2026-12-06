@@ -19,7 +19,7 @@ function wodEnsureUiShopDefaults() {
     if(!['default','atlas_hd',...Object.keys(WodStoreCatalog.mapPacks)].includes(u.mapSkin)) u.mapSkin = 'default';
 }
 function wodHasSupporterPack() {
-    // The Steam wallet reports a bought Supporter Pack (or an owned supporter DLC) as wallet.supporter.
+    // The Steam wallet reports a bought Supporter Pack as wallet.supporter.
     return !!window.WodSteamStore?.state.wallet?.supporter;
 }
 function wodApplySupporterFromLaunch() {

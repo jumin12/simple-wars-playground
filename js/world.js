@@ -893,6 +893,10 @@ function wodEmitCombatShot(attacker, target) {
     tr.x0 = m.x; tr.y0 = m.y; tr.x1 = hx; tr.y1 = hy;
     tr.life = tracerLife; tr.maxLife = tracerLife;
     tr.color = col; tr.width = width; tr.heavy = heavy;
+    // (the Diorama 3D pack draws where each shot lands, a shell burst or a kick of dust, so its shots outlive their
+    // flight a little; tr.travel keeps the flight time)
+    tr.ship = ship; tr.travel = tracerLife; tr.seed = ((m.x * 31 + m.y * 17) | 0) & 0xffff;
+    if(typeof wodDioramaMapActive === 'function' && wodDioramaMapActive()) tr.life = tr.maxLife = tracerLife + (heavy || ship ? 0.62 : 0.12);
     if(!wodCombatFxPush(tr)) gameData._combatFxPool.push(tr);
 }
 
@@ -1377,6 +1381,14 @@ function wodUpdateCombatFx(dt) {
     }
     fx.length = w;
 }
+let wodDioFxOpts = null;
+function wodDioramaFxOptions(ctx, gfxLite) {
+    // (kept on the page, not in gameData: it holds a function, and saved games write gameData out)
+    const o = wodDioFxOpts || (wodDioFxOpts = { lite: false, volley: WOD_VOLLEY_KIND, hit: WOD_MELEE_HIT, wind: WOD_SMOKE_WIND,
+        building: (c, s, kind) => { if(kind === 'hospital') wodDrawHospital(c, s); else drawFortSticker(c, s, wodFactionColor(s.owner), false, null, wodGetRenderPeriod()); } });
+    o.lite = !!gfxLite;
+    return o;
+}
 function wodDrawCombatFx(ctx, camL, camR, camT, camB, culPad, gfxLite, wodCull) {
     let fx = gameData._combatFx;
     if(!fx || !fx.length) return;
@@ -1385,19 +1397,22 @@ function wodDrawCombatFx(ctx, camL, camR, camT, camB, culPad, gfxLite, wodCull) 
     let drawN = 0;
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
+    // (Diorama 3D draws the same effects in 3D: diorama-3d.js)
+    const dio = typeof wodDioramaMapActive === 'function' && wodDioramaMapActive() && typeof WodDiorama !== 'undefined' ? wodDioramaFxOptions(ctx, gfxLite) : null;
     for(let i = fx.length - 1; i >= 0; i--) {
         if(drawN >= drawCap) break;
         let f = fx[i];
-        if(f.kind==='structure'){if(!wodCull||f.x>=camL-pad&&f.x<=camR+pad&&f.y>=camT-pad&&f.y<=camB+pad)wodDrawStructureDestruction(ctx,f);continue;}
+        if(f.kind==='structure'){if(!wodCull||f.x>=camL-pad&&f.x<=camR+pad&&f.y>=camT-pad&&f.y<=camB+pad){if(dio)WodDiorama.fx(ctx,f,dio);else wodDrawStructureDestruction(ctx,f);}continue;}
         if(gameData.layers.units===false) continue;
         if(f.kind !== 'tracer') {
             if(wodCull && (f.x < camL - pad || f.x > camR + pad || f.y < camT - pad || f.y > camB + pad)) continue;
-            if(wodDrawEraCombatFx(ctx, f, gfxLite)) drawN++;
+            if(dio ? WodDiorama.fx(ctx, f, dio) : wodDrawEraCombatFx(ctx, f, gfxLite)) drawN++;
             continue;
         }
         let mx = (f.x0 + f.x1) * 0.5;
         let my = (f.y0 + f.y1) * 0.5;
         if(wodCull && (mx < camL - pad || mx > camR + pad || my < camT - pad || my > camB + pad)) continue;
+        if(dio) { if(WodDiorama.fx(ctx, f, dio)) drawN++; continue; }
         let prog = 1 - f.life / f.maxLife;
         let headT = Math.min(1, prog * 1.12);
         let tailT = Math.max(0, headT - (f.heavy ? 0.42 : 0.34));
@@ -1531,6 +1546,18 @@ function playerControlsAnyCity() {
 }
 function anyEnemyOwnedCityRemains() {
     return anyEnemyOwnedCityRemainsFor(1);
+}
+// (whole phrases per count, so every language can translate them; js/i18n.js)
+function wodUnitsKilledText(n) { return n === 1 ? '1 unit killed' : n + ' units killed'; }
+function wodUnitsLostText(n) { return n === 1 ? '1 unit lost' : n + ' units lost'; }
+// Each part in its own span after the line's text: a translated page translates them one by one.
+function wodAppendSummaryParts(el, parts) {
+    for(const p of parts) {
+        if(el.textContent) el.appendChild(document.createTextNode(' · '));
+        const s = document.createElement('span');
+        s.textContent = p;
+        el.appendChild(s);
+    }
 }
 function openCampaignBattleSummary(outcomeKind, headline, reasonLine) {
     wodFinishLifetimeMatch(outcomeKind,gameData._lifetimeEndReason);
@@ -1691,13 +1718,11 @@ function openCampaignBattleSummary(outcomeKind, headline, reasonLine) {
         campUnitsLostThisBattle = campMeta.unitsLost | 0;
         let killed = campMeta.unitsKilled | 0;
         if(subEl) {
-            let bits = [];
-            bits.push(killed + ' unit' + (killed === 1 ? '' : 's') + ' killed');
-            bits.push(campUnitsLostThisBattle + ' unit' + (campUnitsLostThisBattle === 1 ? '' : 's') + ' lost');
+            let bits = [wodUnitsKilledText(killed), wodUnitsLostText(campUnitsLostThisBattle)];
             if(campMeta.unitsKilledTotal != null || campMeta.unitsLostTotal != null) {
                 bits.push('campaign ' + (campMeta.unitsKilledTotal | 0) + 'K/' + (campMeta.unitsLostTotal | 0) + 'L');
             }
-            subEl.textContent = (subEl.textContent ? subEl.textContent + ' · ' : '') + bits.join(' · ');
+            wodAppendSummaryParts(subEl, bits);
         }
     } else if(campRun) {
         let before = campRun.rosterAtStart | 0;
@@ -1706,11 +1731,7 @@ function openCampaignBattleSummary(outcomeKind, headline, reasonLine) {
         if(!before) before = aliveNow;
         campUnitsLostThisBattle = Math.max(0, before - aliveNow);
         let killed = gameData.playerUnitsKilled | 0;
-        if(subEl) {
-            subEl.textContent = (subEl.textContent ? subEl.textContent + ' · ' : '') +
-                killed + ' unit' + (killed === 1 ? '' : 's') + ' killed · ' +
-                campUnitsLostThisBattle + ' unit' + (campUnitsLostThisBattle === 1 ? '' : 's') + ' lost';
-        }
+        if(subEl) wodAppendSummaryParts(subEl, [wodUnitsKilledText(killed), wodUnitsLostText(campUnitsLostThisBattle)]);
     }
 
     let csYouLbl = myTeam.allied ? 'Your team' : (isMp ? mpSelfNameEsc : 'You');

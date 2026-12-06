@@ -6,6 +6,26 @@
 // check (wodClientBuild in js/game.js, multiplayer-client.js, server/index.js): after changing it, run
 // scripts/stamp-assets.js, which also writes the relay's copy (server/game-build.json).
 const WOD_CHANGELOG = [
+    {at:"2026-12-05T23:40:00Z",title:"30 languages, Diorama 3D, eight new battles, replays and custom maps",items:[
+        "Simple Wars now speaks 30 languages: English, Arabic, Bulgarian, Chinese (Simplified), Chinese (Traditional), Czech, Danish, Dutch, Finnish, French, German, Greek, Hungarian, Indonesian, Italian, Japanese, Korean, Norwegian, Polish, Portuguese (Brazil), Portuguese (Portugal), Romanian, Russian, Spanish (Latin America), Spanish (Spain), Swedish, Thai, Turkish, Ukrainian and Vietnamese.",
+        "Menus, the shop, settings, the tutorial, campaign and mission briefings, battle messages and the map editor are all translated. Pick your language with the 🌐 button on the main menu or in Settings; on Steam the game starts in the language you chose for it in Steam. The translations are machine-made, so some wording may read oddly. Update notes stay in English.",
+        "New battlefield pack: Diorama 3D, for 5,000 gold in Shop › Map skins. The whole battlefield becomes a tabletop diorama, with sculpted hills, forests, coasts and towns, and every unit, ship, bridge and building is a 3D miniature, in all four eras.",
+        "Battles in Diorama 3D are fought in 3D too: shells burst in fireballs, arrows and javelins arc overhead, volleys and broadsides roll out drifting smoke, melee clashes throw up dust and sparks, and destroyed buildings collapse into rubble.",
+        "Every battlefield pack now changes with the era. Default, Atlas HD, Chalkboard and Whiteboard give each era its own units and buildings, from chariots, galleys and temples to knights and castles, ships of the line and star forts.",
+        "Eight new battles in the shop, each on a map of the real battlefield with the armies that fought there: Marathon and Alesia, Orléans and Grunwald, Jena and Aspern-Essling, and Guadalcanal and Monte Cassino. Charge across the plain at Marathon, hold Caesar's double ring at Alesia, storm the Tourelles with Joan of Arc, or hold Edson's Ridge through the jungle night.",
+        "Battle replays: watch any of your last five battles again from your profile card, with pause, skips and up to 8× speed.",
+        "Player profiles: click a name in the leaderboard, your friends, your clan or a lobby to see that player's stats and recent battles.",
+        "Daily quests: three new quests every day, worth 50, 100 and 150 gold, with a daily leaderboard for the best scores.",
+        "Custom maps: browse, search, rate and play the maps and scenarios other players share, on the web and Steam alike, and share your own from the Map editor. A community map costs 100 gold once, and 5 gold of every purchase goes to the player who made it.",
+        "Play your own maps and scenarios, and the community maps you bought, from the new Custom tab in Missions.",
+        "Map pings in multiplayer: Alt+click to mark a spot, or pick Attack here, Defend here, Look here or Danger, and your allies see it straight away.",
+        "Change the keys for panning, zooming, pausing and stopping in Settings › Controls. The + and - keys now zoom the map.",
+        "Supporter Pack owners can now put their name in the game's credits.",
+        "Atlas HD now costs 2,500 gold, like Chalkboard and Whiteboard. If you already own it, you keep it.",
+        "Fixed battles where the enemy fought on two fronts (Gaugamela, Salamis, Hastings, Austerlitz, Trafalgar, Kursk and Bastogne): its two armies each had a general and could end up fighting each other. The enemy is now one army with one general, and its wings still attack on schedule.",
+        "Fixed several battle briefings, among them Cannae, Hastings, Austerlitz, Hattin and Trafalgar, showing in English when the game is set to another language.",
+        "Fixed player and clan names that differ only in look-alike letters, such as a capital I and a small l, counting as different names."
+    ]},
     {at:"2026-12-01T03:20:00Z",title:"Watch live matches, colour-blind colours and smoother big battles",items:[
         "Watch a multiplayer match that is already under way: press Watch next to it under Ongoing matches in Browse games. You see the whole map and every faction, and you can leave at any time. Watchers can't give orders or chat, and they never slow down the players' game.",
         "Mute now lets you hide messages from one player, or from everyone else.",
@@ -255,7 +275,7 @@ const WOD_CHANGELOG = [
         "AI fort guards rejoin the army when their fort is far from any fighting, and recruits raised for forts respect upkeep."
     ]},
     {at:"2026-11-14T18:23:48Z",title:"Supporter Pack and tutorial polish",items:[
-        "The $10 in-game Supporter Pack is available in Buy gold, with Patron Gold designs for every unit and era plus 5,000 gold. Existing supporters keep their ownership; the separate Steam DLC is being retired.",
+        "The $10 in-game Supporter Pack is available in Buy gold, with Patron Gold designs for every unit and era plus 5,000 gold.",
         "Tutorial prompts step aside when Menu, Stats or Cities is open. Starting troops appear immediately, and holding Redwater for 75 game seconds completes the counterattack step even if an attacker remains outside town."
     ]},
     {at:"2026-11-14T12:00:00Z",title:"Guided tutorial, a new guide and steadier matches",items:[

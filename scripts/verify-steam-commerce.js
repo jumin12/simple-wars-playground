@@ -9,7 +9,7 @@ const catalog = require('../store-catalog');
 const ROOT = path.resolve(__dirname, '..'), OUT = path.join(ROOT, 'output/steam-commerce'); fs.mkdirSync(OUT, { recursive: true });
 const A = '76561198000000101', B = '76561198000000102', C = '76561198000000103';
 const secret = crypto.randomBytes(16).toString('hex'), ticket = crypto.randomBytes(128).toString('hex');
-const fixture = { steamId: A, dlc: false, dlcOwner: A, ownsGame: true, orders: new Map(), calls: [], finalizeCount: 0, loseFinalizeResponse: false, settle: [] };
+const fixture = { steamId: A, ownsGame: true, ownershipAsked: [], orders: new Map(), calls: [], finalizeCount: 0, loseFinalizeResponse: false, settle: [] };
 let pool, store, service, directory, failCommit = false;
 function makePool(db) {
   let tail = Promise.resolve();
@@ -25,7 +25,7 @@ async function transport(url, options) {
   fixture.calls.push({ service: parsed.pathname.split('/')[1], method });
   const id = params.get('orderid'); let body;
   if (method === 'AuthenticateUserTicket') body = { response: { params: { result: 'OK', steamid: fixture.steamId } } };
-  else if (method === 'CheckAppOwnership') body = { appownership: { ownsapp: params.get('appid') === '5043620' ? fixture.ownsGame : fixture.dlc, permanent: true, ownersteamid: fixture.dlcOwner } };
+  else if (method === 'CheckAppOwnership') { fixture.ownershipAsked.push(params.get('appid')); body = { appownership: { ownsapp: params.get('appid') === '5043620' ? fixture.ownsGame : true, permanent: true, ownersteamid: fixture.steamId } }; }
   else if (method === 'InitTxn') {
     assert.equal(params.get('currency'), 'USD'); assert.equal(params.get('usersession'), 'client');
     fixture.orders.set(id, { orderid: id, steamid: params.get('steamid'), currency: 'USD', status: 'Init', items: [{ itemid: Number(params.get('itemid[0]')), qty: 1, amount: Number(params.get('amount[0]')), vat: 0, itemstatus: 'Init' }] });
@@ -93,45 +93,44 @@ async function paid(session, sku, { interrupt = false, lostResponse = false, amo
     const receipt = { matchGoldGranted: { 'battle-one': 5000 }, achievementGoldGranted: { brokenShield: true, inventedBadge: true }, secrets: { creditsCoin: 3 } };
     const earned = await service.sync(session, receipt); assert.equal(earned.wallet.gold, 27260);
     assert.equal((await service.sync(session, receipt)).wallet.gold, 27260);
-    const skin = await service.spend(session, { kind: 'visual', itemId: 'map_atlas_hd', price: 1 }); assert.equal(skin.cost, 500); assert.equal(skin.wallet.gold, 26760);
+    const skin = await service.spend(session, { kind: 'visual', itemId: 'map_atlas_hd', price: 1 }); assert.equal(skin.cost, 2500); assert.equal(skin.wallet.gold, 24760);
     await assert.rejects(service.spend(session,{kind:'skin',itemId:'atlasUnits'}),/Unknown/);
-    const map = await service.spend(session, { kind: 'map', itemId: 'shop_map_normandy-dday', price: 1 }); assert.equal(map.cost, 1000); assert.equal(map.wallet.gold, 25760);
+    const map = await service.spend(session, { kind: 'map', itemId: 'shop_map_normandy-dday', price: 1 }); assert.equal(map.cost, 1000); assert.equal(map.wallet.gold, 23760);
     await assert.rejects(service.spend(session, {kind:'map',itemId:'shop_map_fake',price:1}), /Unknown/);
     const romans = await service.spend(session, {kind:'skin',itemId:'civRome'}); assert.equal(romans.cost,1000); assert(romans.wallet.ownedSkins.civRome2);
     assert.equal((await service.spend(session, {kind:'skin',itemId:'civRome'})).cost,0);
     const recentSupporter = [...fixture.orders.values()].find(order => order.items[0].itemid === 100);
     recentSupporter.status = recentSupporter.items[0].itemstatus = 'Refunded'; recentSupporter.time = '2026-10-31T01:01:01Z';
     fixture.settle = [recentSupporter]; await service.reconcile(); const refunded = await service.getWallet(session);
-    assert.equal(refunded.gold, 19760); assert(!refunded.supporter); await service.reconcile(); assert.equal((await service.getWallet(session)).gold, 19760);
+    assert.equal(refunded.gold, 17760); assert(!refunded.supporter); await service.reconcile(); assert.equal((await service.getWallet(session)).gold, 17760);
     // a mission from an older era needs that era's army as well as gold: refused without it (nothing spent), sold once
     // the army is owned (500 for the army, 750 for the mission)
     await assert.rejects(service.spend(session, { kind: 'map', itemId: 'shop_map_waterloo-1815' }), /Napoleonic army/);
-    assert.equal((await service.getWallet(session)).gold, 19760);
+    assert.equal((await service.getWallet(session)).gold, 17760);
     assert.equal((await service.spend(session, { kind: 'skin', itemId: 'napoleonic' })).cost, 500);
     const eraMission = await service.spend(session, { kind: 'map', itemId: 'shop_map_waterloo-1815' }); assert.equal(eraMission.cost, 750); assert(eraMission.wallet.ownedVisuals['shop_map_waterloo-1815']);
-    assert.equal(eraMission.wallet.gold, 18510);
-    fixture.steamId = C; fixture.dlc = false;
+    assert.equal(eraMission.wallet.gold, 16510);
+    fixture.steamId = C;
     const poorAuth = await login({profile:{gold:500}}), poor = service.session(poorAuth.session);
     const competition = await Promise.allSettled([service.spend(poor,{kind:'skin',itemId:'france'}),service.spend(poor,{kind:'skin',itemId:'germany'})]);
     assert.equal(competition.filter(r=>r.status==='fulfilled').length,1); assert.equal((await service.getWallet(poor)).gold,0);
-    fixture.steamId = B; fixture.dlc = true; fixture.dlcOwner = B;
-    const owner = await login(); assert.equal(owner.wallet.gold,5100); assert(owner.wallet.supporter);
-    const bound = service.session(owner.session); assert.equal((await login()).wallet.gold,5100);
-    fixture.steamId = C; fixture.dlcOwner = B; const borrowed = await login(); assert(!borrowed.wallet.supporter); assert.equal(borrowed.wallet.gold,0);
+    // (a Supporter Pack comes only from buying it in the game: no other Steam app grants it, and sign-in asks Steam about
+    // the game itself only, even when Steam would say the player owns other apps)
+    fixture.steamId = B;
+    const owner = await login(); assert.equal(owner.wallet.gold,100); assert(!owner.wallet.supporter);
     await store.close(); await open(); fixture.steamId = B;
-    const restored = await login({profile:{gold:9999999}}); assert.equal(restored.wallet.gold,5100); assert(restored.wallet.supporter);
-    fixture.dlc = false; const removed = await login(); assert.equal(removed.wallet.gold,100); assert(!removed.wallet.supporter);
-    await login(); assert.equal((await service.getWallet(service.session(removed.session))).gold,100);
-    fixture.steamId = A; const again = await login({profile:{gold:9999999}}); assert.equal(again.wallet.gold,18510); assert(again.wallet.ownedVisuals.map_atlas_hd);
+    const restored = await login({profile:{gold:9999999}}); assert.equal(restored.wallet.gold,100); assert(!restored.wallet.supporter);
+    assert(fixture.ownershipAsked.length && fixture.ownershipAsked.every(appid => appid === '5043620'), 'sign-in asks Steam about the game only: ' + fixture.ownershipAsked);
+    fixture.steamId = A; const again = await login({profile:{gold:9999999}}); assert.equal(again.wallet.gold,16510); assert(again.wallet.ownedVisuals.map_atlas_hd);
     const packSession=service.session(again.session);
-    for(const itemId of ['map_chalkboard','map_whiteboard']){const pack=await service.spend(packSession,{kind:'visual',itemId,price:1});assert.equal(pack.cost,2500);assert(pack.wallet.ownedVisuals[itemId]);assert.equal((await service.spend(packSession,{kind:'visual',itemId})).cost,0);}
-    assert.equal((await service.getWallet(packSession)).gold,13510);
+    for(const [itemId,cost] of [['map_chalkboard',2500],['map_whiteboard',2500],['map_diorama3d',5000]]){const pack=await service.spend(packSession,{kind:'visual',itemId,price:1});assert.equal(pack.cost,cost);assert(pack.wallet.ownedVisuals[itemId]);assert.equal((await service.spend(packSession,{kind:'visual',itemId})).cost,0);}
+    assert.equal((await service.getWallet(packSession)).gold,6510);
     fixture.steamId='76561198000000105';
     const legacyAtlas=await login({profile:{gold:123,ownedUnitSkins:{atlasUnits:true}}});
     assert(legacyAtlas.wallet.ownedVisuals.map_atlas_hd,'retired unit entitlement includes the Atlas map');
     const legacyEquip=await service.spend(service.session(legacyAtlas.session),{kind:'visual',itemId:'map_atlas_hd'});
     assert.equal(legacyEquip.cost,0);assert.equal(legacyEquip.wallet.gold,123);
-    fixture.steamId = '76561198000000104'; fixture.dlc = false;
+    fixture.steamId = '76561198000000104';
     const taxedAuth = await login(), taxed = service.session(taxedAuth.session);
     assert.equal((await paid(taxed, 'gold1000', {amount:100,vat:6})).wallet.gold,1100,'sales tax may be added to the catalog price');
     assert.equal((await paid(taxed, 'gold1000', {amount:83,vat:17})).wallet.gold,2100,'VAT may be included in the catalog price');
@@ -151,7 +150,7 @@ async function paid(session, sku, { interrupt = false, lostResponse = false, amo
     await assert.rejects(unrevealing.authenticate(ticket), error=>!error.message.includes(secret)&&!error.message.includes(ticket));
     assert(fixture.calls.filter(c=>['InitTxn','FinalizeTxn','QueryTxn','GetReport'].includes(c.method)).every(c=>c.service==='ISteamMicroTxnSandbox'));
     results.postgres = { rollbackRecovery:true, concurrentSpends:true, coldRestart:true, exactOrderIds:true };
-    results.steam = { verifiedIdentity:true, fourProducts:true, duplicateCallback:true, canceledPurchase:true, receiptDeduplication:true, serverPrices:true, salesTaxAndVat:true, interruptedApprovalRecovery:true, refunds:true, directDlcOwnersOnly:true, secretsRedacted:true, sandboxOnly:true };
+    results.steam = { verifiedIdentity:true, fourProducts:true, duplicateCallback:true, canceledPurchase:true, receiptDeduplication:true, serverPrices:true, salesTaxAndVat:true, interruptedApprovalRecovery:true, refunds:true, supporterFromShopOnly:true, secretsRedacted:true, sandboxOnly:true };
     const notifications=[];let capturedAction;
     const native=createDesktopCommerce({getClient:()=>({localplayer:{getSteamId:()=>({steamId64:BigInt(A)})},auth:{getAuthTicketForWebApi:async identity=>{assert.equal(identity,'simple-wars-store');return{getBytes:()=>Buffer.from(ticket,'hex'),cancel(){}};}}}),notify:result=>notifications.push(result),request:async(url,options)=>{
       capturedAction=url.split('/').pop();const body=JSON.parse(options.body);

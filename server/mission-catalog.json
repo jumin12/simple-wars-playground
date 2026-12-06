@@ -31,6 +31,16 @@
       "gamePeriod": "modern"
     },
     {
+      "id": "guadalcanal-1942",
+      "price": 200,
+      "gamePeriod": "modern"
+    },
+    {
+      "id": "monte-cassino-1944",
+      "price": 200,
+      "gamePeriod": "modern"
+    },
+    {
       "id": "gaugamela-331",
       "price": 150,
       "gamePeriod": "ancient"
@@ -47,6 +57,16 @@
     },
     {
       "id": "cannae-216",
+      "price": 150,
+      "gamePeriod": "ancient"
+    },
+    {
+      "id": "marathon-490",
+      "price": 150,
+      "gamePeriod": "ancient"
+    },
+    {
+      "id": "alesia-52",
       "price": 150,
       "gamePeriod": "ancient"
     },
@@ -71,6 +91,16 @@
       "gamePeriod": "medieval"
     },
     {
+      "id": "orleans-1429",
+      "price": 150,
+      "gamePeriod": "medieval"
+    },
+    {
+      "id": "grunwald-1410",
+      "price": 150,
+      "gamePeriod": "medieval"
+    },
+    {
       "id": "austerlitz-1805",
       "price": 150,
       "gamePeriod": "napoleonic"
@@ -87,6 +117,16 @@
     },
     {
       "id": "trafalgar-1805",
+      "price": 150,
+      "gamePeriod": "napoleonic"
+    },
+    {
+      "id": "jena-1806",
+      "price": 150,
+      "gamePeriod": "napoleonic"
+    },
+    {
+      "id": "aspern-essling-1809",
       "price": 150,
       "gamePeriod": "napoleonic"
     },

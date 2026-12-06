@@ -40,8 +40,8 @@ function wodChangelogHtml() {
         }).join('');
         let stamp = wodChangelogFormatStamp(entry.at);
         return '<article class="wod-changelog-entry"><div class="wod-changelog-meta"><span class="wod-changelog-version">Version ' + wodChangelogEscape(entry.version) + '</span><time datetime="' + wodChangelogEscape(entry.at) + '">'
-            + wodChangelogEscape(stamp) + '</time></div><h3>'
-            + wodChangelogEscape(entry.title) + '</h3><ul>' + items + '</ul></article>';
+            + wodChangelogEscape(stamp) + '</time></div><h3 data-no-i18n>'
+            + wodChangelogEscape(entry.title) + '</h3><ul data-no-i18n>' + items + '</ul></article>';
     }).join('');
 }
 function wodInitChangelog() {
@@ -779,13 +779,14 @@ function wodSyncSetupMapUi() {
     if(col && sw) sw.style.background = col.value;
     let sum = document.getElementById('setupMapSummary');
     if(!sum) return;
-    const text = id => { let e = document.getElementById(id); return e && e.options && e.selectedIndex >= 0 ? e.options[e.selectedIndex].text : ''; };
+    // (the options' English: the page may show them translated; each part is its own text, translated on its own)
+    const text = id => { let e = document.getElementById(id); return e && e.options && e.selectedIndex >= 0 ? wodEnglishText(e.options[e.selectedIndex]).replace(/\s+/g, ' ').trim() : ''; };
     let players = 1 + (typeof wodCurrentSetupAiCount === 'function' ? wodCurrentSetupAiCount() : 1);
     if(gameData.loadedCustomMap) { sum.textContent = 'Loaded map · ' + players + ' players'; return; }
     let towns = parseInt((document.getElementById('setupCitiesPerPlayer') || {}).value, 10) || 2;
     let bal = document.getElementById('setupMapBalance');
-    sum.textContent = [text('setupMapSize') + ' ' + text('setupMapShape').toLowerCase(), players + ' players',
-        towns + (towns === 1 ? ' city' : ' cities') + ' each', wodMapBalanceText(!bal || bal.checked).short].join(' · ');
+    const parts = [text('setupMapSize'), text('setupMapShape'), players + ' players', towns === 1 ? '1 city each' : towns + ' cities each', wodMapBalanceText(!bal || bal.checked).short];
+    sum.replaceChildren(...parts.flatMap((p, i) => { const s = document.createElement('span'); s.textContent = p; return i ? [document.createTextNode(' · '), s] : [s]; }));
 }
 function initSetupPanelBindings() {
     let shapeSel = document.getElementById('setupMapShape');
@@ -898,7 +899,7 @@ function showPanel(panelId, opts) {
         if(pan) pan.dataset.returnTo = opts.helpReturnTo || '';
         updateTerrainKey();
     }
-    if(panelId === 'credits') wodSyncCreditsCoin();
+    if(panelId === 'credits') { wodSyncCreditsCoin(); if(typeof wodCreditsOnOpen === 'function') wodCreditsOnOpen(); }
     if(panelId === 'campaign') wodRefreshCampaignPanel();
     if(panelId === 'missions') {
         wodMissionCatalogLoaded = false;
@@ -1505,6 +1506,8 @@ function returnToMenu() {
     else void bootstrapMenuBackgroundBattle();
     // back on the menu with an out-of-date game: the update notice, once per new version (js/multiplayer.js)
     if(typeof wodMaybeWarnOutdatedOnMenu === 'function') setTimeout(wodMaybeWarnOutdatedOnMenu, 600);
+    // (a replay that was playing: the game as it was before it, js/replay.js)
+    if(typeof wodReplayCleanup === 'function') wodReplayCleanup();
 }
 const WOD_END_COUNTDOWN_SECONDS = 15;
 /** Objectives don't end the match instantly: once a win/lose condition holds, a
@@ -1951,7 +1954,7 @@ async function initGame() {
                 let regionMap = gameData._campaignRegionMap ||
                     wodRogueBuildRegionBattleMap(gameData._campaignRun.nodeId, gameData._campaignRun.fromNodeId);
                 if(regionMap && window.WOD && typeof WOD.loadMapData === 'function') {
-                    WOD.loadMapData(regionMap);
+                    WOD.loadMapData(regionMap, { official: true });
                     gameData.loadedCustomMap = true;
                 } else {
                     throw new Error('Campaign region map could not be loaded');
@@ -2522,7 +2525,9 @@ function wodRunInitialBootToMenu() {
                 if(UI.mainMenu) UI.mainMenu.classList.remove('hidden');
                 if(!bootErr) {
                     if(menuDemoSeeded) resumeMenuBackgroundBattle();
-                    wodShowChangelogPopup();
+                    // (a first launch asks for the player's name before the changelog: js/profile.js)
+                    if(typeof wodProfileFirstLaunch === 'function') wodProfileFirstLaunch(wodShowChangelogPopup);
+                    else wodShowChangelogPopup();
                 }
             }
             gameData._wodSkipMapGenLoader = false;

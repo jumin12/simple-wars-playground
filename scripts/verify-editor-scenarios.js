@@ -28,7 +28,9 @@ const server=H.createStaticServer();
    const middle=gameData.hexes['0,6'],dims=wodBridgeDefaultDims();placeBridgeAt(1,middle.x,middle.y,0,dims.w,dims.h,{editor:true});
    const fort=gameData.hexes['-6,5'];placeFortAtHex(fort,1,{editor:true,suppressNotes:true});placeHospitalAtHex(gameData.hexes['-6,-5'],1,{editor:true});WOD.addAlliance(1,2);
    gameData.money=4321;gameData.manpower=9876;gameData.aiMoneyByOwner={2:12345};gameData.aiManpowerByOwner={2:56789};
-   wodApplyGamePeriod('ancient',{allowAnyPeriod:true,saveProfile:false});
+   // (custom maps keep their era only for a player who owns it: verify-custom-maps covers the locked case)
+   gameData.ownedUnitSkins=Object.assign({},gameData.ownedUnitSkins,{ancient:true});
+   wodApplyGamePeriod('ancient',{saveProfile:false});
    gameData.mission={version:1,title:'Crossing scenario',victoryMode:'annihilation',objective:{type:'capture',label:'Capture the eastern crossing',cityIds:['East']},events:[
     {id:'intro',name:'Start',once:true,trigger:{type:'timer',seconds:0},popup:{title:'At once',body:'Scenario round trip',style:'briefing',kicker:'Orders'},reinforcements:[],pathOrders:[]},
     {id:'reserve',name:'Reserves',once:true,trigger:{type:'time_survived',seconds:25},popup:{title:'Reserve',body:'Incoming',style:'alert'},reinforcements:[{owner:2,type:'marine',count:3,anchor:'coords',x:200,y:200}],pathOrders:[{owner:2,scope:'reinforcements',x:-200,y:200}]},

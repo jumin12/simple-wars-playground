@@ -47,6 +47,15 @@ class CommerceStore {
     await this.pool.query(`INSERT INTO steam_commerce_reports(environment,cursor) VALUES($1,$2)
       ON CONFLICT(environment) DO UPDATE SET cursor=EXCLUDED.cursor`, [this.environment, cursor]);
   }
+  // (read-only: the admin tab's gold pack counts and the credits check, server/commerce-http.js)
+  async get(steamId) {
+    const r = await this.pool.query('SELECT data FROM steam_commerce_accounts WHERE environment=$1 AND steam_id=$2', [this.environment, steamId]);
+    return r.rows[0]?.data || null;
+  }
+  async all() {
+    const r = await this.pool.query('SELECT steam_id, data FROM steam_commerce_accounts WHERE environment=$1', [this.environment]);
+    return r.rows.map(row => ({ steamId: row.steam_id, data: row.data }));
+  }
   async close() { await this.pool.end(); }
 }
 module.exports = { CommerceStore };

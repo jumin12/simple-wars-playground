@@ -13,14 +13,8 @@ The game sells these fixed USD products through Steam Wallet:
 The server determines every price; requests cannot override it. Steam converts
 USD purchases for other wallet currencies. Sovereign remains an achievement skin.
 The Supporter Pack no longer grants the entire shop. Individually owned items
-are retained. Existing direct owners of supporter DLC **5475970** receive the
-new supporter entitlement and the one-time 5,000-gold grant after Steam verifies
-their license. Borrowed/family/café licenses do not grant that currency.
-
-The separate Steam DLC (app **5475970**) is being retired: the Supporter Pack is
-sold only in the in-game shop (item 100 above). Delist the DLC or stop its sales
-in Steamworks; keep the DLC app itself so that people who bought it stay
-recognised as supporters.
+are retained. The Supporter Pack is sold only in the in-game shop (item 100
+above).
 
 ## Render
 
@@ -30,8 +24,8 @@ recognised as supporters.
 2. On the existing `simple-wars.onrender.com` **web service**, configure the
    database's internal connection string as `DATABASE_URL` and a Steamworks
    **publisher** key with authentication, ownership and microtransaction access
-   as `STEAM_PUBLISHER_KEY`. The key must cover app **5043620** and supporter
-   DLC **5475970**. Keep credentials out of this repository and the static site.
+   as `STEAM_PUBLISHER_KEY`. The key must cover app **5043620**. Keep credentials
+   out of this repository and the static site.
 3. Set `STEAM_MICROTXN_MODE=sandbox` and `STEAM_PURCHASES_ENABLED=1`, then deploy.
    The service creates its commerce tables automatically. The public
    `/api/steam/catalog` endpoint reports readiness and sandbox/live mode without
@@ -42,8 +36,7 @@ recognised as supporters.
 5. After successful testing, set `STEAM_MICROTXN_MODE=live` and redeploy. Live and
    sandbox account rows and settlement cursors occupy separate namespaces.
    Configure the Steam store's in-app purchase feature and publish the updated
-   supporter description. If continuing to sell the existing DLC, update its
-   Steam package price separately to match the intended supporter offer.
+   supporter description.
 
 Use managed database backups and retain them through service/Steam updates.
 Payment data never falls back to the relay's ephemeral profile JSON files.
@@ -82,7 +75,7 @@ connection; ordinary browser play retains its earned-gold shop.
 
 Run `node scripts/verify-steam-commerce.js` for real embedded PostgreSQL
 rollback, concurrent spending, cold restart, exact uint64 IDs, callback replay,
-failed/canceled orders, server prices, DLC ownership, refunds and bridge tests.
+failed/canceled orders, server prices, game ownership, refunds and bridge tests.
 No real money or production player data is used by these tests.
 
 Run the store UI verification and the bundled web-game client before release.

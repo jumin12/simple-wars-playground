@@ -83,20 +83,13 @@ function drawPeriodCityMarker(ctx, city, period) {
     ctx.restore();
 }
 function drawCitySkinMarker(ctx, city) {
+    if(wodDioramaMapActive()){WodDiorama.structure(ctx,'city',city.x,city.y,wodFactionColor(city.owner)||'#999',1,wodGetRenderPeriod());return;}
     if(wodBoardMapActive()){WodBoardArt.structure(ctx,wodBoardMapActive(),'city',city.x,city.y,wodFactionColor(city.owner)||'#999',1,wodGetRenderPeriod());return;}
-    if(wodHdMapActive()) {
-        ctx.save();ctx.translate(city.x,city.y);
-        ctx.fillStyle='rgba(20,27,23,.35)';ctx.fillRect(-16,-9,34,22);
-        ctx.fillStyle='#c4bba2';ctx.fillRect(-18,-11,32,19);
-        ctx.fillStyle='#767e6d';ctx.fillRect(-16,-9,28,15);
-        ctx.strokeStyle='#a7ac94';ctx.lineWidth=1;for(let x=-12;x<=8;x+=5){ctx.beginPath();ctx.moveTo(x,-9);ctx.lineTo(x,6);ctx.stroke();}
-        ctx.fillStyle='#d2ccb6';ctx.fillRect(-9,-5,14,7);ctx.fillStyle='#444e43';ctx.fillRect(-7,-3,10,3);
-        ctx.strokeStyle='#ddd4ba';ctx.lineWidth=1.2;ctx.beginPath();ctx.moveTo(18,4);ctx.lineTo(18,-18);ctx.stroke();ctx.fillStyle=wodFactionColor(city.owner)||'#b8b8a0';ctx.fillRect(18,-18,10,6);
-        ctx.restore();return;
-    }
+    if(wodHdMapActive()){wodDrawHdCity(ctx,city,wodGetRenderPeriod());return;}
     drawPeriodCityMarker(ctx, city, wodGetRenderPeriod());
 }
 function drawPeriodFactoryIcon(ctx, x, y, period, lite) {
+    if(wodDioramaMapActive()){WodDiorama.structure(ctx,'factory',x,y,null,lite?.82:1,period);return;}
     if(wodBoardMapActive()){WodBoardArt.structure(ctx,wodBoardMapActive(),'factory',x,y,WodBoardArt.palette(wodBoardMapActive()).ink,lite?.8:1,period);return;}
     let s = lite ? 0.82 : 1;
     let pal = wodPeriodStructurePalette(period);
@@ -152,6 +145,7 @@ function drawPeriodFactoryIcon(ctx, x, y, period, lite) {
     ctx.restore();
 }
 function drawPeriodHarborIcon(ctx, x, y, period, lite) {
+    if(wodDioramaMapActive()){WodDiorama.structure(ctx,'harbor',x,y,null,lite?.82:1,period);return;}
     if(wodBoardMapActive()){WodBoardArt.structure(ctx,wodBoardMapActive(),'harbor',x,y,WodBoardArt.palette(wodBoardMapActive()).ink,lite?.8:1,period);return;}
     let s = lite ? 0.82 : 1;
     let pal = wodPeriodStructurePalette(period);
@@ -223,6 +217,7 @@ function drawPeriodHarborIcon(ctx, x, y, period, lite) {
     ctx.restore();
 }
 function drawPeriodFarmIcon(ctx, x, y, period, lite) {
+    if(wodDioramaMapActive()){WodDiorama.structure(ctx,'farm',x,y,null,lite?.82:1,period);return;}
     if(wodBoardMapActive()){WodBoardArt.structure(ctx,wodBoardMapActive(),'farm',x,y,WodBoardArt.palette(wodBoardMapActive()).ink,lite?.8:1,period);return;}
     let s = lite ? 0.82 : 1;
     let pal = wodPeriodStructurePalette(period);
@@ -1316,6 +1311,7 @@ function drawGoldenChipUnit(ctx, unit, radius, accentColor) {
     wodDrawPremiumChip(ctx, unit, radius, accentColor, false);
 }
 function getEffectiveUnitSkin(unit) {
+    if(wodDioramaMapActive()&&!unit._skinPreview)return 'diorama3d';
     const board=wodBoardMapActive();if(board&&!unit._skinPreview)return 'board_'+board;
     if(wodHdMapActive()&&!unit._skinPreview)return 'atlasUnits';
     let fromOv = null;
@@ -1511,6 +1507,13 @@ function wodDrawTransportBadge(ctx,r,color) {
     ctx.beginPath();ctx.moveTo(0,-r*.30);ctx.lineTo(0,r*.30);ctx.stroke();ctx.restore();
 }
 function wodDrawUnitBodyUncached(ctx, unit, radius, color, skin) {
+    if(skin==='diorama3d'){
+        // 3D miniatures turn to face their heading in 32 steps, matching the sprite cache key.
+        WodDiorama.unit(ctx,unit,radius,color,wodGetRenderPeriod(),Math.round(getUnitFacingAngle(unit)/(Math.PI/16))*(Math.PI/16));
+        if(WOD_SPECIALIST_UNITS[unit.type]){ctx.save();ctx.translate(radius*.57,-radius*.59);ctx.fillStyle='#15232b';ctx.strokeStyle='#ead9a6';ctx.lineWidth=1.2;ctx.beginPath();ctx.arc(0,0,radius*.46,0,Math.PI*2);ctx.fill();ctx.stroke();ctx.strokeStyle='#f5edce';ctx.lineWidth=Math.max(1,radius*.08);wodDrawSpecialistMark(ctx,unit.type,radius*.6);ctx.restore();}
+        else if(unit.type==='supply')wodDrawSupplyBadge(ctx,radius);
+        return;
+    }
     if(skin.startsWith('board_')){WodBoardArt.unit(ctx,skin.slice(6),unit,radius,color,wodGetRenderPeriod());return;}
     const premium = WodStoreCatalog.premiumBase(skin);
     if(premium) { wodDrawPremiumChip(ctx, unit, radius, color, premium === 'supporterGold'); return; }
@@ -1565,11 +1568,11 @@ function wodEnsureUnitBodySprite(unit, radius, color) {
     let rQ = Math.round((radius || 10) * 2) / 2;
     let type = unit.type || 'light';
     let faceQ = 0;
-    if(skin==='atlasUnits' || (wodIsNavalType(type) && skin === 'goldenChip')) {
+    if(skin==='atlasUnits' || skin==='diorama3d' || (wodIsNavalType(type) && skin === 'goldenChip')) {
         let ang = (typeof getUnitFacingAngle === 'function') ? getUnitFacingAngle(unit) : 0;
         faceQ = Math.round(ang / (Math.PI / 16)) & 31;
     }
-    let key = (unit.isGeneral?'general:':'')+(WOD_ANCIENT_CIV_SKIN_IDS.includes(skin)?'emblem'+(globalThis.WOD_ANCIENT_CIV_ART_REVISION||0)+':':'')+((skin.startsWith('board_')||skin==='atlasUnits'||WodStoreCatalog.premiumBase(skin)||WOD_RUSE_SKIN_IDS.includes(skin)||WOD_SPECIALIST_UNITS[type])?wodGetRenderPeriod()+':':'')+skin + '|' + type + '|' + (color || '') + '|' + rQ + '|' + faceQ +
+    let key = (unit.isGeneral?'general:':'')+(WOD_ANCIENT_CIV_SKIN_IDS.includes(skin)?'emblem'+(globalThis.WOD_ANCIENT_CIV_ART_REVISION||0)+':':'')+((skin.startsWith('board_')||skin==='atlasUnits'||skin==='diorama3d'||WodStoreCatalog.premiumBase(skin)||WOD_RUSE_SKIN_IDS.includes(skin)||WOD_SPECIALIST_UNITS[type])?wodGetRenderPeriod()+':':'')+skin + '|' + type + '|' + (color || '') + '|' + rQ + '|' + faceQ +
         (unit.convoySeaRoute ? '|s' : '')+(unit.cargo?'|cargo:'+unit.cargo.type:'|empty');
     let cache = gameData._unitSpriteCache;
     if(!cache) cache = gameData._unitSpriteCache = new Map();

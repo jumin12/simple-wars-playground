@@ -458,7 +458,9 @@ function wodMergeProgressObject(o) {
         matchGoldGranted: wodMergeMatchGoldClaims({},o.matchGoldGranted),
         // (the guided tutorial, completed or skipped: it was dropped here, so the menu's "Start here" came back after
         // every reload)
-        tutorial: wodNormalizeTutorialProgress(o.tutorial)
+        tutorial: wodNormalizeTutorialProgress(o.tutorial),
+        // (today's daily quests, js/quests.js)
+        dailyQuests: typeof wodNormalizeDailyQuests === 'function' ? wodNormalizeDailyQuests(o.dailyQuests) : undefined
     };
 }
 function wodNormalizeTutorialProgress(t) {
@@ -573,6 +575,7 @@ function flushGameProfileToWod() {
         shopPreviewPlayerColor: gameData.shopPreviewPlayerColor || '#298e5c',
         shopPreviewAiColor: gameData.shopPreviewAiColor || '#ec2922',
         mpDisplayName: (wodProgress.profile && wodProgress.profile.mpDisplayName) || '',
+        nameConfirmedAt: Number(wodProgress.profile && wodProgress.profile.nameConfirmedAt) || 0,
         playerId: (wodProgress.profile && wodProgress.profile.playerId) || '',
         friends: Array.isArray(wodProgress.profile && wodProgress.profile.friends)
             ? wodProgress.profile.friends.slice()
@@ -624,6 +627,7 @@ function wodApplyServerProfile(profile, opts) {
     let mergedVisuals = sp.steamWalletManaged?{...sp.ownedShopVisuals}:wodMergeBoolMap(local.profile.ownedShopVisuals, sp.ownedShopVisuals);
     wodProgress = wodMergeProgressObject({
         tutorial: local.tutorial, // (kept on this device; the profile server doesn't store it)
+        dailyQuests: local.dailyQuests, // (the same: the relay keeps only the day's scores, js/quests.js)
         matchGoldGranted:wodMergeMatchGoldClaims(local.matchGoldGranted,profile.matchGoldGranted),
         secrets: {creditsCoin:Math.max(local.secrets?.creditsCoin||0,Number(profile.secrets?.creditsCoin)|0)},
         achievements: wodMergeAchievementsMax(local.achievements, profile.achievements),
@@ -661,6 +665,7 @@ function wodApplyServerProfile(profile, opts) {
             aiUnitSkin: sp.aiUnitSkin || local.profile.aiUnitSkin,
             equippedShopMapId: (sp.equippedShopMapId != null ? sp.equippedShopMapId : local.profile.equippedShopMapId) || null,
             mpDisplayName: localDisplayName || sp.mpDisplayName || local.profile.mpDisplayName || '',
+            nameConfirmedAt: Math.max(Number(local.profile.nameConfirmedAt) || 0, Number(sp.nameConfirmedAt) || 0),
             gamePeriod:Number(sp.gamePeriodChangedAt||0)>Number(local.profile.gamePeriodChangedAt||0)?sp.gamePeriod:local.profile.gamePeriod || sp.gamePeriod || 'modern',
             gamePeriodChangedAt:Math.max(Number(local.profile.gamePeriodChangedAt)||0,Number(sp.gamePeriodChangedAt)||0)
         })
@@ -709,6 +714,7 @@ function wodBuildCloudSyncPayload() {
             supporterPack: !!wodProgress.profile.supporterPack,
             equippedShopMapId: wodProgress.profile.equippedShopMapId,
             mpDisplayName: wodProgress.profile.mpDisplayName || '',
+            nameConfirmedAt: Number(wodProgress.profile.nameConfirmedAt) || 0,
             friends: wodProgress.profile.friends,
             friendRequestsOut: wodProgress.profile.friendRequestsOut,
             friendRequestsIn: wodProgress.profile.friendRequestsIn
@@ -795,6 +801,10 @@ function wodFinishLifetimeMatch(outcome,reason) {
     if(reason==='surrender')wodBumpLifetime('matchesSurrendered',1);
     if(outcome!=='victory'&&!gameData.mp?.enabled)wodBumpLifetime('campaignLosses',1);
     wodAwardMatchGold(match,outcome,reason);
+    // (a won match may complete daily quests: js/quests.js)
+    if(typeof wodQuestsOnMatchEnd==='function'){try{wodQuestsOnMatchEnd(outcome,reason);}catch(e){console.warn('quests',e);}}
+    // (the battle goes in the battle log with its replay: js/replay.js)
+    if(typeof wodReplayOnMatchEnd==='function'){try{wodReplayOnMatchEnd(outcome,reason);}catch(e){console.warn('replay',e);}}
     checkWodAchievements();wodFlushLifetimeProgress();return true;
 }
 function formatLifetimeBig(n) {

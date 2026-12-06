@@ -1,0 +1,32 @@
+/* Settings, Controls: the key bindings table (js/keybinds.js). */
+.wod-keybinds { max-width: 560px; }
+.wod-keybind-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.wod-keybind-table thead th { padding: 0 6px 6px; color: #8fa0ad; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; text-align: left; }
+.wod-keybind-table tbody th { padding: 4px 8px 4px 0; font-weight: 600; text-align: left; color: #e6ecf1; }
+.wod-keybind-table td { padding: 3px 4px; width: 132px; }
+.wod-keybind-table tbody tr + tr > * { border-top: 1px solid rgba(255, 255, 255, .06); }
+.wod-keybind-key {
+    width: 100%; min-width: 74px; height: 32px; padding: 0 10px; box-sizing: border-box; border-radius: 7px;
+    border: 1px solid rgba(255, 255, 255, .25); border-bottom-width: 3px; background: rgba(255, 255, 255, .07);
+    color: #fff; font: 700 14px "Segoe UI", Arial, sans-serif; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.wod-keybind-key:hover, .wod-keybind-key:focus-visible { border-color: #f4c84a; outline: none; }
+.wod-keybind-key--empty { color: #7f8e9a; font-weight: 400; }
+.wod-keybind-key--waiting { border-color: #f4c84a; background: rgba(244, 200, 74, .18); color: #fff3cf; font-size: 12px; animation: wod-keybind-wait 1s ease-in-out infinite alternate; }
+@keyframes wod-keybind-wait { from { box-shadow: 0 0 0 0 rgba(244, 200, 74, .0); } to { box-shadow: 0 0 0 3px rgba(244, 200, 74, .35); } }
+.wod-keybind-note { min-height: 18px; margin: 6px 0 4px; font-size: 13px; color: #f5d779; }
+.wod-keybind-foot { display: flex; justify-content: flex-end; }
+.wod-keybind-fixed { margin: 10px 0 0; color: #8fa0ad; font-size: 12px; line-height: 1.6; }
+.wod-keybind-fixed kbd, [data-keybind-label] { white-space: nowrap; }
+@media (max-width: 480px) {
+    .wod-keybind-table td { width: 92px; }
+    .wod-keybind-key { min-width: 0; padding: 0 6px; }
+}
+@media (prefers-reduced-motion: reduce) { .wod-keybind-key--waiting { animation: none; } }
+/* (the pause menu centres its contents: the table sits in the middle, its text left-aligned) */
+#settingsSection .wod-keybinds { margin: 0 auto; text-align: left; }
+.wod-keybind-fixed-head { margin: 14px 0 4px; color: #8fa0ad; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; }
+table.wod-keybind-fixed { margin: 0; border-collapse: collapse; }
+table.wod-keybind-fixed td { padding: 2px 14px 2px 0; vertical-align: middle; }
+table.wod-keybind-fixed td:first-child { white-space: nowrap; color: #dfe8ef; }
+.wod-keybind-mouse { font-size: 15px; line-height: 1; cursor: default; }

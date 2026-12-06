@@ -19,12 +19,12 @@ const server=H.createStaticServer();
 
   results.camera=await page.evaluate(()=>{
    resetWaterTest();gameData.entities=[];gameData.cities=[];gameData.selection=[];UI.escMenu.classList.add('hidden');UI.statsMenu.classList.add('hidden');UI.citiesMenu.classList.add('hidden');
-   cancelAnimationFrame(animationFrameId);const raf=window.requestAnimationFrame;window.requestAnimationFrame=()=>0;keys.d=true;const rows=[];
+   cancelAnimationFrame(animationFrameId);const raf=window.requestAnimationFrame;window.requestAnimationFrame=()=>0;wodKeybinds.held.add('KeyD');const rows=[];
    for(const branch of ['solo','guest','waiting'])for(const speed of [0,1,2,3]){
     gameState='PLAYING';gameData.mp=branch==='solo'?{enabled:false}:{enabled:true,isHost:branch==='waiting',allReady:branch!=='waiting',humanSlots:[1,2],localSlot:1};gameData.speed=speed;gameData.camera={x:0,y:0,zoom:1};lastTime=10000;
     for(let n=1;n<=15;n++)gameLoop(10000+n*1000/60);rows.push({branch,speed,x:gameData.camera.x});
    }
-   keys.d=false;window.requestAnimationFrame=raf;gameData.mp={enabled:false};gameData.speed=0;gameState='PLAYING';lastTime=performance.now();animationFrameId=requestAnimationFrame(gameLoop);return rows;
+   wodKeybinds.held.delete('KeyD');window.requestAnimationFrame=raf;gameData.mp={enabled:false};gameData.speed=0;gameState='PLAYING';lastTime=performance.now();animationFrameId=requestAnimationFrame(gameLoop);return rows;
   });assert(results.camera.every(r=>Math.abs(r.x-200)<.00001),JSON.stringify(results.camera));
   results.grace=await page.evaluate(()=>{
    const rows=[];for(const owner of [1,2])for(const type of ['light','heavy'])for(const water of [false,true]){

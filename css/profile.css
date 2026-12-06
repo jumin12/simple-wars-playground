@@ -1,0 +1,174 @@
+/* Player profiles (js/profile.js) and battle replays (js/replay.js): the menu's profile chip, the first-launch name
+   dialog, the profile card with stats and the last five battles, and the replay controls. */
+
+/* ---- the menu's profile chip: a small pill under the title, in the title's own flow (never over the buttons) ---- */
+#mainMenu .wod-profile-chip {
+    display: inline-flex; align-items: center; gap: 7px; max-width: min(320px, 92vw); min-height: 30px; margin: 2px auto 10px;
+    padding: 3px 12px 3px 10px; border-radius: 999px; box-sizing: border-box;
+    border: 1px solid rgba(212, 175, 55, .45); background: rgba(10, 18, 28, .66); color: #e8edf1;
+    font: 600 13px "Segoe UI", Arial, sans-serif; cursor: pointer; pointer-events: auto;
+    transition: border-color .15s, background-color .15s;
+}
+#mainMenu .wod-profile-chip:hover, #mainMenu .wod-profile-chip:focus-visible { border-color: #f4c84a; background: rgba(18, 30, 44, .86); color: #fff; }
+.wod-profile-chip-icon { font-size: 14px; line-height: 1; opacity: .85; }
+.wod-profile-chip-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #f5d779; }
+.wod-profile-chip-go { color: rgba(244, 200, 74, .8); font-size: 16px; line-height: 1; margin-left: -1px; }
+.wod-profile-chip .wod-profile-chip-label { display: none; }
+.wod-profile-chip--unnamed .wod-profile-chip-label { display: inline; }
+.wod-profile-chip--unnamed .wod-profile-chip-name { display: none; }
+#mainMenu .main-menu-hero h1 + .wod-profile-chip { margin-top: -4px; }
+@media (max-height: 560px) {
+    #mainMenu .wod-profile-chip { min-height: 26px; margin-bottom: 6px; font-size: 12px; }
+}
+
+/* names that open a profile card (leaderboard, friends, clan members, lobby seats, battle lists) */
+.wod-profile-namelink { cursor: pointer; border-radius: 3px; }
+.wod-profile-namelink:hover, .wod-profile-namelink:focus-visible { text-decoration: underline; text-underline-offset: 2px; color: #f5d779; outline: none; }
+
+/* ---- shared: the dark card over a dimmed screen ---- */
+.wod-welcome-dlg, .wod-profile-dlg {
+    position: fixed; inset: 0; z-index: 100010; display: flex; align-items: center; justify-content: center;
+    padding: max(12px, env(safe-area-inset-top, 0px)) 12px max(12px, env(safe-area-inset-bottom, 0px));
+    background: rgba(4, 8, 14, .66); box-sizing: border-box;
+}
+.wod-welcome-dlg.hidden, .wod-profile-dlg.hidden { display: none; }
+.wod-welcome-card, .wod-profile-card {
+    position: relative; width: min(440px, 100%); max-height: 100%; overflow: auto; box-sizing: border-box;
+    border-radius: 14px; border: 1px solid rgba(212, 175, 55, .55);
+    background: linear-gradient(180deg, rgba(14, 23, 34, .99), rgba(8, 14, 22, .98)); color: #ecf0f1;
+    box-shadow: 0 18px 50px rgba(0, 0, 0, .55); font-family: "Segoe UI", Arial, sans-serif;
+}
+
+/* ---- first launch: the name dialog ---- */
+.wod-welcome-card { padding: 22px 22px 16px; text-align: center; }
+.wod-welcome-emblem { font-size: 30px; line-height: 1; color: #f4c84a; margin-bottom: 6px; }
+.wod-welcome-card h2 { margin: 0 0 6px; color: #f5d779; font-size: 22px; letter-spacing: .02em; }
+.wod-welcome-intro { margin: 0 0 14px; color: #c6d0d8; font-size: 14px; line-height: 1.45; }
+.wod-welcome-label { display: block; text-align: left; margin: 0 0 5px; color: #aebbc6; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; }
+.wod-welcome-row { display: flex; gap: 8px; }
+.wod-welcome-row input {
+    flex: 1 1 auto; min-width: 0; height: 42px; padding: 0 12px; box-sizing: border-box; border-radius: 9px;
+    border: 1px solid rgba(255, 255, 255, .22); background: rgba(0, 0, 0, .35); color: #fff; font: 600 17px "Segoe UI", Arial, sans-serif;
+}
+.wod-welcome-row input:focus { outline: none; border-color: #f4c84a; box-shadow: 0 0 0 2px rgba(244, 200, 74, .25); }
+.wod-welcome-dice {
+    flex: 0 0 auto; width: 44px; height: 42px; border-radius: 9px; border: 1px solid rgba(255, 255, 255, .22);
+    background: rgba(255, 255, 255, .06); font-size: 20px; cursor: pointer;
+}
+.wod-welcome-dice:hover, .wod-welcome-dice:focus-visible { border-color: #f4c84a; background: rgba(244, 200, 74, .12); }
+.wod-welcome-msg { min-height: 18px; margin: 6px 0 8px; text-align: left; font-size: 13px; color: #ff9b8a; }
+.wod-welcome-msg.ok { color: #9be39b; }
+.wod-welcome-actions { display: flex; gap: 8px; justify-content: center; }
+.wod-welcome-actions .build-btn { min-width: 140px; }
+.wod-welcome-actions button:disabled { opacity: .55; cursor: wait; }
+.wod-welcome-foot { margin: 12px 0 0; color: #8c9aa6; font-size: 12px; }
+
+/* ---- the profile card ---- */
+.wod-profile-card { width: min(640px, 100%); padding: 0 0 14px; }
+.wod-profile-head {
+    position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 10px; padding: 14px 16px 10px;
+    background: linear-gradient(180deg, rgba(14, 23, 34, 1) 70%, rgba(14, 23, 34, 0)); border-radius: 14px 14px 0 0;
+}
+.wod-profile-name { flex: 1 1 auto; min-width: 0; margin: 0; color: #f5d779; font-size: 22px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wod-profile-close {
+    flex: 0 0 auto; width: 34px; height: 34px; border-radius: 50%; border: 1px solid rgba(255, 255, 255, .2);
+    background: rgba(255, 255, 255, .05); color: #dfe8ef; font-size: 15px; cursor: pointer;
+}
+.wod-profile-close:hover, .wod-profile-close:focus-visible { border-color: #f4c84a; color: #fff; }
+.wod-profile-body { padding: 0 16px; }
+.wod-profile-loading, .wod-profile-empty { color: #aebbc6; font-size: 14px; margin: 10px 0; }
+.wod-profile-top { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+.wod-profile-skin { flex: 0 0 auto; width: 56px; height: 56px; border-radius: 10px; background: rgba(255, 255, 255, .05); border: 1px solid rgba(255, 255, 255, .12); }
+.wod-profile-meta { min-width: 0; display: flex; flex-direction: column; gap: 3px; font-size: 13px; color: #c6d0d8; }
+.wod-profile-clan { color: #f4c84a; font-weight: 700; }
+.wod-profile-online { color: #7ee08a; font-weight: 600; }
+.wod-profile-offline { color: #8c9aa6; }
+.wod-profile-since { color: #8c9aa6; font-size: 12px; }
+.wod-profile-actions { margin-top: 3px; }
+.wod-profile-actions .wod-editor-btn { padding: 4px 10px; font-size: 12px; }
+
+.wod-profile-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px; }
+.wod-profile-stats { padding: 10px 12px 12px; border-radius: 10px; background: rgba(255, 255, 255, .04); border: 1px solid rgba(255, 255, 255, .09); }
+.wod-profile-stats h3, .wod-profile-log h3 { margin: 0 0 8px; color: #f4c84a; font-size: 12px; text-transform: uppercase; letter-spacing: .08em; }
+.wod-profile-stats dl { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px 6px; margin: 0; }
+.wod-profile-stats dl > div { min-width: 0; }
+.wod-profile-stats dt { color: #8fa0ad; font-size: 11px; line-height: 1.2; overflow-wrap: anywhere; }
+.wod-profile-stats dd { margin: 1px 0 0; color: #fff; font: 700 18px "Segoe UI", Arial, sans-serif; font-variant-numeric: tabular-nums; }
+
+.wod-profile-log { margin-top: 2px; }
+.wod-profile-battles { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.wod-profile-battle {
+    padding: 9px 11px; border-radius: 10px; border: 1px solid rgba(255, 255, 255, .09); border-left: 4px solid #c0504d;
+    background: linear-gradient(90deg, rgba(192, 80, 77, .14), rgba(255, 255, 255, .03) 45%);
+}
+.wod-profile-battle--win { border-left-color: #4caf6a; background: linear-gradient(90deg, rgba(76, 175, 106, .15), rgba(255, 255, 255, .03) 45%); }
+.wod-profile-battle-head { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.wod-profile-result { font-weight: 800; font-size: 14px; color: #ff8f86; text-transform: uppercase; letter-spacing: .04em; }
+.wod-profile-battle--win .wod-profile-result { color: #8be29e; }
+.wod-profile-battle-what { flex: 1 1 auto; min-width: 0; color: #c6d0d8; font-size: 12px; }
+.wod-profile-when { color: #8c9aa6; font-size: 12px; white-space: nowrap; }
+.wod-profile-battle-who { margin: 5px 0 6px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 13px; }
+.wod-profile-vs { color: #8c9aa6; font-size: 11px; }
+.wod-profile-player, .wod-profile-link { display: inline-flex; align-items: center; gap: 5px; max-width: 190px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wod-profile-link { padding: 0; border: 0; background: none; color: #dfe8ef; font: inherit; cursor: pointer; }
+.wod-profile-link:hover, .wod-profile-link:focus-visible { color: #f5d779; text-decoration: underline; text-underline-offset: 2px; outline: none; }
+.wod-profile-swatch { flex: 0 0 auto; width: 10px; height: 10px; border-radius: 3px; border: 1px solid rgba(0, 0, 0, .5); }
+.wod-profile-battle-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: #aebbc6; font-size: 12px; }
+.wod-profile-replay { flex: 0 0 auto; padding: 5px 12px !important; font-size: 13px !important; min-height: 0 !important; }
+.wod-profile-replay:disabled { opacity: .45; cursor: not-allowed; }
+.wod-profile-note { margin: 10px 0 0; color: #8c9aa6; font-size: 12px; }
+
+@media (max-width: 560px) {
+    .wod-profile-dlg { align-items: stretch; padding: 0; }
+    .wod-profile-card { width: 100%; max-height: none; height: 100%; border-radius: 0; border-left: 0; border-right: 0; }
+    .wod-profile-head { border-radius: 0; padding-top: max(14px, env(safe-area-inset-top, 0px)); }
+    .wod-profile-grid { grid-template-columns: 1fr; }
+    .wod-profile-name { font-size: 19px; }
+    .wod-profile-player, .wod-profile-link { max-width: 140px; }
+}
+@media (max-height: 480px) {
+    .wod-profile-dlg { padding: 6px; }
+    .wod-welcome-card { padding: 14px 18px 10px; }
+    .wod-welcome-emblem, .wod-welcome-foot { display: none; }
+    .wod-welcome-intro { margin-bottom: 8px; }
+}
+
+/* ---- replay controls: a compact bar at the bottom centre ---- */
+.wod-replay-bar {
+    position: fixed; z-index: 116; left: 50%; bottom: max(14px, env(safe-area-inset-bottom, 0px)); transform: translateX(-50%);
+    width: min(520px, calc(100vw - 20px)); box-sizing: border-box; padding: 8px 12px 9px; border-radius: 12px;
+    border: 1px solid rgba(212, 175, 55, .6); background: rgba(12, 24, 34, .93); color: #f4f0df;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, .5); font: 600 13px system-ui, "Segoe UI", Arial, sans-serif;
+}
+.wod-replay-bar.hidden { display: none; }
+.wod-replay-row { display: flex; align-items: center; gap: 8px; }
+.wod-replay-badge { padding: 1px 7px; border-radius: 5px; background: #c0392b; color: #fff; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; }
+.wod-replay-title { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #f5d779; }
+.wod-replay-time { flex: 0 0 auto; font-variant-numeric: tabular-nums; color: #dfe8ef; }
+.wod-replay-seek { width: 100%; margin: 6px 0; accent-color: #f4c84a; cursor: pointer; }
+.wod-replay-controls { justify-content: center; flex-wrap: wrap; }
+.wod-replay-controls button {
+    min-width: 40px; height: 32px; padding: 0 10px; border-radius: 7px; border: 1px solid #718392;
+    background: #203b4c; color: #fff; font: 700 13px system-ui, "Segoe UI", Arial, sans-serif; cursor: pointer; white-space: nowrap;
+}
+.wod-replay-controls button:hover, .wod-replay-controls button:focus-visible { border-color: #f4c84a; }
+.wod-replay-speeds { display: inline-flex; gap: 3px; margin: 0 4px; }
+.wod-replay-speeds button { min-width: 34px; padding: 0 6px; }
+.wod-replay-speeds button.active { background: #f4c84a; border-color: #f4c84a; color: #1a1a1a; }
+.wod-replay-exit { background: #5a2a2a !important; border-color: #a65c5c !important; }
+@media (max-width: 420px) {
+    .wod-replay-bar { padding: 6px 8px 8px; }
+    .wod-replay-controls { gap: 5px; }
+    .wod-replay-controls button { min-width: 34px; padding: 0 7px; }
+}
+
+/* (a replay is watched, not played: no spectator bar, chat or pings of its own) */
+body.wod-replaying #wodSpectatorBar, body.wod-replaying #wodMpChatDock, body.wod-replaying #wodPingArrows { display: none !important; }
+@media (max-width: 560px) {
+    .wod-profile-card { background: #0b131d; }
+}
+
+/* The supporters in the credits (js/credits.js). */
+.credits-supporter-list { list-style: none; margin: 6px 0 4px; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 14px; justify-content: center; }
+.credits-supporter-list li { color: #f4c84a; font-weight: 700; font-size: 15px; }
+.credits-supporters .wod-editor-btn { margin-top: 8px; }

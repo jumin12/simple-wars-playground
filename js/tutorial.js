@@ -330,7 +330,7 @@ async function wodStartTutorial() {
     let data;
     try {
         data = wodTutorialMapData();
-        WOD.loadMapData(data);
+        WOD.loadMapData(data, { official: true });
     } catch(err) {
         wodReportRuntimeError(err, 'tutorial map');
         showNotification('The tutorial could not be loaded.');

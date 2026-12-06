@@ -95,7 +95,7 @@ function wodDiplomacyBorderChunk(w, maxChains) {
     function strokeOne(lineWidth, dash, offsetPx, chain, col) {
         ctx.strokeStyle = col || strokeCol;
         ctx.fillStyle = col || fillCol;
-        ctx.lineWidth = wodHdMapActive()?Math.min(lineWidth,2.4):lineWidth;
+        ctx.lineWidth = wodHdMapActive()||wodDioramaMapActive()?Math.min(lineWidth,2.4):lineWidth;
         ctx.lineCap = 'round';
         ctx.lineJoin = 'round';
         ctx.setLineDash(dash || []);
@@ -256,8 +256,10 @@ function updateTerrainCache() {
 
         if(gameData.terrainViewMode === 'schematic') {
             drawTerrainSchematicMap(terrainBaseCtx, -terrainBounds.minX, -terrainBounds.minY);
+        } else if(wodDioramaMapActive()) {
+            WodDiorama.terrain(terrainBaseCtx,gameData.hexList,wodHdRegionGeometry(),wodTraceCellRegion,gameData.hexRadius*1.35,-terrainBounds.minX,-terrainBounds.minY,wodGetRenderPeriod());
         } else if(wodBoardMapActive()) {
-            WodBoardArt.terrain(terrainBaseCtx,wodBoardMapActive(),gameData.hexList,wodHdRegionGeometry(),wodTraceCellRegion,gameData.hexRadius*1.35,-terrainBounds.minX,-terrainBounds.minY);
+            WodBoardArt.terrain(terrainBaseCtx,wodBoardMapActive(),gameData.hexList,wodHdRegionGeometry(),wodTraceCellRegion,gameData.hexRadius*1.35,-terrainBounds.minX,-terrainBounds.minY,wodGetRenderPeriod());
         } else if(wodHdMapActive()) {
             wodDrawHdTerrain(terrainBaseCtx,-terrainBounds.minX,-terrainBounds.minY);
         } else {
@@ -380,6 +382,7 @@ function wodCloseTinyVisionHoles(visible,explored) {
         if(!open)for(const k of component){visible.add(k);explored.add(k);}
     }
 }
+function wodDioramaMapActive() { return gameData._artPreviewMapId!=null?gameData._artPreviewMapId==='diorama3d':!!(gameData.uiSettings && gameData.uiSettings.mapSkin==='diorama3d' && wodOwnsShopVisual('map_diorama3d')); }
 function wodHdMapActive() { return gameData._artPreviewMapId!=null?gameData._artPreviewMapId==='atlas_hd':!!(gameData.uiSettings && gameData.uiSettings.mapSkin==='atlas_hd' && wodOwnsShopVisual('map_atlas_hd')); }
 function wodBoardMapActive() {
     const id=gameData._artPreviewMapId??gameData.uiSettings?.mapSkin,pack=WodStoreCatalog.mapPacks[id];
@@ -393,7 +396,7 @@ function wodWithArtPreview(id,period,drawFn) {
 function wodMapPackPreviewArt() {
     return {
         bridge:(ctx,id,x,y,era)=>wodWithArtPreview(id,era,()=>drawBridgeSticker(ctx,{x,y,w:62,h:20,owner:1},false,null)),
-        unit:(ctx,id,u,r,col,era)=>wodWithArtPreview(id,era,()=>wodDrawUnitBodyUncached(ctx,u,r,col,id==='atlas_hd'?'atlasUnits':era==='modern'?(u.owner===2?gameData.aiUnitSkin:gameData.unitSkin)||'nato':era)),
+        unit:(ctx,id,u,r,col,era)=>wodWithArtPreview(id,era,()=>id==='diorama3d'?wodDrawUnitBodyUncached(ctx,{...u,_lastFacingAngle:.55},r,col,'diorama3d'):wodDrawUnitBodyUncached(ctx,u,r,col,id==='atlas_hd'?'atlasUnits':era==='modern'?(u.owner===2?gameData.aiUnitSkin:gameData.unitSkin)||'nato':era)),
         structure:(ctx,id,kind,x,y,col,scale,era)=>wodWithArtPreview(id,era,()=>{ctx.save();ctx.translate(x,y);ctx.scale(scale,scale);const obj={x:0,y:0,owner:col===WodBoardArt.palette(id).red?2:1};if(kind==='city')drawCitySkinMarker(ctx,obj);else if(kind==='fort')drawFortSticker(ctx,obj,col,false,null,era);else if(kind==='hospital')wodDrawHospital(ctx,obj);else if(kind==='factory')drawPeriodFactoryIcon(ctx,0,0,era,false);else if(kind==='harbor')drawPeriodHarborIcon(ctx,0,0,era,false);else drawPeriodFarmIcon(ctx,0,0,era,false);ctx.restore();})};
 }
 function wodPreviewMapPack(id) {
@@ -483,19 +486,49 @@ function wodDrawHdTerrain(ctx,ox,oy) {
     const towns=geometry.types.get('urban');
     if(towns) {
         ctx.save();wodTraceCellRegion(ctx,towns,sp);ctx.clip();
+        // Roofs follow the era: terracotta and limestone, slate and thatch, red tile, or modern concrete.
+        const roofs=({ancient:['#c98d5e','#e0d4b6'],medieval:['#6d7076','#a08660'],napoleonic:['#a8573f','#cfc3a6']})[wodGetRenderPeriod()]||['#c0b49a','#7c7970'];
         for(const h of gameData.hexList)if(h.type==='urban') {
             const seed=h.q*113+h.r*29;
             ctx.strokeStyle='rgba(203,195,168,.8)';ctx.lineWidth=sp*.10;
             ctx.beginPath();ctx.moveTo(h.x-sp/2,h.y);ctx.lineTo(h.x+sp/2,h.y);ctx.moveTo(h.x,h.y-sp/2);ctx.lineTo(h.x,h.y+sp/2);ctx.stroke();
             for(let i=0;i<7;i++) {
                 const x=h.x+(wodHdHash(seed,i)-.5)*sp*.80,y=h.y+(wodHdHash(seed+9,i)-.5)*sp*.80,w=sp*(.10+wodHdHash(seed+4,i)*.13),hh=sp*.13;
-                ctx.fillStyle='rgba(24,29,27,.44)';ctx.fillRect(x+1.3,y+1.7,w,hh);ctx.fillStyle=i%3?'#c0b49a':'#7c7970';ctx.fillRect(x,y,w,hh);ctx.fillStyle='rgba(237,219,178,.47)';ctx.fillRect(x,y,w,.6);
+                ctx.fillStyle='rgba(24,29,27,.44)';ctx.fillRect(x+1.3,y+1.7,w,hh);ctx.fillStyle=i%3?roofs[0]:roofs[1];ctx.fillRect(x,y,w,hh);ctx.fillStyle='rgba(237,219,178,.47)';ctx.fillRect(x,y,w,.6);
             }
         }
         ctx.restore();
     }
     ctx.restore();
     wodTraceCellRegion(ctx,geometry.land,sp);ctx.strokeStyle='rgba(192,214,190,.25)';ctx.lineWidth=.7;ctx.stroke();
+    ctx.restore();
+}
+// Atlas HD town marker, seen from above: a forum and temple (ancient), a walled town with a keep (medieval), red-tiled
+// blocks around a domed church (Napoleonic), or the modern district.
+function wodDrawHdCity(ctx,city,era) {
+    ctx.save();ctx.translate(city.x,city.y);
+    ctx.fillStyle='rgba(20,27,23,.35)';ctx.fillRect(-16,-9,34,22);
+    if(era==='ancient') {
+        ctx.fillStyle='#c98d5e';ctx.fillRect(-18,-11,32,19);ctx.fillStyle='#d9cdb0';ctx.fillRect(-13,-6,22,9);
+        ctx.strokeStyle='#a35f3a';ctx.lineWidth=.8;ctx.beginPath();for(let x=-16.5;x<=13;x+=2.5){ctx.moveTo(x,-11);ctx.lineTo(x,-6.5);ctx.moveTo(x,3.5);ctx.lineTo(x,8);}ctx.stroke();
+        ctx.fillStyle='#f1ebdc';ctx.fillRect(-6,-5,10,7);ctx.fillStyle='#b9ad92';for(let x=-5;x<=3;x+=2.4)ctx.fillRect(x,-4.4,1,5.8);
+        ctx.fillStyle='#8c8770';ctx.beginPath();ctx.arc(6.5,-1.5,1.3,0,Math.PI*2);ctx.fill();
+    } else if(era==='medieval') {
+        ctx.fillStyle='#8f8a7b';ctx.fillRect(-18,-11,32,19);ctx.fillStyle='#6d6a60';ctx.fillRect(-16,-9,28,15);
+        for(const [x,y,w,h,i]of [[-15,-8,6,4,0],[-15,-2,5,6,1],[6,-8,5,5,1],[5,0,6,5,0],[-7,2,4,3.5,0]]){ctx.fillStyle=i?'#a38a5e':'#5c6168';ctx.fillRect(x,y,w,h);ctx.fillStyle='rgba(235,225,200,.35)';ctx.fillRect(x,y,w,.7);}
+        ctx.fillStyle='#b4ae9c';ctx.strokeStyle='#4d4a42';ctx.lineWidth=1;ctx.fillRect(-6,-6,9,8);ctx.strokeRect(-6,-6,9,8);ctx.fillStyle='#5a5750';ctx.fillRect(-4.5,-4.5,6,5);
+        for(const [x,y]of [[-18,-11],[14,-11],[-18,8],[14,8]]){ctx.fillStyle='#a19c8b';ctx.beginPath();ctx.arc(x,y,2.7,0,Math.PI*2);ctx.fill();ctx.stroke();}
+    } else if(era==='napoleonic') {
+        ctx.fillStyle='#c4bba2';ctx.fillRect(-18,-11,32,19);
+        for(const [x,y,w,h]of [[-16,-9,8,6],[-6,-9,8,4.5],[4,-9,8,6],[-16,-1,7,7],[5,-1,7,7]]){ctx.fillStyle='#a5543f';ctx.fillRect(x,y,w,h);ctx.fillStyle='#c77a5f';ctx.fillRect(x,y+h/2-.4,w,.8);}
+        ctx.fillStyle='#d8cfb6';ctx.fillRect(-7,-3,11,8);ctx.fillStyle='#7f8f8a';ctx.beginPath();ctx.arc(-1.5,1,3.2,0,Math.PI*2);ctx.fill();ctx.fillStyle='rgba(230,236,226,.55)';ctx.beginPath();ctx.arc(-2.4,.1,1.2,0,Math.PI*2);ctx.fill();
+    } else {
+        ctx.fillStyle='#c4bba2';ctx.fillRect(-18,-11,32,19);
+        ctx.fillStyle='#767e6d';ctx.fillRect(-16,-9,28,15);
+        ctx.strokeStyle='#a7ac94';ctx.lineWidth=1;for(let x=-12;x<=8;x+=5){ctx.beginPath();ctx.moveTo(x,-9);ctx.lineTo(x,6);ctx.stroke();}
+        ctx.fillStyle='#d2ccb6';ctx.fillRect(-9,-5,14,7);ctx.fillStyle='#444e43';ctx.fillRect(-7,-3,10,3);
+    }
+    ctx.strokeStyle='#ddd4ba';ctx.lineWidth=1.2;ctx.beginPath();ctx.moveTo(18,4);ctx.lineTo(18,-18);ctx.stroke();ctx.fillStyle=wodFactionColor(city.owner)||'#b8b8a0';ctx.fillRect(18,-18,10,6);
     ctx.restore();
 }
 function wodDrawHdUnit(ctx,u,r,color) {
@@ -505,7 +538,27 @@ function wodDrawHdUnit(ctx,u,r,color) {
     ctx.strokeStyle=color;ctx.lineWidth=1.4;ctx.globalAlpha=.9;ctx.beginPath();ctx.ellipse(0,0,16,12,0,0,Math.PI*2);ctx.stroke();ctx.globalAlpha=1;
     ctx.rotate(typeof getUnitFacingAngle==='function'?getUnitFacingAngle(u):0);
     const metal=(a,b)=>{const g=ctx.createLinearGradient(-9,-9,8,9);g.addColorStop(0,a);g.addColorStop(.48,b);g.addColorStop(1,'#30362d');return g;};
-    if(u.type==='ship'||u.type==='convoy'&&u.convoySeaRoute) {
+    const hull=(pts,fill)=>{ctx.fillStyle=fill;ctx.strokeStyle='#26343a';ctx.lineWidth=1;ctx.beginPath();pts(ctx);ctx.closePath();ctx.fill();ctx.stroke();};
+    const sailAcross=(x,half,fill)=>{ctx.fillStyle=fill;ctx.strokeStyle='#5b5040';ctx.lineWidth=.7;ctx.beginPath();ctx.roundRect(x-1.7,-half,3.4,half*2,1.2);ctx.fill();ctx.stroke();ctx.fillStyle='#3e3326';ctx.beginPath();ctx.arc(x,0,.9,0,Math.PI*2);ctx.fill();};
+    if((u.type==='ship'||u.type==='convoy'&&u.convoySeaRoute)&&era==='ancient') {
+        // Oared galley: a long narrow hull, bronze ram, one square sail and a bank of oars each side.
+        ctx.strokeStyle='#4a3a28';ctx.lineWidth=.8;ctx.beginPath();for(let x=-10;x<=11;x+=3.5){ctx.moveTo(x,-4);ctx.lineTo(x-2.2,-9.5);ctx.moveTo(x,4);ctx.lineTo(x-2.2,9.5);}ctx.stroke();
+        hull(g=>{g.moveTo(20,0);g.lineTo(15,-3.3);g.bezierCurveTo(6,-4.8,-8,-4.8,-14,-3.6);g.quadraticCurveTo(-18,-2,-17,0);g.quadraticCurveTo(-18,2,-14,3.6);g.bezierCurveTo(-8,4.8,6,4.8,15,3.3);},metal('#b7a17a','#70523a'));
+        ctx.fillStyle='#8c6a3a';ctx.beginPath();ctx.moveTo(17,-1.4);ctx.lineTo(22,0);ctx.lineTo(17,1.4);ctx.fill();ctx.fillStyle='#a18559';ctx.fillRect(-11,-2,22,4);
+        sailAcross(1,7.5,'#e5ddc0');ctx.fillStyle=color;ctx.fillRect(-15.5,-1.2,3,2.4);
+    } else if((u.type==='ship'||u.type==='convoy'&&u.convoySeaRoute)&&era==='medieval') {
+        // Cog: a short round hull with castles fore and aft and one bellied square sail with a cross.
+        hull(g=>{g.moveTo(16,0);g.bezierCurveTo(12,-8,-9,-8.5,-14,-6.2);g.lineTo(-14,6.2);g.bezierCurveTo(-9,8.5,12,8,16,0);},metal('#b39a72','#6a4f36'));
+        ctx.fillStyle='#8a6a48';ctx.strokeStyle='#3b2d1e';ctx.lineWidth=.8;for(const [x,w,h]of [[8,6,9],[-14,6,11]]){ctx.fillRect(x,-h/2,w,h);ctx.strokeRect(x,-h/2,w,h);}
+        sailAcross(-1,9,'#e8dfc4');ctx.strokeStyle=color;ctx.lineWidth=1.3;ctx.beginPath();ctx.moveTo(-1,-6);ctx.lineTo(-1,6);ctx.moveTo(-1,-1.2);ctx.lineTo(-1,1.2);ctx.stroke();
+    } else if((u.type==='ship'||u.type==='convoy'&&u.convoySeaRoute)&&era==='napoleonic') {
+        // Ship of the line: a dark hull with an ochre gun stripe, three masts of square sails and a bowsprit.
+        ctx.strokeStyle='#3e3326';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(18,0);ctx.lineTo(24,0);ctx.stroke();
+        hull(g=>{g.moveTo(19,0);g.bezierCurveTo(11,-7,-10,-7,-17,-5.2);g.lineTo(-17,5.2);g.bezierCurveTo(-10,7,11,7,19,0);},metal('#5a4732','#2f261c'));
+        ctx.strokeStyle='#c9a24f';ctx.lineWidth=1.1;ctx.beginPath();ctx.moveTo(-15,-4.4);ctx.bezierCurveTo(-8,-5.8,9,-5.8,16,-1.6);ctx.moveTo(-15,4.4);ctx.bezierCurveTo(-8,5.8,9,5.8,16,1.6);ctx.stroke();
+        ctx.fillStyle='#1f1a14';for(let x=-12;x<=10;x+=3.6){ctx.fillRect(x,-5.6,1.2,1);ctx.fillRect(x,4.6,1.2,1);}
+        for(const x of [-9,0,9])sailAcross(x,x?9:10,'#f0e9d2');ctx.fillStyle=color;ctx.fillRect(-16.5,-1.2,3,2.4);
+    } else if(u.type==='ship'||u.type==='convoy'&&u.convoySeaRoute) {
         ctx.fillStyle=metal(early?'#b7a17a':'#b3bfc0',early?'#70523a':'#68777a');ctx.strokeStyle='#26343a';ctx.lineWidth=1;
         ctx.beginPath();ctx.moveTo(18,0);ctx.bezierCurveTo(8,-8,-9,-7,-16,-4);ctx.lineTo(-16,4);ctx.bezierCurveTo(-9,7,8,8,18,0);ctx.fill();ctx.stroke();
         ctx.fillStyle=early?'#a18559':'#858f8b';ctx.fillRect(-10,-3,20,6);
@@ -522,6 +575,29 @@ function wodDrawHdUnit(ctx,u,r,color) {
         ctx.fillStyle='#735c3b';ctx.fillRect(-8,-4,15,8);ctx.strokeStyle='#302d25';ctx.lineWidth=2.5;ctx.beginPath();ctx.moveTo(-6,-8);ctx.lineTo(-6,8);ctx.stroke();
         for(const y of [-7,7]){ctx.strokeStyle='#b5a17b';ctx.lineWidth=1.5;ctx.beginPath();ctx.ellipse(-6,y,4,2.5,0,0,Math.PI*2);ctx.stroke();}
         ctx.strokeStyle='#454b3e';ctx.lineWidth=5;ctx.beginPath();ctx.moveTo(-5,0);ctx.lineTo(14,0);ctx.stroke();ctx.strokeStyle='#b4b59c';ctx.lineWidth=1.8;ctx.stroke();
+    } else if(u.type==='heavy'&&era==='ancient') {
+        // Two chariots, each drawn by a pair of horses, with a crew of two.
+        for(const y of [-6,6]) {
+            ctx.strokeStyle='#3a2c1e';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(-2,y);ctx.lineTo(5,y);ctx.stroke();
+            for(const dy of [-1.9,1.9]){ctx.fillStyle='#5f4630';ctx.beginPath();ctx.ellipse(8,y+dy,3.7,1.4,0,0,Math.PI*2);ctx.fill();ctx.beginPath();ctx.ellipse(12,y+dy,1.4,.9,0,0,Math.PI*2);ctx.fill();}
+            ctx.fillStyle='#2a2219';ctx.fillRect(-5.5,y-4.6,4,1.3);ctx.fillRect(-5.5,y+3.3,4,1.3);
+            ctx.fillStyle=metal('#c6a56a','#8a6a3c');ctx.beginPath();ctx.roundRect(-6.5,y-3.2,5.5,6.4,2);ctx.fill();
+            for(const dy of [-1.2,1.2]){ctx.fillStyle='#b5934f';ctx.beginPath();ctx.arc(-3.6,y+dy,1.2,0,Math.PI*2);ctx.fill();}
+            ctx.fillStyle=color;ctx.beginPath();ctx.ellipse(-4.4,y,1.8,.7,0,0,Math.PI*2);ctx.fill();
+        }
+    } else if(u.type==='convoy'&&era==='ancient') {
+        // Ox cart: grain sacks on a two-wheeled cart behind a yoked pair of oxen.
+        ctx.fillStyle='#2a2219';ctx.fillRect(-8,-7,5,2);ctx.fillRect(-8,5,5,2);
+        ctx.fillStyle='#9d8d66';ctx.fillRect(-12,-5,12,10);ctx.fillStyle='#d8c79a';for(const [x,y]of [[-9,-2],[-4.5,-2],[-7,2.4],[-2.6,2.4]]){ctx.beginPath();ctx.ellipse(x,y,2.1,1.7,0,0,Math.PI*2);ctx.fill();}
+        ctx.strokeStyle='#4a3a28';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(6,0);ctx.moveTo(6,-3);ctx.lineTo(6,3);ctx.stroke();
+        for(const y of [-2.6,2.6]){ctx.fillStyle='#7a6a55';ctx.beginPath();ctx.ellipse(10,y,4.6,2.1,0,0,Math.PI*2);ctx.fill();ctx.beginPath();ctx.ellipse(15,y,1.6,1.3,0,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#d9ceb0';ctx.lineWidth=.6;ctx.beginPath();ctx.moveTo(15.5,y-1.3);ctx.lineTo(16.8,y-2.3);ctx.moveTo(15.5,y+1.3);ctx.lineTo(16.8,y+2.3);ctx.stroke();}
+    } else if(u.type==='convoy'&&era==='napoleonic') {
+        // Supply wagon: a long canvas tilt on four wheels, drawn by two pairs of horses.
+        ctx.fillStyle='#2a2219';for(const x of [-11,-1])for(const y of [-6,6]){ctx.beginPath();ctx.ellipse(x,y,2.6,1.1,0,0,Math.PI*2);ctx.fill();}
+        ctx.fillStyle=metal('#efe8d3','#bfb59a');ctx.beginPath();ctx.roundRect(-14,-5,16,10,3);ctx.fill();ctx.strokeStyle='#8f856c';ctx.lineWidth=.7;ctx.stroke();
+        ctx.beginPath();for(const x of [-10,-6,-2])ctx.moveTo(x,-5),ctx.lineTo(x,5);ctx.stroke();ctx.fillStyle=color;ctx.fillRect(-13,-.8,14,1.6);
+        ctx.strokeStyle='#4a3a28';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(2,0);ctx.lineTo(15,0);ctx.stroke();
+        for(const x of [7,13])for(const y of [-2.4,2.4]){ctx.fillStyle=x===7?'#5f4630':'#6e543a';ctx.beginPath();ctx.ellipse(x,y,2.9,1.25,0,0,Math.PI*2);ctx.fill();ctx.beginPath();ctx.ellipse(x+3.1,y,1.1,.8,0,0,Math.PI*2);ctx.fill();}
     } else if(u.type==='convoy'&&early) {
         ctx.fillStyle='#322f25';for(const y of [-6,6])for(const x of [-10,0]){ctx.beginPath();ctx.ellipse(x,y,3,1.6,0,0,Math.PI*2);ctx.fill();}
         ctx.fillStyle='#9d8d66';ctx.fillRect(-12,-5,16,10);ctx.fillStyle=metal('#d0c3a4','#a5997b');ctx.beginPath();ctx.ellipse(-4,0,8,5,0,0,Math.PI*2);ctx.fill();
@@ -531,16 +607,19 @@ function wodDrawHdUnit(ctx,u,r,color) {
         ctx.fillStyle=metal('#aba68a','#706f51');ctx.fillRect(-13,-5,19,10);ctx.fillStyle='#bbb89a';ctx.fillRect(-11,-4,16,8);
         ctx.fillStyle='#7d8869';ctx.fillRect(7,-5,6,10);ctx.fillStyle='#303f41';ctx.fillRect(10,-3,2,6);
     } else {
-        const count=u.type==='heavy'&&old?3:6;
+        const anc=era==='ancient',med=era==='medieval',knights=u.type==='heavy'&&med,count=knights?3:6;
         for(let i=0;i<count;i++) {
             const x=(i%3-1)*9,y=(Math.floor(i/3)-.5)*12;
             ctx.save();ctx.translate(x,y);
-            if(u.type==='heavy'&&old){ctx.fillStyle='#604a34';ctx.beginPath();ctx.ellipse(0,2,7,3.4,0,0,Math.PI*2);ctx.fill();ctx.fillRect(4,-2,3,4);ctx.strokeStyle='#332d24';ctx.lineWidth=1.3;ctx.beginPath();ctx.moveTo(-4,4);ctx.lineTo(-6,6);ctx.moveTo(3,4);ctx.lineTo(4,6);ctx.stroke();}
+            if(knights){ctx.fillStyle=color;ctx.beginPath();ctx.ellipse(0,2,7.4,3.7,0,0,Math.PI*2);ctx.fill();ctx.strokeStyle='rgba(30,26,20,.65)';ctx.lineWidth=.6;ctx.stroke();ctx.fillStyle='#604a34';ctx.beginPath();ctx.ellipse(7.2,2,2.4,1.5,0,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#332d24';ctx.lineWidth=1.3;ctx.beginPath();ctx.moveTo(-4,5.4);ctx.lineTo(-6,7);ctx.moveTo(3,5.4);ctx.lineTo(4,7);ctx.stroke();}
             ctx.strokeStyle='#2b3027';ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(-2,1);ctx.lineTo(-4,3);ctx.moveTo(-2,-1);ctx.lineTo(-4,-3);ctx.stroke();
-            ctx.fillStyle=old?'#8b7153':u.type==='marine'?'#63755c':'#858666';ctx.beginPath();ctx.ellipse(0,0,3,2.3,0,0,Math.PI*2);ctx.fill();
-            ctx.strokeStyle=old?'#bdb8a1':'#383d35';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(1,2);ctx.lineTo(old?11:7,2);ctx.stroke();
-            ctx.fillStyle=era==='napoleonic'?'#333a36':old?'#a9a18b':'#a0a385';ctx.beginPath();ctx.arc(1,0,1.7,0,Math.PI*2);ctx.fill();ctx.fillStyle='rgba(224,223,184,.55)';ctx.beginPath();ctx.arc(1,-.5,.75,0,Math.PI*2);ctx.fill();
-            if(old){ctx.fillStyle=color;ctx.beginPath();ctx.ellipse(-.5,-2.1,2.6,1.1,0,0,Math.PI*2);ctx.fill();}
+            ctx.fillStyle=anc?'#8b6b48':med?'#7d8588':u.type==='marine'?'#63755c':'#858666';ctx.beginPath();ctx.ellipse(0,0,3,2.3,0,0,Math.PI*2);ctx.fill();
+            ctx.strokeStyle=old?'#bdb8a1':'#383d35';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(1,2);ctx.lineTo(anc?13:med?(knights?13:9):7,2);ctx.stroke();
+            if(med){ctx.fillStyle=color;ctx.beginPath();ctx.moveTo(knights?13:9,2);ctx.lineTo((knights?13:9)-2.6,.6);ctx.lineTo((knights?13:9)-2.6,2);ctx.fill();}
+            if(anc){ctx.fillStyle='#b38a45';ctx.strokeStyle='#5e4520';ctx.lineWidth=.6;ctx.beginPath();ctx.ellipse(2.4,-1.6,1.3,2.7,0,0,Math.PI*2);ctx.fill();ctx.stroke();}
+            else if(med&&!knights){ctx.fillStyle=color;ctx.strokeStyle='#2b3027';ctx.lineWidth=.5;ctx.beginPath();ctx.moveTo(2,-4.2);ctx.lineTo(3.4,-3.8);ctx.lineTo(3.6,-.6);ctx.lineTo(2.4,.4);ctx.closePath();ctx.fill();ctx.stroke();}
+            ctx.fillStyle=era==='napoleonic'?'#333a36':anc?'#b5934f':med?'#aab2b4':'#a0a385';ctx.beginPath();ctx.arc(1,0,1.7,0,Math.PI*2);ctx.fill();ctx.fillStyle='rgba(224,223,184,.55)';ctx.beginPath();ctx.arc(1,-.5,.75,0,Math.PI*2);ctx.fill();
+            if(anc){ctx.fillStyle=color;ctx.beginPath();ctx.ellipse(-.5,-.1,2.8,.9,0,0,Math.PI*2);ctx.fill();}
             ctx.restore();
         }
     }
@@ -588,7 +667,7 @@ function wodRoundTerrainCorners(ctx, ox, oy, paint, filter, list) {
     }
 }
 function wodMaskTerritoryWaterCorners(ctx,ox,oy,list) {
-    if(wodHdMapActive()||wodBoardMapActive()) {
+    if(wodHdMapActive()||wodBoardMapActive()||wodDioramaMapActive()) {
         ctx.save();ctx.globalCompositeOperation='destination-in';ctx.fillStyle='#000';
         wodTraceCellRegion(ctx,wodHdRegionGeometry().land,gameData.hexRadius*1.35,ox,oy);ctx.fill();ctx.restore();return;
     }
@@ -1377,7 +1456,7 @@ function drawPaintedTerritoryBorders(ctx, offsetX, offsetY) {
     function strokeChains(lineWidth, dash, offsetPx, col) {
         ctx.strokeStyle = col || strokeCol;
         ctx.fillStyle = col || fillCol;
-        ctx.lineWidth = wodHdMapActive()?Math.min(lineWidth,2.4):lineWidth;
+        ctx.lineWidth = wodHdMapActive()||wodDioramaMapActive()?Math.min(lineWidth,2.4):lineWidth;
         ctx.lineCap = 'round';
         ctx.lineJoin = 'round';
         ctx.setLineDash(dash || []);
@@ -1556,8 +1635,10 @@ function wodPatchEditorTerrain(seeds, opts) {
         try {
             if(gameData.terrainViewMode === 'schematic') {
                 drawTerrainSchematicMap(pctx, offX, offY);
+            } else if(wodDioramaMapActive()) {
+                WodDiorama.terrain(pctx,gameData.hexList,wodHdRegionGeometry(),wodTraceCellRegion,gameData.hexRadius*1.35,offX,offY,wodGetRenderPeriod());
             } else if(wodBoardMapActive()) {
-                WodBoardArt.terrain(pctx,wodBoardMapActive(),gameData.hexList,wodHdRegionGeometry(),wodTraceCellRegion,gameData.hexRadius*1.35,offX,offY);
+                WodBoardArt.terrain(pctx,wodBoardMapActive(),gameData.hexList,wodHdRegionGeometry(),wodTraceCellRegion,gameData.hexRadius*1.35,offX,offY,wodGetRenderPeriod());
             } else if(wodHdMapActive()) {
                 wodDrawHdTerrain(pctx,offX,offY);
             } else {

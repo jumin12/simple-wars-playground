@@ -150,7 +150,7 @@
     const pauseLabel = paused || !wanted || (audio && audio.paused) ? 'Play' : 'Pause';
     document.querySelectorAll('.wod-music-pause').forEach((el) => {
       el.textContent = pauseLabel;
-      el.setAttribute('aria-label', pauseLabel + ' music');
+      el.setAttribute('aria-label', pauseLabel === 'Play' ? 'Play music' : 'Pause music');
     });
   }
 
@@ -192,6 +192,7 @@
       const opt = document.createElement('option');
       opt.value = String(i);
       opt.textContent = (i + 1) + '. ' + trackLabel(tracks[i], i);
+      opt.setAttribute('data-no-i18n', '');  // (music keeps its own titles in every language)
       sel.appendChild(opt);
     }
     if (prev !== '' && sel.querySelector('option[value="' + prev + '"]')) sel.value = prev;

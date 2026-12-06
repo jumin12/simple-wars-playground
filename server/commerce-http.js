@@ -1,10 +1,11 @@
 'use strict';
 const { CommerceStore } = require('./commerce-store');
 const { SteamApi } = require('./steam-api');
-const { SteamCommerce, CommerceError } = require('./steam-commerce');
+const { SteamCommerce, CommerceError, creditsEligible, orderStats } = require('./steam-commerce');
 const catalog = require('./store-catalog');
 const crypto = require('crypto');
-function createCommerceHttp(env = process.env, testService) {
+// hooks.onSpend(steamId, request, result): gold spent in the Steam game's shop (server/shop-stats.js).
+function createCommerceHttp(env = process.env, testService, hooks = {}) {
   const environment = env.STEAM_MICROTXN_MODE === 'live' ? 'live' : 'sandbox';
   let commerce = testService || null, store = null, initializing = null;
   const authRates = new Map();
@@ -69,7 +70,10 @@ function createCommerceHttp(env = process.env, testService) {
         const session = commerce.session(token);
         if (action === 'multiplayer') result = await require('./profiles').steamIdentity(session.steamId,body.progress);
         else if (action === 'sync') result = await commerce.sync(session, body.progress);
-        else if (action === 'spend') result = await commerce.spend(session, body);
+        else if (action === 'spend') {
+          result = await commerce.spend(session, body);
+          if (!result.alreadyOwned && hooks.onSpend) try { hooks.onSpend(session.steamId, body, result); } catch (_) {}
+        }
         else if (action === 'begin') result = await commerce.begin(session, body.productId, body.requestId);
         else if (action === 'resolve') result = await commerce.resolve(session, body.orderId, body.authorized);
         else if (action === 'refresh') result = await commerce.refresh(session);
@@ -86,6 +90,23 @@ function createCommerceHttp(env = process.env, testService) {
     const session={steamId};
     return purchase?await commerce.spend(session,purchase):progress?await commerce.sync(session,progress):{wallet:await commerce.getWallet(session)};
   }
-  return { handle,profileWallet, close: async () => { clearInterval(timer); if (store) await store.close(); } };
+  // Community maps (server/map-library.js): gold spent on one, given back, and a maker's share of its sales; null when
+  // Steam purchases are not set up here.
+  async function spendGold(steamId, amount, key) {
+    if (!commerce) { if (env.STEAM_PURCHASES_ENABLED === '1') throw new CommerceError('Steam wallet is temporarily unavailable. Please try again.', 503); return null; }
+    return commerce.spendGold({ steamId }, amount, key);
+  }
+  async function refundGold(steamId, key) { return commerce ? commerce.refundGold({ steamId }, key) : null; }
+  async function earnGold(steamId, amount, keys) { return commerce ? commerce.earnGold({ steamId }, amount, keys) : null; }
+  // (the store's own accounts, read only: null when Steam purchases are not set up here)
+  async function supporterFor(steamId) {
+    if (!store || !/^\d{17}$/.test(String(steamId || ''))) return null;
+    return creditsEligible(await store.get(String(steamId)));
+  }
+  async function goldPackStats() {
+    if (!store) return { available: false, environment };
+    return { available: true, environment, ...orderStats(await store.all(), catalog.products) };
+  }
+  return { handle,profileWallet, spendGold, refundGold, earnGold, supporterFor, goldPackStats, close: async () => { clearInterval(timer); if (store) await store.close(); } };
 }
 module.exports = { createCommerceHttp };

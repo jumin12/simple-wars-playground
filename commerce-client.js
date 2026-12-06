@@ -118,6 +118,8 @@
       global.simpleWarsDesktop.onStoreUpdate(result => {
         if (result.wallet) { apply(result); showNotification(result.authorized ? result.status === 'Succeeded' ? 'Steam purchase completed. Your gold and items are ready.' : 'Steam is processing your purchase. Your wallet will update when it completes.' : 'Steam purchase canceled.', result.authorized && result.status === 'Succeeded' ? 'success' : 'info'); }
         if (result.error) { state.error = result.error; render(); }
+        // (the Supporter Pack puts the buyer's name in the credits: js/credits.js asks for it)
+        try { global.dispatchEvent(new CustomEvent('wod-steam-store-update', { detail: result })); } catch (_) {}
       });
       await connect();
     }

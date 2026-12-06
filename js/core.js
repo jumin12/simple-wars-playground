@@ -343,6 +343,7 @@ const terrainHelp = [
 ];
 function getTerrainColor(type) {
     const board=wodBoardMapActive();if(board){const p=WodBoardArt.palette(board);return p[type]||(type==='deep_water'?p.surface:type==='snow'?p.mountain:p.grass);}
+    if(wodDioramaMapActive() && WodDiorama.palette[type])return WodDiorama.palette[type];
     if(wodHdMapActive() && WOD_HD_PALETTE[type])return WOD_HD_PALETTE[type];
     if(type === 'deep_water') return '#0f4f8c';
     if(type === 'water') return '#1563a8';

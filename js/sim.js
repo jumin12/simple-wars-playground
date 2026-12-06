@@ -637,6 +637,8 @@ function gameLoopFrame(time) {
             gameData._wodMovingN = mn;
             gameData._wodPlayerMovingN = pn;
         }
+        // (a replay plays its recorded frames: js/replay.js)
+        if(gameData.mp.replay && typeof wodReplayAdvance === 'function') wodReplayAdvance(UI.escMenu.classList.contains('hidden') ? dt : 0);
         // (gunfire: the host's shots are not in its snapshots; see wodGuestCombatFx)
         try { wodGuestCombatFx(simDt > 0 ? simDt : 0); } catch(err) { wodReportRuntimeError(err, 'guest combat fx'); }
         wodDevMark('draw');

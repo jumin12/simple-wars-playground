@@ -305,7 +305,7 @@ function wodDrawUnitsLayer(ctx, view) {
                 ctx.scale(spawnScale, spawnScale);
             }
 
-            if((unit.type !== 'convoy'||wodHdMapActive()||wodBoardMapActive()) && drawUnitSkin(ctx, unit, ur, uColor)) {
+            if((unit.type !== 'convoy'||wodHdMapActive()||wodBoardMapActive()||wodDioramaMapActive()) && drawUnitSkin(ctx, unit, ur, uColor)) {
                 // Drawn by selected unit skin.
             } else if(wodIsNavalUnit(unit)) {
                 drawClassicUnitShape(ctx, 'ship', ur, uColor, unit);
@@ -640,6 +640,9 @@ function draw() {
 
     wodDrawCombatFx(ctx, camL, camR, camT, camB, culPad, gfxLite, wodCull);
 
+    // (multiplayer map pings, js/mp-ping.js)
+    if(typeof wodDrawMapPings === 'function') wodDrawMapPings(ctx, view);
+
     if(formationDrag.active) {
         const units=getMovableSelectedUnits(),plan=wodFormationDragPlan(units);
         if(plan.layout){
@@ -654,6 +657,8 @@ function draw() {
     }
 
     ctx.restore();
+    // (and arrows at the screen's edge for pings out of view)
+    if(typeof wodDrawMapPingArrows === 'function') wodDrawMapPingArrows(ctx, viewW, viewH);
 
     wodSyncHudDom();
 }

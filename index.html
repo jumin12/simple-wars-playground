@@ -8,11 +8,14 @@
     <link rel="icon" type="image/png" href="branding/favicon-32.png" sizes="32x32">
     <link rel="icon" type="image/png" href="branding/favicon-192.png" sizes="192x192">
     <link rel="apple-touch-icon" href="branding/favicon-192.png">
-    <link rel="stylesheet" href="css/game.css?v=328907ecab">
-    <link rel="stylesheet" href="css/tutorial.css?v=d1604bd866">
-    <link rel="stylesheet" href="css/mp-chat.css?v=b6607a75c0">
+    <link rel="stylesheet" href="css/game.css?v=74c25080e8">
+    <link rel="stylesheet" href="css/tutorial.css?v=2e77073d01">
+    <link rel="stylesheet" href="css/mp-chat.css?v=956505d769">
+    <link rel="stylesheet" href="css/profile.css?v=2827c45526">
+    <link rel="stylesheet" href="css/keybinds.css?v=5a8b6d7628">
+    <link rel="stylesheet" href="css/map-library.css?v=9cbf829198">
     <link rel="stylesheet" href="css/clans.css?v=abceae4b6c">
-    <link rel="stylesheet" href="css/admin.css?v=2efb1e4224">
+    <link rel="stylesheet" href="css/admin.css?v=ab90c8ae54">
     <link rel="stylesheet" href="css/saves.css?v=75b8b98e34">
 <link rel="stylesheet" href="commerce-shop.css?v=778f1f8dcd">
     <link rel="stylesheet" href="campaign-ui.css?v=251b7a8796">
@@ -66,20 +69,23 @@
             <div class="main-menu-land-wrap">
                 <header class="main-menu-hero">
                     <h1>Simple Wars</h1>
+                    <!-- The player's profile card: name, stats, last battles with replays (js/profile.js). -->
+                    <button type="button" class="wod-profile-chip wod-profile-chip--unnamed" id="wodProfileChip" onclick="wodProfileOpenSelf()" title="Your profile, stats and last battles"><span class="wod-profile-chip-icon" aria-hidden="true">👤</span><span class="wod-profile-chip-label">Profile</span><span class="wod-profile-chip-name" data-no-i18n></span><span class="wod-profile-chip-go" aria-hidden="true">›</span></button>
                 </header>
                 <div class="main-menu-btns">
                     <button class="menu-btn" onclick="showPanel('playMode')">Play vs AI</button>
                     <button class="menu-btn" id="wodMainSavesBtn" onclick="wodOpenGameSaves({ mode: 'load', returnTo: 'menu' })">Saved games</button>
                     <button class="menu-btn" onclick="showPanel('multiplayer')">Multiplayer</button>
                     <button class="menu-btn" onclick="showPanel('shop')">Shop</button>
-                    <button class="menu-btn" onclick="openMapEditor()">Map Editor</button>
+                    <button class="menu-btn" id="wodCustomMapsBtn" onclick="wodCustomMapsOpen()">Custom maps</button>
                     <button class="menu-btn" id="wodAchievementsBtn" onclick="showPanel('achievements')">Achievements</button>
-                    <button class="menu-btn" id="wodTutorialHelpBtn" onclick="wodOpenTutorialHelp()">Tutorial &amp; help</button>
+                    <button class="menu-btn" id="wodTutorialHelpBtn" data-label="Start here" onclick="wodOpenTutorialHelp()">Tutorial &amp; help</button>
                     <button class="menu-btn" onclick="showPanel('settings')">Settings</button>
                     <button class="menu-btn" onclick="showPanel('credits')">Credits</button>
                     <button type="button" class="menu-btn" id="wodQuitBtn" onclick="wodQuitApplication()">Quit</button>
                 </div>
             </div>
+            <button type="button" class="wod-lang-btn" id="wodLangBtn" onclick="wodOpenLanguagePicker()" aria-label="Language" title="Language"><span aria-hidden="true">🌐</span> <span class="wod-lang-current" data-no-i18n>English</span><span class="wod-lang-code" data-no-i18n>EN</span></button>
             <div id="wodChangelogPopup" class="wod-changelog-popup hidden" role="dialog" aria-modal="true" aria-labelledby="wodChangelogPopupTitle">
                 <div class="wod-changelog-popup-backdrop" id="wodChangelogBackdrop"></div>
                 <div class="wod-changelog-popup-card">
@@ -90,6 +96,14 @@
                     <div id="wodChangelogPopupBody" class="wod-changelog-popup-body"></div>
                 </div>
             </div>
+            <!-- Daily quests and the day's leaderboard (js/quests.js): on the left of wide screens, under the menu on narrow ones. -->
+            <aside id="wodQuests" class="wod-quests" aria-labelledby="wodQuestsTitle">
+                <div class="wod-quests-body">
+                    <div class="wod-quests-head"><h2 id="wodQuestsTitle">Daily quests</h2><span class="wod-quests-reset"></span></div>
+                    <ol class="wod-quests-list"></ol>
+                    <div class="wod-quests-board" aria-live="polite"></div>
+                </div>
+            </aside>
             <aside id="wodChangelog" class="wod-changelog">
                 <div id="wodChangelogBody" class="wod-changelog-body" role="region" aria-label="Changelog">
                     <h2>Changelog</h2>
@@ -240,6 +254,7 @@
                 <nav class="shop-tabs wod-mission-source-tabs" role="tablist" aria-label="Mission sources" style="margin-bottom:12px">
                     <button type="button" class="shop-tab active" data-mission-tab="campaign" role="tab" aria-selected="true" id="wodMissionTabCampaign">Campaign</button>
                     <button type="button" class="shop-tab" data-mission-tab="store" role="tab" aria-selected="false" id="wodMissionTabStore">Store</button>
+                    <button type="button" class="shop-tab" data-mission-tab="custom" role="tab" aria-selected="false" id="wodMissionTabCustom">Custom</button>
                 </nav>
                 <p class="wod-map-lib-sub" id="wodMissionPanelSub">Ten linked battles across land and sea. Win each mission to unlock the next.</p>
                 <div class="wod-map-lib-layout">
@@ -262,6 +277,7 @@
                 <div class="wod-panel-footer wod-mission-footer">
                     <button type="button" class="menu-btn" onclick="showPanel('playMode')">Back</button>
                     <button type="button" class="menu-btn" id="wodMissionSavesBtn" onclick="wodOpenGameSaves({ mode: 'load', tab: 'missions', returnTo: 'missions' })">Saved games</button>
+                    <button type="button" class="menu-btn hidden" id="wodMissionCustomMapsBtn" onclick="wodCustomMapsOpen()">Custom maps</button>
                     <button type="button" class="menu-btn" id="wodMissionStartBtn" disabled>Start mission</button>
                 </div>
             </div>
@@ -289,6 +305,7 @@
                             <div class="wod-setup-maptools">
                                 <button type="button" class="build-btn" id="setupBtnGenerateNew" onclick="previewMap()" title="Make a new map with these settings">Generate New</button>
                                 <button type="button" class="wod-editor-btn" id="setupBtnLoadMap" onclick="showPanel('mapLibrary', { libContext: 'setup' })" title="Play a map from your library">Load Map</button>
+                                <button type="button" class="wod-editor-btn" id="setupBtnCommunityMaps" onclick="wodCommunityMapsOpen('setup')" title="Play a map or scenario another player shared">Community maps</button>
                                 <button type="button" class="wod-editor-btn" id="setupBtnSaveMap" onclick="wodPromptSaveMapToLibrary()" title="Keep this map in your library">Save Map</button>
                                 <button type="button" class="wod-editor-btn" id="setupBtnSavedGames" onclick="wodOpenGameSaves({ mode: 'load', tab: 'skirmish', returnTo: 'setup' })" title="Carry on a saved battle">Saved Games</button>
                                 <button type="button" class="wod-editor-btn" id="setupBtnShopMaps" onclick="wodOpenSetupShopMapPicker()" disabled title="Unlock missions in the Shop first" style="display:none">Shop Mission</button>
@@ -824,6 +841,51 @@
             </div>
         </div>
 
+        <!-- Custom maps (js/map-library.js), two tabs: Community maps (maps and scenarios players published from the Map
+             Editor) and Map editor (open the editor; the player's saved maps, and the maps they shared, which they can delete). -->
+        <div id="communityMapsPanel" class="overlay hidden">
+            <div class="panel panel-wide wod-cm-panel">
+                <h2 style="margin-top:0">Custom maps</h2>
+                <nav class="shop-tabs wod-cm-tabs" role="tablist" aria-label="Custom maps">
+                    <button type="button" class="shop-tab active" data-cm-tab="community" role="tab" aria-selected="true" id="wodCmTabCommunity">Community maps</button>
+                    <button type="button" class="shop-tab" data-cm-tab="editor" role="tab" aria-selected="false" id="wodCmTabEditor">Map editor</button>
+                </nav>
+                <div class="wod-cm-pane" data-cm-pane="community">
+                <p class="wod-cm-sub">Maps and scenarios made by players in the Map Editor, on the web and on Steam. Rate them, play them, or open them in your editor.</p>
+                <p class="wod-cm-sub wod-cm-earn"><span class="wod-gold-coin" aria-hidden="true"></span> Each map costs 100 gold, paid once, and 5 gold of every purchase goes to the player who made it.</p>
+                <div class="wod-cm-filters">
+                    <input type="search" id="wodCmSearch" class="wod-cm-search" placeholder="Search names, descriptions and authors" aria-label="Search community maps" autocomplete="off">
+                    <div class="wod-cm-kinds" role="tablist" aria-label="Kind">
+                        <button type="button" role="tab" data-cm-kind="" class="active">All</button><button type="button" role="tab" data-cm-kind="map">Maps</button><button type="button" role="tab" data-cm-kind="scenario">Scenarios</button>
+                    </div>
+                    <select id="wodCmEra" aria-label="Era"><option value="">Any era</option><option value="modern">Modern</option><option value="napoleonic">Napoleonic</option><option value="medieval">Medieval</option><option value="ancient">Ancient</option></select>
+                    <select id="wodCmPlayers" aria-label="Factions"><option value="0">Any size</option><option value="2">2 factions</option><option value="3">3 factions</option><option value="4">4 factions</option></select>
+                    <select id="wodCmSort" aria-label="Sort"><option value="top">Top rated</option><option value="downloads">Most downloaded</option><option value="new">Newest</option></select>
+                    <label class="wod-cm-mine"><input type="checkbox" id="wodCmMine"> My maps</label>
+                </div>
+                <div class="wod-cm-layout">
+                    <div class="wod-cm-list-col">
+                        <div id="wodCmList" class="wod-cm-grid" aria-live="polite"></div>
+                        <div class="wod-cm-pager"><button type="button" class="wod-editor-btn" id="wodCmPrev" aria-label="Previous page">←</button><span id="wodCmPage"></span><button type="button" class="wod-editor-btn" id="wodCmNext" aria-label="Next page">→</button></div>
+                    </div>
+                    <div id="wodCmDetail" class="wod-cm-detail"></div>
+                </div>
+                </div>
+                <div class="wod-cm-pane" data-cm-pane="editor" hidden>
+                    <div class="wod-cm-editor-head">
+                        <p class="wod-cm-sub">Build your own maps and scenarios: paint the land, place towns and armies, and add mission events. Your saved maps are kept on this device; play them from Missions, in the Custom tab, or share them with everyone.</p>
+                        <button type="button" class="build-btn" id="wodCmNewMap">Open the Map Editor</button>
+                    </div>
+                    <h3 class="wod-cm-h3">Your saved maps</h3>
+                    <div id="wodCmSavedList" class="wod-cm-grid wod-cm-grid--own" aria-live="polite"></div>
+                    <div class="wod-cm-pager" id="wodCmSavedPager" hidden><button type="button" class="wod-editor-btn" id="wodCmSavedPrev" aria-label="Previous page">←</button><span id="wodCmSavedPage"></span><button type="button" class="wod-editor-btn" id="wodCmSavedNext" aria-label="Next page">→</button></div>
+                    <h3 class="wod-cm-h3">Maps you shared</h3>
+                    <p class="wod-cm-sub">Maps and scenarios you published to Community maps. Deleting one takes it out of the library for everyone; your saved copy stays.</p>
+                    <div id="wodCmSharedList" class="wod-cm-grid wod-cm-grid--own" aria-live="polite"></div>
+                </div>
+                <div class="wod-cm-foot"><button type="button" class="wod-editor-btn" onclick="wodCommunityMapsBack()">Back</button><span class="wod-cm-sub" id="wodCmFootNote">To share a map, open it in the Map Editor and press Export to community.</span></div>
+            </div>
+        </div>
         <div id="mapLibraryPanel" class="overlay hidden">
             <div class="panel panel-wide wod-map-lib-panel">
                 <h2 style="margin-top:0">Saved maps</h2>
@@ -847,6 +909,7 @@
                     </div>
                 </div>
                 <button type="button" class="wod-editor-btn" onclick="wodMapLibraryBack()" style="margin-top:16px">Back</button>
+                <button type="button" class="wod-editor-btn" onclick="document.getElementById('mapLibraryPanel').classList.add('hidden'); wodCommunityMapsOpen('menu')" style="margin-top:16px">Community maps…</button>
             </div>
         </div>
 
@@ -872,6 +935,53 @@
                     <button type="button" class="wod-editor-btn" id="wodNameInputOk">Save</button>
                     <button type="button" class="wod-editor-btn" id="wodNameInputCancel">Cancel</button>
                 </div>
+            </div>
+        </div>
+
+        <!-- First launch: the player's name, for single player and multiplayer (js/profile.js). -->
+        <div id="wodWelcomeNameDlg" class="wod-welcome-dlg hidden" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="wodWelcomeNameTitle">
+            <div class="wod-welcome-card">
+                <div class="wod-welcome-emblem" aria-hidden="true">⚔</div>
+                <h2 id="wodWelcomeNameTitle">Welcome, commander</h2>
+                <p class="wod-welcome-intro"></p>
+                <label for="wodWelcomeNameFld" class="wod-welcome-label">Your name</label>
+                <div class="wod-welcome-row">
+                    <input id="wodWelcomeNameFld" type="text" maxlength="24" autocomplete="nickname" spellcheck="false" placeholder="3 to 24 letters" />
+                    <button type="button" id="wodWelcomeNameDice" class="wod-welcome-dice" title="Suggest a name" aria-label="Suggest a name">🎲</button>
+                </div>
+                <p class="wod-welcome-msg" id="wodWelcomeNameMsg" aria-live="polite"></p>
+                <div class="wod-welcome-actions">
+                    <button type="button" class="build-btn" id="wodWelcomeNameOk">Continue</button>
+                    <button type="button" class="wod-editor-btn" id="wodWelcomeNameKeep" hidden>Keep my name</button>
+                    <button type="button" class="wod-editor-btn" id="wodWelcomeNameCancel" hidden>Cancel</button>
+                </div>
+                <p class="wod-welcome-foot" id="wodWelcomeNameFoot">You can change it later on your profile card.</p>
+            </div>
+        </div>
+
+        <!-- After buying the Supporter Pack: the name to put in the credits (js/credits.js). -->
+        <div id="wodCreditsNameDlg" class="wod-welcome-dlg hidden" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="wodCreditsNameTitle">
+            <div class="wod-welcome-card">
+                <div class="wod-welcome-emblem" aria-hidden="true">★</div>
+                <h2 id="wodCreditsNameTitle">Thank you for your support!</h2>
+                <p class="wod-welcome-intro">Your purchase puts your name in the game's credits, under Supporters. It starts as your player name: change it to anything you like, such as your first and last name.</p>
+                <label for="wodCreditsNameFld" class="wod-welcome-label">Name in the credits</label>
+                <div class="wod-welcome-row">
+                    <input id="wodCreditsNameFld" type="text" maxlength="32" autocomplete="name" spellcheck="false" placeholder="2 to 32 characters" />
+                </div>
+                <p class="wod-welcome-msg" id="wodCreditsNameMsg" aria-live="polite"></p>
+                <div class="wod-welcome-actions">
+                    <button type="button" class="build-btn" id="wodCreditsNameOk">Add to the credits</button>
+                    <button type="button" class="wod-editor-btn" id="wodCreditsNameLater">Not now</button>
+                </div>
+                <p class="wod-welcome-foot">You can change it later on the Credits screen.</p>
+            </div>
+        </div>
+        <!-- A player's profile card: their stats and last five battles (js/profile.js; replays: js/replay.js). -->
+        <div id="wodProfileDlg" class="wod-profile-dlg hidden" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="wodProfileTitle">
+            <div class="wod-profile-card">
+                <header class="wod-profile-head"><h2 id="wodProfileTitle" class="wod-profile-name" data-no-i18n></h2><button type="button" class="wod-profile-close" aria-label="Close" title="Close">✕</button></header>
+                <div class="wod-profile-body"></div>
             </div>
         </div>
 
@@ -1000,7 +1110,7 @@
                         <li><strong>Stay connected.</strong> Troops need a path of your own land back to one of your towns. A yellow countdown over a unit means it is cut off. Reconnect it before the countdown runs out.</li>
                         <li><strong>Take their towns.</strong> Find the enemy's towns, clear out the defenders and occupy every built-up tile. When the last one falls, you win.</li>
                     </ol>
-                    <p class="help-guide-tip">Press <kbd>Space</kbd> to pause whenever you need to think, and again to carry on at normal speed. You can still look around and give orders while paused. (Multiplayer matches can't be paused.)</p>
+                    <p class="help-guide-tip">Press <kbd data-keybind-label="pause">Space</kbd> to pause whenever you need to think, and again to carry on at normal speed. You can still look around and give orders while paused. (Multiplayer matches can't be paused.)</p>
                 </section>
 
                 <section id="helpGuide-controls" class="help-guide-section" tabindex="-1">
@@ -1015,13 +1125,14 @@
                                 <tr><th scope="row">Waypoints</th><td>Hold <kbd>Shift</kbd> and click (or right-click) the map to add stops. <kbd>Shift</kbd>-drag a line to add a formation stop.</td></tr>
                                 <tr><th scope="row">Draw a route</th><td>Drag from one of your selected units along the path you want.</td></tr>
                                 <tr><th scope="row">Attack</th><td>With units selected, right-click an enemy unit (on a touch screen, tap it). Your units chase it while they can see it. A move to a spot beside an enemy stays a move. A left-click on an enemy selects it to show its card, which deselects your units.</td></tr>
-                                <tr><th scope="row">Stop</th><td>Press Stop on the unit card, or <kbd>H</kbd>. Your units drop their orders and hold where they stand, still firing at enemies in reach.</td></tr>
+                                <tr><th scope="row">Stop</th><td>Press Stop on the unit card, or <kbd data-keybind-label="stop">H</kbd>. Your units drop their orders and hold where they stand, still firing at enemies in reach.</td></tr>
                                 <tr><th scope="row">Retreat</th><td>Press Retreat on the unit card.</td></tr>
                                 <tr><th scope="row">Order buttons</th><td>The unit card's Move, Waypoint and Formation buttons work with the mouse too: while one is on, a left-click or left-drag gives that order. (With Formation on, a right-click on an enemy draws a line there instead of attacking.)</td></tr>
                                 <tr><th scope="row">Transports</th><td>Select a land unit and right-click your empty transport to board it. Select a loaded transport and right-click the shore to land.</td></tr>
                                 <tr><th scope="row">Groups</th><td><kbd>Ctrl</kbd> + <kbd>0</kbd>–<kbd>9</kbd> saves the selected units as a group. Press the number, or click the group's button, to select them again.</td></tr>
-                                <tr><th scope="row">Camera</th><td><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> or the arrow keys pan the map. You can also drag with the middle mouse button, or with the right button when no units are selected. The mouse wheel zooms.</td></tr>
-                                <tr><th scope="row">Pause</th><td><kbd>Space</kbd> pauses, and resumes at 1x. The top bar also has Pause, 1x, 2x and 3x speed buttons. Multiplayer matches always run at 1x, so pausing and speed changes are off there.</td></tr>
+                                <tr><th scope="row">Camera</th><td><kbd data-keybind-label="panUp">W</kbd> <kbd data-keybind-label="panLeft">A</kbd> <kbd data-keybind-label="panDown">S</kbd> <kbd data-keybind-label="panRight">D</kbd> or the arrow keys pan the map. You can also drag with the middle mouse button, or with the right button when no units are selected. The mouse wheel zooms.</td></tr>
+                                <tr><th scope="row">Pause</th><td><kbd data-keybind-label="pause">Space</kbd> pauses, and resumes at 1x. The top bar also has Pause, 1x, 2x and 3x speed buttons. Multiplayer matches always run at 1x, so pausing and speed changes are off there.</td></tr>
+                                <tr><th scope="row">Your keys</th><td>Change the keys for panning, zooming, pausing and stopping in Settings, under Controls.</td></tr>
                                 <tr><th scope="row"><kbd>Esc</kbd></th><td>Cancels a building you are placing and closes Stats or Cities. In battle it opens the pause menu with this guide showing; press it again to hide the guide, and once more to return to the battle. In the main menu it closes this guide.</td></tr>
                             </tbody>
                         </table>
@@ -1138,7 +1249,7 @@
                         <li>Low morale weakens a unit: it deals less damage and moves more slowly.</li>
                         <li>At 20 morale or less the unit <strong>routs</strong>. It flashes white, falls back on its own and won't take orders, though it still fires back. It rallies once it is in supply, its morale is back to 50 and it has been safe from pursuers and fire for 3 seconds; a damaged unit then makes for the nearest place it can heal. A routed unit cut off from supply keeps losing morale and runs for your supplied land.</li>
                         <li>Out of combat and in supply, morale recovers 3 points a second, or 11 a second at a town or hospital where the unit can heal.</li>
-                        <li><strong>Stop</strong> on the unit card (or <kbd>H</kbd>) halts your units where they stand.</li>
+                        <li><strong>Stop</strong> on the unit card (or <kbd data-keybind-label="stop">H</kbd>) halts your units where they stand.</li>
                         <li><strong>Retreat</strong> on the unit card pulls your units back to a safer spot nearby.</li>
                     </ul>
                     <h4>Experience</h4>
@@ -1295,6 +1406,7 @@
                         <li><strong>Friends</strong>: send a friend request using someone's player ID. Once they accept, you can invite each other to lobbies.</li>
                         <li><strong>Rankings</strong>: compare players by wins, kills, losses and defeats, worldwide or among friends, or switch to Clans to rank clans by their clan-war results (wins, 1v1 and 2v2 wins, defeats, kills, losses) or by their members' combined multiplayer stats.</li>
                     </ul>
+                    <p>In a multiplayer match, Alt+click the map (or press Ping beside Chat and pick a kind) to ping a spot for your allies: Look here, Attack here, Defend here or Danger. In a free-for-all every player sees your pings. An arrow at the edge of the screen points to a ping out of view; click it to look there.</p>
                     <p>Multiplayer always runs at normal speed and can't be paused. If your connection drops, you have about 20 seconds to reconnect; after that the AI commands your forces until you return. Leaving or surrendering counts as a defeat. If your surrender ends the battle, your units leave the map and your towns and land become neutral; if others are still fighting, the AI takes over your side and you can watch.</p>
                     <p><strong>Your profile.</strong> Your progress, gold and unlocks are saved in this browser. Choose Sign in with Steam under Multiplayer → Your profile to restore them on other devices. Your display name must be unique, and your player ID is what friends use to add you. Lifetime statistics are kept separately for single player and multiplayer.</p>
                 </section>
@@ -1326,7 +1438,7 @@
                         <li><strong>Missions</strong>: historical missions and mission packs, played under Missions → Store.</li>
                         <li><strong>Map skins</strong>: battlefield packs that restyle the whole map.</li>
                         <li><strong>Frontline &amp; command</strong>: styles for borders and order arrows.</li>
-                        <li><strong>Buy gold</strong>: top up your gold through Steam Wallet, or get the <strong>Supporter Pack</strong>: the exclusive Patron Gold skins for every unit in every era, plus 5,000 gold.</li>
+                        <li><strong>Buy gold</strong>: top up your gold through Steam Wallet, or get the <strong>Supporter Pack</strong>: the exclusive Patron Gold skins for every unit in every era, plus 5,000 gold and your name in the game's credits.</li>
                     </ul>
                     <p>Every item shows its price. Standard troop skins and frontline and command styles cost 500 gold each.</p>
                 </section>
@@ -1388,8 +1500,8 @@
                 <div id="supporterPackCard" class="supporter-pack">
                     <div class="supporter-art"><canvas id="supporterPackPreview" width="312" height="144" aria-label="Eight engraved gold unit designs"></canvas></div>
                     <div class="supporter-details"><span class="supporter-eyebrow">The Patron Collection · all four eras</span><h3>Supporter Pack <span>$10</span></h3>
-                    <p id="supporterPackCopy">An exclusive ivory-and-gold skin set for every unit, plus <strong>5,000 gold</strong>. Your support helps Simple Wars grow.</p>
-                    <p class="supporter-mobile-copy">Every unit. Every era. Exclusive gold counters + 5,000 gold.</p>
+                    <p id="supporterPackCopy">An exclusive ivory-and-gold skin set for every unit, plus <strong>5,000 gold</strong> and your name in the game's credits. Your support helps Simple Wars grow.</p>
+                    <p class="supporter-mobile-copy">Every unit. Every era. Exclusive gold counters + 5,000 gold + your name in the credits.</p>
                     <button type="button" class="menu-btn" id="supporterPackBtn" data-steam-product="supporter" onclick="wodOpenSupporterPack()">Get the Supporter Pack · $10</button></div>
                 </div>
 
@@ -1645,7 +1757,7 @@
                 </div>
 
                 <div id="shopTabMapSkins" class="shop-tab-pane" data-shop-pane="mapSkins" role="tabpanel" hidden>
-                    <p class="shop-tab-lead">Choose a <strong>battlefield pack</strong>. Preview terrain, units, structures, front lines and orders in every era, then unlock and equip your favorite. Atlas HD includes its aerial unit art. Default uses your chosen troop skins; the other packs style both armies automatically.</p>
+                    <p class="shop-tab-lead">Choose a <strong>battlefield pack</strong>. Preview terrain, units, structures, front lines and orders in every era, then unlock and equip your favorite. Atlas HD includes its aerial unit art, and Diorama 3D turns the whole battlefield into 3D models. Default uses your chosen troop skins; the other packs style both armies automatically.</p>
                     <div class="shop-option-grid" id="shopMapSkinOptions">
                         <button type="button" class="shop-option-card board-pack-card active" data-map-skin="default" onclick="wodPreviewMapPack('default')" aria-label="Preview Default battlefield pack">
                             <canvas data-board-thumb="default" width="1000" height="560" aria-hidden="true"></canvas>
@@ -1653,7 +1765,11 @@
                         </button>
                         <button type="button" class="shop-option-card board-pack-card" data-map-skin="atlas_hd" onclick="wodPreviewMapPack('atlas_hd')" aria-label="Preview Atlas HD battlefield pack">
                             <canvas data-board-thumb="atlas_hd" width="1000" height="560" aria-hidden="true"></canvas>
-                            <span class="board-pack-card-copy"><span class="board-pack-card-tag">BATTLEFIELD PACK</span><span class="shop-option-title">Atlas HD</span><span class="board-pack-card-note">Detailed aerial terrain and realistic formations, with matching vehicles and vessels. Unit art is included for both armies.</span><span class="shop-option-badge">500 gold · All eras</span><span class="board-pack-card-action">Explore the pack →</span></span>
+                            <span class="board-pack-card-copy"><span class="board-pack-card-tag">BATTLEFIELD PACK</span><span class="shop-option-title">Atlas HD</span><span class="board-pack-card-note">Detailed aerial terrain and realistic formations, with matching vehicles and vessels. Unit art is included for both armies.</span><span class="shop-option-badge">2,500 gold · All eras</span><span class="board-pack-card-action">Explore the pack →</span></span>
+                        </button>
+                        <button type="button" class="shop-option-card board-pack-card" data-map-skin="diorama3d" onclick="wodPreviewMapPack('diorama3d')" aria-label="Preview Diorama 3D battlefield pack">
+                            <canvas data-board-thumb="diorama3d" width="1000" height="560" aria-hidden="true"></canvas>
+                            <span class="board-pack-card-copy"><span class="board-pack-card-tag">FULL 3D BATTLEFIELD</span><span class="shop-option-title">Diorama 3D</span><span class="board-pack-card-note">A sculpted 3D map with sunlit hills, snowy peaks, forests and era towns. Every unit, ship and building is a 3D miniature.</span><span class="shop-option-badge">5,000 gold · All eras</span><span class="board-pack-card-action">Explore the pack →</span></span>
                         </button>
                         <button type="button" class="shop-option-card board-pack-card" data-map-skin="chalkboard" onclick="wodPreviewMapPack('chalkboard')" aria-label="Preview Chalkboard battlefield pack">
                             <canvas data-board-thumb="chalkboard" width="1000" height="560" aria-hidden="true"></canvas>
@@ -1816,6 +1932,14 @@
             <div class="panel panel-wide">
                 <h2>Settings</h2>
                 <div class="settings-section">
+                    <h3 style="color:#f4c84a;margin-top:0;">Language</h3>
+                    <div class="setup-row" style="max-width:420px">
+                        <label for="optLanguage">Language</label>
+                        <select id="optLanguage" class="wod-lang-select" data-no-i18n onchange="wodSetLanguage(this.value)"></select>
+                    </div>
+                    <p class="wod-setup-hint">Translations other than English were made by machine and may read awkwardly in places.</p>
+                </div>
+                <div class="settings-section">
                     <h3 style="color:#e74c3c;margin-top:0;">Reset progress</h3>
                     <p>Clear all saved data for this browser: achievements, lifetime stats, gold, and unlocked unit skins. This cannot be undone.</p>
                     <button type="button" class="menu-btn danger-btn" onclick="resetAllGameProgress()">Reset all progress</button>
@@ -1841,6 +1965,15 @@
                         <input type="checkbox" id="optOrderArrowsFollowPathfinding" class="opt-order-arrows-follow-pathfinding-sync" checked style="margin-top:3px;" />
                         <span>Draw move arrows along the computed march path (pathfinding) instead of waypoint / stroke guide lines.</span>
                     </label>
+                    <label style="display:flex;align-items:flex-start;gap:10px;cursor:pointer;max-width:520px;margin-top:10px;">
+                        <input type="checkbox" id="optMapPings" class="opt-map-pings-sync" checked style="margin-top:3px;" onchange="wodMpPingSetEnabled(this.checked)" />
+                        <span>Map pings in multiplayer: show the spots other players mark on the map, and the Ping button to mark your own. Turn off to see no pings at all.</span>
+                    </label>
+                </div>
+                <div class="settings-section">
+                    <h3 style="color:#2ecc71;margin-top:0;">Controls</h3>
+                    <p style="margin:0 0 8px 0;">Click a key, then press the new one. Backspace clears it, Esc cancels. Saved in this browser.</p>
+                    <div class="wod-keybinds"></div>
                 </div>
                 <div class="settings-section">
                     <h3 style="color:#4cb2e6;margin-top:0;">Accessibility</h3>
@@ -1869,7 +2002,7 @@
                     <label style="display:flex;align-items:center;gap:10px;margin-top:8px;cursor:pointer;">
                         <input type="checkbox" class="wod-sfx-mute" aria-label="Mute game effects" /><span>Mute combat, selection and construction</span>
                     </label>
-                    <div class="wod-music-now-row">Now playing: <span class="wod-music-now">—</span></div>
+                    <div class="wod-music-now-row">Now playing: <span class="wod-music-now" data-no-i18n>—</span></div>
                     <label style="display:block;margin-top:10px;max-width:520px;">
                         <span style="display:block;margin-bottom:4px;">Track</span>
                         <select class="wod-music-track" aria-label="Choose music track"></select>
@@ -1910,12 +2043,19 @@
                         <div class="credit-name">Chris Meehan<br>Bailey Carpenter</div>
                         <p class="credit-thanks">Thank you for helping shape Simple Wars. Your thoughtful suggestions contributed to the game’s design, and your time spent testing, finding bugs and sharing feedback helped make every battle better.</p>
                     </div>
+                    <!-- Players with the Supporter Pack put their names here (js/credits.js, server/credits.js). -->
+                    <div class="credit-card credits-supporters" id="wodCreditsSupporters">
+                        <div class="credit-role">Supporters</div>
+                        <ul class="credits-supporter-list" id="wodCreditsSupporterList" data-no-i18n></ul>
+                        <p class="credit-thanks" id="wodCreditsSupporterNote">Thank you to everyone who supports Simple Wars. Get the Supporter Pack in the Shop to put your name here.</p>
+                        <button type="button" class="wod-editor-btn" id="wodCreditsAddName" hidden>Add your name</button>
+                    </div>
                     <div class="credit-card">
                         <div class="credit-role"><span class="credit-coin-perch" data-coin-perch="3">Music soundtrack</span></div>
                         <div class="credit-name credit-music-body">
                             <p><strong class="credits-music-count">Music soundtrack</strong> · Classical BGM inspired by Hearts of Iron (2002).</p>
                             <p>Recording credits, original sources and licenses are listed for every shipped track. Full offline attributions: <a href="sounds/music/SOURCES.txt" target="_blank" rel="noopener">Music sources</a>.</p>
-                            <ol class="credits-music-list"><li>Loading soundtrack credits…</li></ol>
+                            <ol class="credits-music-list" data-no-i18n><li>Loading soundtrack credits…</li></ol>
                             <div class="credits-music-attr"></div>
                         </div>
                     </div>
@@ -2383,6 +2523,15 @@
                             <input type="checkbox" class="opt-order-arrows-follow-pathfinding-sync" checked style="margin-top:3px;" />
                             <span>Draw move arrows along the computed march path instead of waypoint lines from painted strokes or shift-waypoint paths.</span>
                         </label>
+                        <label style="display:flex;align-items:flex-start;gap:10px;cursor:pointer;max-width:520px;margin-top:10px;">
+                            <input type="checkbox" class="opt-map-pings-sync" checked style="margin-top:3px;" onchange="wodMpPingSetEnabled(this.checked)" />
+                            <span>Map pings in multiplayer: show the spots other players mark on the map, and the Ping button to mark your own. Turn off to see no pings at all.</span>
+                        </label>
+                    </div>
+                    <div class="settings-section" style="margin-top:14px;padding:0;border:none;background:transparent;">
+                        <h4 style="color:#2ecc71;margin:0 0 8px 0;">Controls</h4>
+                        <p style="margin:0 0 8px 0;">Click a key, then press the new one. Backspace clears it, Esc cancels. Saved in this browser.</p>
+                        <div class="wod-keybinds"></div>
                     </div>
                     <div class="settings-section" style="margin-top:14px;padding:0;border:none;background:transparent;">
                         <h4 style="color:#f1c40f;margin:0 0 8px 0;">Sound</h4>
@@ -2403,7 +2552,7 @@
                     <label style="display:flex;align-items:center;gap:10px;margin-top:8px;cursor:pointer;">
                         <input type="checkbox" class="wod-sfx-mute" aria-label="Mute game effects" /><span>Mute combat, selection and construction</span>
                     </label>
-                        <div class="wod-music-now-row">Now playing: <span class="wod-music-now">—</span></div>
+                        <div class="wod-music-now-row">Now playing: <span class="wod-music-now" data-no-i18n>—</span></div>
                         <label style="display:block;margin-top:10px;max-width:520px;">
                             <span style="display:block;margin-bottom:4px;">Track</span>
                             <select class="wod-music-track" aria-label="Choose music track"></select>
@@ -2439,6 +2588,18 @@
     </div>
 
     <div id="wodSpectatorBar" class="hidden" role="status"><span><span id="wodSpectatorLabel">Spectating</span> · <strong id="wodSpectatorRemaining"></strong></span><button type="button" onclick="wodFrameSpectatorBattle()">View battle</button><button type="button" id="wodSpectatorResultBtn" onclick="wodShowSpectatorResult()">Your result</button><button type="button" onclick="dismissCampaignSummaryToMenu()">Exit</button></div>
+    <!-- Replay controls (js/replay.js). -->
+    <div id="wodReplayBar" class="wod-replay-bar hidden" role="group" aria-label="Replay">
+        <div class="wod-replay-row"><span class="wod-replay-badge">Replay</span><span class="wod-replay-title" data-no-i18n></span><span class="wod-replay-time" data-no-i18n>0:00 / 0:00</span></div>
+        <input type="range" class="wod-replay-seek" min="0" max="1" step="1" value="0" aria-label="Replay position" />
+        <div class="wod-replay-row wod-replay-controls">
+            <button type="button" class="wod-replay-back" title="Back 15 seconds" aria-label="Back 15 seconds">«15</button>
+            <button type="button" class="wod-replay-play" title="Pause" aria-label="Pause">❚❚</button>
+            <button type="button" class="wod-replay-fwd" title="Forward 15 seconds" aria-label="Forward 15 seconds">15»</button>
+            <span class="wod-replay-speeds"><button type="button" data-replay-speed="1">1×</button><button type="button" data-replay-speed="2">2×</button><button type="button" data-replay-speed="4">4×</button><button type="button" data-replay-speed="8">8×</button></span>
+            <button type="button" class="wod-replay-exit">Exit</button>
+        </div>
+    </div>
     <link rel="stylesheet" href="css/spectator.css?v=edfd119f6b">
 
     <!-- Production: static site simple-wars-live.onrender.com talks to Node relay simple-wars.onrender.com (wss). -->
@@ -2452,24 +2613,26 @@
     })();
     </script>
 <script src="js/errors.js?v=1af9822b8c"></script>
-<script src="store-catalog.js?v=155e03d4af"></script>
+<script src="store-catalog.js?v=6a021657e1"></script>
 <script src="map-gen-worker.js?v=dfa8860cff"></script>
 <script src="premium-unit-art.js?v=393b6dd3cc"></script>
-<script src="board-art.js?v=64db5bd0ee"></script>
+<script src="diorama-3d.js?v=9890595c1b"></script>
+<script src="board-art.js?v=6f21d3f9e9"></script>
 <script src="hd-relief.js?v=6e7d9a7607"></script>
 <link rel="stylesheet" href="board-art.css?v=8c5d282b68">
-<script src="commerce-client.js?v=3abda566ec"></script>
-<script src="multiplayer-client.js?v=59b550a8bd"></script>
+<script src="commerce-client.js?v=c4c8ef20e9"></script>
+<script src="multiplayer-client.js?v=c6769cda43"></script>
     <script src="ancient-civ-emblems.js?v=5c7b33e5a1"></script>
-    <script src="music-player.js?v=4102f187e8"></script>
+    <script src="music-player.js?v=8353d4012b"></script>
     <script src="battle-audio.js?v=a7356989e2"></script>
     <script src="campaign-ui.js?v=1654292d2f"></script>
     <!-- Game script, in load order: functions and constants per area first, js/main.js (startup) last. -->
-    <script src="js/changelog.js?v=19026ca80b"></script>
-    <script src="js/core.js?v=cb9b8b55d0"></script>
-    <script src="js/world.js?v=893a0720a2"></script>
+    <script src="js/changelog.js?v=a597b51ff9"></script>
+    <script src="js/i18n.js?v=82f3734bb4"></script>
+    <script src="js/core.js?v=20ac941ee2"></script>
+    <script src="js/world.js?v=45bdcbbf20"></script>
     <script src="js/units.js?v=4e9b5a2800"></script>
-    <script src="js/eras.js?v=2f1ffc7cd0"></script>
+    <script src="js/eras.js?v=4a6371f8e8"></script>
     <script src="js/mapgen-sym.js?v=8dabd40e18"></script>
     <script src="js/mapgen.js?v=6a7e4115f1"></script>
     <script src="js/workers.js?v=4cc01484d2"></script>
@@ -2478,8 +2641,8 @@
     <script src="js/orders.js?v=cd7e9d5189"></script>
     <script src="js/deploy.js?v=ed0932165c"></script>
     <script src="js/economy.js?v=df5f8059ae"></script>
-    <script src="js/production.js?v=00ac64fcd7"></script>
-    <script src="js/sim.js?v=a22edcd286"></script>
+    <script src="js/production.js?v=262622e583"></script>
+    <script src="js/sim.js?v=bb50edc655"></script>
     <script src="js/fog.js?v=1202a9511b"></script>
     <!-- The AI, by concern (js/ai/brain.js explains the parts and the engine's entry points). -->
     <script src="js/ai/brain.js?v=77a01c4d7a"></script>
@@ -2492,28 +2655,35 @@
     <script src="js/ai/navy.js?v=7bbff4ff45"></script>
     <script src="js/ai/medical.js?v=2dc0fce4c2"></script>
     <script src="js/ai/field-command.js?v=ba3ed73171"></script>
-    <script src="js/render-terrain.js?v=7991f32080"></script>
-    <script src="js/render-units.js?v=b7699dfc97"></script>
+    <script src="js/render-terrain.js?v=0c8c0c6f9d"></script>
+    <script src="js/render-units.js?v=547e976270"></script>
     <script src="js/render-orders.js?v=dd9c691ac4"></script>
-    <script src="js/render.js?v=a89a504208"></script>
-    <script src="js/ui.js?v=c83f3c021c"></script>
+    <script src="js/render.js?v=e5631bf60f"></script>
+    <script src="js/ui.js?v=3374edabd6"></script>
     <script src="js/report.js?v=4ee7468b2d"></script>
-    <script src="js/input.js?v=be1064a4a2"></script>
+    <script src="js/keybinds.js?v=8a1a551490"></script>
+    <script src="js/input.js?v=111770abc9"></script>
     <script src="js/saves.js?v=0bc6cfa6f9"></script>
-    <script src="js/game-saves.js?v=23b6a34866"></script>
-    <script src="js/progress.js?v=bb6047c791"></script>
-    <script src="js/shop.js?v=d41878249e"></script>
+    <script src="js/game-saves.js?v=b1e9d83513"></script>
+    <script src="js/progress.js?v=5f8456e9d4"></script>
+    <script src="js/shop.js?v=30cb57242a"></script>
     <script src="js/audio.js?v=e47e9ed124"></script>
-    <script src="js/missions.js?v=18abc042c3"></script>
-    <script src="js/campaign.js?v=18952e2245"></script>
-    <script src="js/multiplayer.js?v=f2aa8642cb"></script>
-    <script src="js/clans.js?v=7712d26cfa"></script>
-    <script src="js/admin.js?v=b60a916f81"></script>
+    <script src="js/missions.js?v=765a589957"></script>
+    <script src="js/campaign.js?v=e64a9713af"></script>
+    <script src="js/multiplayer.js?v=9ee1eb6df9"></script>
+    <script src="js/clans.js?v=1a8e4d0584"></script>
+    <script src="js/admin.js?v=77a339bc8f"></script>
     <script src="js/mp-chat.js?v=cc4082fca5"></script>
-    <script src="js/game.js?v=4b1e491566"></script>
+    <script src="js/mp-ping.js?v=b2754a6369"></script>
+    <script src="js/quests.js?v=a842ea211b"></script>
+    <script src="js/replay.js?v=882fb73443"></script>
+    <script src="js/profile.js?v=47840ad92e"></script>
+    <script src="js/credits.js?v=a3f2a76368"></script>
+    <script src="js/map-library.js?v=bf7ad632dc"></script>
+    <script src="js/game.js?v=7af10f7095"></script>
     <script src="js/dev.js?v=8099438850"></script>
-    <script src="js/tutorial.js?v=7f42c5814f"></script>
-    <script src="js/main.js?v=5ce06907d0"></script>
-    <script src="map-editor.js?v=d59eb6d7b6"></script>
+    <script src="js/tutorial.js?v=93a9f52c2e"></script>
+    <script src="js/main.js?v=46847c1ea6"></script>
+    <script src="map-editor.js?v=2698524208"></script>
 </body>
 </html>

@@ -398,6 +398,7 @@ function wodDrawFortBunkerCore(ctx, w, h, fxLite, pal) {
     ctx.strokeRect(-gw * 0.5, -h * 1.05, gw, gh);
 }
 function drawFortSticker(ctx, f, factionCol, fxLite, culPadFn, period) {
+    if(wodDioramaMapActive()){if(!culPadFn||culPadFn(f.x,f.y,30))WodDiorama.structure(ctx,'fort',f.x,f.y,factionCol,fxLite?.8:1,period||wodGetRenderPeriod());return;}
     if(wodBoardMapActive()){if(!culPadFn||culPadFn(f.x,f.y,30))WodBoardArt.structure(ctx,wodBoardMapActive(),'fort',f.x,f.y,factionCol,fxLite?.8:1,period||wodGetRenderPeriod());return;}
     period = period || wodGetRenderPeriod();
     let footprint = fxLite ? 20 : 26;
@@ -492,8 +493,11 @@ function drawBridgeSticker(ctx, br, fxLite, culPadFn, alphaMul) {
     let h = br.h || (gameData.hexRadius || 20) * 0.65;
     let footprint = Math.max(w, h) * 0.58;
     if(typeof culPadFn === 'function' && !culPadFn(br.x, br.y, footprint)) return;
-    if(wodBoardMapActive()){WodBoardArt.bridge(ctx,wodBoardMapActive(),br,alphaMul==null?1:alphaMul);return;}
+    if(wodDioramaMapActive()){WodDiorama.bridge(ctx,br,alphaMul==null?1:alphaMul,wodGetRenderPeriod());return;}
+    if(wodBoardMapActive()){WodBoardArt.bridge(ctx,wodBoardMapActive(),br,alphaMul==null?1:alphaMul,wodGetRenderPeriod());return;}
     alphaMul = alphaMul == null ? 1 : alphaMul;
+    const era=wodGetRenderPeriod();
+    if(era!=='modern'){wodDrawEraBridge(ctx,br,w,h,fxLite,alphaMul,era);return;}
     ctx.save();
     ctx.globalAlpha = alphaMul;
     ctx.translate(br.x, br.y);
@@ -517,6 +521,30 @@ function drawBridgeSticker(ctx, br, fxLite, culPadFn, alphaMul) {
         ctx.moveTo(px, -h * 0.5);
         ctx.lineTo(px, h * 0.5);
         ctx.stroke();
+    }
+    ctx.restore();
+}
+// Older bridges in the classic style: logs on timber piles (ancient), a stone bridge with parapets and cutwaters
+// (medieval), planks laid over a line of boats (Napoleonic). Modern keeps the plank deck above.
+function wodDrawEraBridge(ctx,br,w,h,lite,alpha,era) {
+    ctx.save();ctx.globalAlpha=alpha;ctx.translate(br.x,br.y);if(br.angle)ctx.rotate(br.angle);ctx.lineJoin='round';
+    ctx.fillStyle='rgba(0,0,0,0.18)';ctx.beginPath();ctx.ellipse(0,h*.42,w*.46,h*.32,0,0,Math.PI*2);ctx.fill();
+    const lw=lite?1.1:1.4,line=(x0,y0,x1,y1)=>{ctx.beginPath();ctx.moveTo(x0,y0);ctx.lineTo(x1,y1);ctx.stroke();};
+    if(era==='ancient') {
+        ctx.fillStyle='#4a3828';for(let x=-w/2+5;x<w/2;x+=11)for(const y of [-h/2-2,h/2+2]){ctx.beginPath();ctx.arc(x,y,2.4,0,Math.PI*2);ctx.fill();}
+        ctx.fillStyle='#8f7350';ctx.strokeStyle='#463422';ctx.lineWidth=lw;ctx.fillRect(-w/2,-h/2,w,h);ctx.strokeRect(-w/2,-h/2,w,h);
+        ctx.strokeStyle='#5e4630';ctx.lineWidth=lw*.8;for(let x=-w/2+4.5,i=0;x<w/2-1;x+=4.5,i++){const j=((i*37)%5-2)*.35;line(x+j,-h/2,x-j,h/2);}
+    } else if(era==='medieval') {
+        ctx.fillStyle='#9e988b';ctx.strokeStyle='#4f4a42';ctx.lineWidth=lw;
+        for(const x of [-w/4,w/4])for(const s of [-1,1]){ctx.beginPath();ctx.moveTo(x-5,s*h/2);ctx.lineTo(x,s*(h/2+6));ctx.lineTo(x+5,s*h/2);ctx.closePath();ctx.fill();ctx.stroke();}
+        ctx.fillStyle='#b3ac9e';ctx.fillRect(-w/2,-h/2,w,h);ctx.strokeRect(-w/2,-h/2,w,h);
+        ctx.fillStyle='#857e71';ctx.fillRect(-w/2,-h/2,w,h*.18);ctx.fillRect(-w/2,h/2-h*.18,w,h*.18);
+        ctx.strokeStyle='#7d766a';ctx.lineWidth=lw*.7;line(-w/2,0,w/2,0);for(const [row,y] of [[0,-h*.17],[1,h*.17]])for(let x=-w/2+(row?5:9.5);x<w/2;x+=9)line(x,y-h*.12,x,y+h*.12);
+    } else {
+        ctx.fillStyle='#5d4a36';ctx.strokeStyle='#33271b';ctx.lineWidth=lw;for(let x=-w/2+6;x<w/2;x+=12){ctx.beginPath();ctx.ellipse(x,0,4,h/2+4,0,0,Math.PI*2);ctx.fill();ctx.stroke();}
+        ctx.fillStyle='#b39a74';ctx.strokeStyle='#4a3828';ctx.fillRect(-w/2,-h*.32,w,h*.64);ctx.strokeRect(-w/2,-h*.32,w,h*.64);
+        ctx.strokeStyle='#7a6145';ctx.lineWidth=lw*.7;for(let x=-w/2+3.5;x<w/2;x+=3.5)line(x,-h*.32,x,h*.32);
+        ctx.strokeStyle='#d8cfb4';ctx.setLineDash([3,2]);ctx.lineWidth=lw*.8;for(const y of [-h*.32,h*.32])line(-w/2,y,w/2,y);ctx.setLineDash([]);
     }
     ctx.restore();
 }
@@ -1193,7 +1221,10 @@ function placeHospitalAtHex(hex,owner,opts={}) {
     return true;
 }
 function wodDrawHospital(ctx,h) {
-    if(wodBoardMapActive()){WodBoardArt.structure(ctx,wodBoardMapActive(),'hospital',h.x,h.y,'#db739e',.6);return;}
+    if(wodDioramaMapActive()){WodDiorama.structure(ctx,'hospital',h.x,h.y,wodFactionColor(h.owner)||'#93aaa8',1,wodGetRenderPeriod());return;}
+    if(wodBoardMapActive()){WodBoardArt.structure(ctx,wodBoardMapActive(),'hospital',h.x,h.y,'#db739e',.6,wodGetRenderPeriod());return;}
+    // Older eras: a healing sanctuary, a monastery infirmary or a field hospital (modern keeps the ward block below).
+    if(WodBoardArt.eraStructure(ctx,'sticker','hospital',h.x,h.y,wodFactionColor(h.owner)||'#93aaa8',.6,wodGetRenderPeriod()))return;
     ctx.save();ctx.translate(h.x,h.y);ctx.scale(.5,.5);ctx.lineJoin='round';
     ctx.fillStyle='#071b2360';ctx.beginPath();ctx.ellipse(3,17,29,12,0,0,Math.PI*2);ctx.fill();
     ctx.fillStyle='#a8b0a3';ctx.strokeStyle='#48595a';ctx.lineWidth=1.1;ctx.beginPath();ctx.roundRect(-26,-9,52,31,4);ctx.fill();ctx.stroke();
@@ -1364,7 +1395,8 @@ function wodDrawTransport(ctx,u,r,color) {
     for(let x=-8;x<=12;x+=3){ctx.beginPath();ctx.moveTo(x,-5);ctx.lineTo(x,5);ctx.stroke();}
     if(old){for(const y of [-10,10])for(let x=-8;x<=8;x+=5){ctx.beginPath();ctx.moveTo(x,y*.7);ctx.lineTo(x+2,y);ctx.stroke();}}
     else {ctx.fillStyle='#ccd2bf';ctx.fillRect(-12,-4,5,8);ctx.fillStyle='#354c57';ctx.fillRect(-10,-2,2,4);ctx.strokeStyle='#c4ccc0';ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(16,-6);ctx.lineTo(16,6);ctx.stroke();}
-    if(era==='napoleonic'||era==='medieval'){ctx.strokeStyle='#493e2b';ctx.lineWidth=.8;ctx.beginPath();ctx.moveTo(-3,-13);ctx.lineTo(-3,5);ctx.stroke();ctx.fillStyle='#ddd1ae';ctx.beginPath();ctx.moveTo(-2,-12);ctx.lineTo(5,-3);ctx.lineTo(-2,1);ctx.fill();}
+    if(era==='medieval'){ctx.fillStyle='#7d5f40';ctx.fillRect(-13,-6,5,12);ctx.strokeStyle='#3b2d1e';ctx.lineWidth=.7;ctx.strokeRect(-13,-6,5,12);ctx.fillStyle='#ddd1ae';ctx.beginPath();ctx.roundRect(-1.5,-11,3.2,22,1.2);ctx.fill();ctx.stroke();}
+    else if(era==='napoleonic'){ctx.fillStyle='#ece5cc';ctx.strokeStyle='#5b5040';ctx.lineWidth=.7;for(const x of [-6,5]){ctx.beginPath();ctx.roundRect(x-1.5,-10,3,20,1.2);ctx.fill();ctx.stroke();}}
     ctx.fillStyle=color;ctx.fillRect(-13,-7,8,2);
     if(u.cargo){ctx.fillStyle='#d5c89e';if(u.cargo.type==='heavy'){ctx.fillRect(-3,-3,10,6);ctx.fillStyle='#647052';ctx.fillRect(0,-2,5,4);}else for(let x=-1;x<=6;x+=5)for(const y of [-2,2]){ctx.beginPath();ctx.arc(x,y,1.4,0,Math.PI*2);ctx.fill();}}
     ctx.restore();

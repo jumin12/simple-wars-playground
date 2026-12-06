@@ -212,14 +212,43 @@ function wodRefreshUrbanHexColorsForPeriod(period) {
     // (the "small freeze every few seconds" during play).
     if(changed) wodMarkTerrainFullDirty();
 }
+// (the Map Editor builds in the eras this player has unlocked; the others are listed, locked)
 function wodRebuildEditorPeriodSelectEl(el) {
     if(!el) return;
     let cur = gameData.gamePeriod || 'modern';
-    if(!WOD_PERIOD_IDS.includes(cur)) cur = 'modern';
-    el.innerHTML = wodListAllPeriodIds().map((pid) =>
-        '<option value="' + pid + '">' + wodPeriodLabel(pid) + '</option>'
+    if(!WOD_PERIOD_IDS.includes(cur) || !wodIsPeriodUnlocked(cur)) cur = 'modern';
+    el.innerHTML = wodListAllPeriodIds().map((pid) => wodIsPeriodUnlocked(pid)
+        ? '<option value="' + pid + '">' + wodPeriodLabel(pid) + '</option>'
+        : '<option value="' + pid + '" disabled>' + wodLockedPeriodLabel(pid) + '</option>'
     ).join('');
     el.value = cur;
+}
+function wodLockedPeriodLabel(id) {
+    if(id === 'napoleonic') return 'Napoleonic (locked)';
+    if(id === 'medieval') return 'Medieval (locked)';
+    if(id === 'ancient') return 'Ancient (locked)';
+    return wodPeriodLabel(id);
+}
+/** What a player sees when a custom map is set in an era they have not unlocked: it plays (or is edited) in Modern. */
+function wodLockedEraNotice(id) {
+    if(id === 'napoleonic') return 'This map is set in the Napoleonic era, which you have not unlocked: it uses the Modern era. Unlock the Napoleonic era in the Shop to use it as made.';
+    if(id === 'medieval') return 'This map is set in the Medieval era, which you have not unlocked: it uses the Modern era. Unlock the Medieval era in the Shop to use it as made.';
+    if(id === 'ancient') return 'This map is set in the Ancient era, which you have not unlocked: it uses the Modern era. Unlock the Ancient era in the Shop to use it as made.';
+    return '';
+}
+/** One line for a custom map's list entry whose era is locked. */
+function wodLockedEraShort(id) {
+    if(id === 'napoleonic') return 'Plays in the Modern era until you unlock the Napoleonic era in the Shop.';
+    if(id === 'medieval') return 'Plays in the Modern era until you unlock the Medieval era in the Shop.';
+    if(id === 'ancient') return 'Plays in the Modern era until you unlock the Ancient era in the Shop.';
+    return '';
+}
+/** A unit skin written into a custom map's units: kept only when this player owns it. */
+function wodSkinOverrideAllowed(skin) {
+    if(!skin || skin === 'nato' || skin === 'default') return true;
+    if(gameData.ownedUnitSkins && gameData.ownedUnitSkins[skin]) return true;
+    try { if(WodStoreCatalog.premiumBase(skin) === 'supporterGold' && wodHasSupporterPack()) return true; } catch(_) {}
+    return false;
 }
 function wodRebuildPeriodSelectEl(el) {
     if(!el) return;
@@ -289,7 +318,7 @@ function wodApplyPeriodUiLabels() {
         let unitMode = /buyUnit\('([^']+)'\)/.exec(oc)?.[1];
         let buildMode = Object.entries({ Factory:'factory', Farm:'farm', Harbor:'harbor', Fort:'fort', Hospital:'hospital', Bridge:'bridge' }).find(([name]) => oc.includes('begin'+name+'Build'))?.[1];
         let mode = unitMode || buildMode;
-        if(mode) btn.title = btn.textContent + ' · ' + WOD_PRODUCTION_SECONDS[mode] + ' seconds' + (mode === 'bridge' ? ' · drag from one bank to the other, up to ' + WOD_BRIDGE_MAX_CELLS + ' water cells' : '');
+        if(mode) btn.title = wodEnglishText(btn) + ' · ' + WOD_PRODUCTION_SECONDS[mode] + ' seconds' + (mode === 'bridge' ? ' · drag from one bank to the other, up to ' + WOD_BRIDGE_MAX_CELLS + ' water cells' : '');
         if(mode && btn.closest('.wod-m-sheet--units,.wod-m-sheet--build')) {
             // Stable semantic fields keep long era names separate from price and timing.
             const price=unitMode?getUnitCost(mode).money:({factory:WOD_PRICE_FACTORY,farm:WOD_PRICE_FARM,harbor:WOD_PRICE_HARBOR,fort:WOD_PRICE_FORT,hospital:WOD_PRICE_HOSPITAL,bridge:WOD_PRICE_BRIDGE_PER_CELL})[mode];

@@ -1,7 +1,9 @@
 'use strict';
 // Admin tools on the relay, for the players named in WOD_ADMIN_PLAYER_IDS (player IDs, WOD-XXXX-XXXX, separated by
 // commas, set on the hosting service; a player's ID is shown on their multiplayer profile). An admin can find any player
-// or clan, rename a player or a clan, remove a clan member, make another member the leader, and disband a clan.
+// or clan, rename a player or a clan, remove a clan member, make another member the leader, and disband a clan. The
+// Shop view says what players buy with gold and which gold packs they buy; the Credits view lists the supporters' names
+// and can take one out.
 // Only an admin is told they are one (registered.admin), so only they see the Admin tab (js/admin.js); every admin_
 // message is checked here again, so a game that sends one without being an admin is refused. Each change is logged
 // (the hosting service's log, and the last hundred in the Admin tab).
@@ -13,7 +15,7 @@ function parseAdminIds(raw, sanitizePlayerId) {
 
 function createAdmin(ctx) {
     const { adminIds, profiles, clans, sanitizePlayerId, knownPlayerNames, validateDisplayNameForPlayer, displayNameKey,
-        playerNameFlagged, isOnline, onPlayerRenamed, onClanChanged, onClanDisbanded, onMemberRemoved, log = console.log, now = Date.now } = ctx;
+        playerNameFlagged, shopReport, credits, isOnline, onPlayerRenamed, onClanChanged, onClanDisbanded, onMemberRemoved, log = console.log, now = Date.now } = ctx;
     const history = [];
     const isAdmin = pid => !!pid && adminIds.has(pid);
     const nameOf = pid => String(profiles.getProfile(pid)?.profile.mpDisplayName || knownPlayerNames().get(pid) || pid);
@@ -67,6 +69,17 @@ function createAdmin(ctx) {
             return clan ? { t: 'admin_clan', clan } : { t: 'admin_error', msg: 'That clan no longer exists.' };
         }
         if(t === 'admin_log') return { t: 'admin_log', entries: history.slice(0, 100) };
+        // (the Shop view reads the Steam orders from the database: a promise)
+        if(t === 'admin_shop') return shopReport ? shopReport() : { t: 'admin_error', msg: 'Shop stats are not available.' };
+        if(t === 'admin_credits') return { t: 'admin_credits', entries: credits ? credits.adminList() : [] };
+        if(t === 'admin_credit_remove') {
+            if(!credits) return { t: 'admin_error', msg: 'Credits are not available.' };
+            return credits.remove(pid).then(e => {
+                if(!e) return { t: 'admin_error', msg: 'That name is no longer in the credits.' };
+                record(by, 'removed from the credits', pid, e.name);
+                return reply('Took the name out of the credits.', { playerId: pid });
+            });
+        }
         if(t === 'admin_rename_player') {
             const r = renamePlayer(by, pid, msg.name);
             return r.ok ? reply('Renamed the player.', { playerId: pid }) : { t: 'admin_error', msg: r.msg };

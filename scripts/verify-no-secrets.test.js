@@ -26,12 +26,17 @@ try {
   detects('SG.' + 'Ab9'.repeat(8) + '.' + 'Cd8'.repeat(8));
   detects('-----BEGIN ' + 'OPENSSH PRIVATE KEY-----', 'private-key');
   detects('apiKey: "' + 'a1'.repeat(20) + '"', 'credential-literal');
+  detects('"password": "' + 'Ab9'.repeat(8) + '"', 'credential-literal');
+  detects('dbPassword = "' + 'Ab9'.repeat(8) + '"', 'credential-literal');
+  detects('{"client_secret":"' + 'Ab9'.repeat(8) + '"}', 'credential-literal');
   detects('"Bearer ' + 'Ab9'.repeat(12) + '"', 'authorization-literal');
   detects('?api_key=' + 'Ab9'.repeat(12), 'credential-query');
   detects('https://user:' + 'Ab9'.repeat(12) + '@example.invalid', 'credential-url');
   detects(key, 'provider-secret', 'utf16le');
   const clean = [];
   scanBuffer(Buffer.from('const key = process.env.ELEVENLABS_API_KEY; apiKey: "YOUR_ELEVENLABS_API_KEY"; steamAppId: 5043620; sk_FragCoord_Workaround; sk_color_dodge_component;'), 'clean.js', clean);
+  // a translation dictionary's UI labels (lang/*.json)
+  scanBuffer(Buffer.from('"Match password": "Mot de passe de la partie",\n"Lobby password": "Adgangskode til lobbyen",'), 'lang/fr.json', clean);
   assert.deepEqual(clean, []);
   checks++;
   for (const file of ['.env', 'assets/.env.production', '.npmrc', '.aws/credentials', 'private.pfx', 'id_ed25519']) assert(sensitivePath(file));

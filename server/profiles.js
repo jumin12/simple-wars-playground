@@ -40,7 +40,7 @@ const PURCHASABLE_SKINS = new Set([
 ]);
 
 const SHOP_VISUAL_IDS = new Set([
-  'map_atlas_hd', 'map_chalkboard', 'map_whiteboard',
+  'map_atlas_hd', 'map_chalkboard', 'map_whiteboard', 'map_diorama3d',
   'viz_frontline_dotted', 'viz_frontline_double', 'viz_frontline_dashed', 'viz_frontline_dashdot',
   'viz_frontline_thick', 'viz_frontline_glow',
   'viz_arrow_dotted', 'viz_arrow_line', 'viz_arrow_dashed', 'viz_arrow_chevron',
@@ -116,6 +116,7 @@ function defaultProfile(playerId) {
       gamePeriod: 'modern',
       gamePeriodChangedAt: 0,
       mpDisplayName: '',
+      nameConfirmedAt: 0,
       friends: [],
       friendRequestsOut: [],
       friendRequestsIn: [],
@@ -377,6 +378,7 @@ async function webSteamIdentity(steamId,progress,secret){
   await profileStore.saveSession(crypto.createHash('sha256').update(result.profileToken).digest('hex'),{playerId:result.playerId,identityKey:'steam:'+steamId,expires});await flush();
   return {...result,expires};
 }
+function playerIdForSteam(steamId){return profileStore.links.get('steam:'+String(steamId||''))||'';}
 function steamIdForPlayer(id){return [...profileStore.links].find(([key,pid])=>pid===id&&key.startsWith('steam:'))?.[0].slice(6)||'';}
 function applySteamWallet(id,wallet){
   if(!wallet)return;const p=getProfile(id);Object.assign(p.profile,{steamWalletManaged:true,gold:wallet.gold,ownedUnitSkins:wallet.ownedSkins,ownedShopVisuals:wallet.ownedVisuals,supporterPack:wallet.supporter});p.updatedAt=Date.now();scheduleSave();
@@ -452,6 +454,8 @@ function hydrateProfile(playerId, row) {
   base.profile.ownedUnitSkins.nato = true;
   base.profile.equippedShopMapId = p.equippedShopMapId ? String(p.equippedShopMapId).slice(0, 64) : null;
   base.profile.mpDisplayName = String(p.mpDisplayName || '').trim().slice(0, 24);
+  // (when the player chose or kept their name: the game asks a returning player once)
+  base.profile.nameConfirmedAt = clampInt(p.nameConfirmedAt, 0, Number.MAX_SAFE_INTEGER);
   // (an admin renamed this player away from a name, kept as its match key: a game still holding that name is given the
   // admin's instead when it connects, server/admin.js)
   if (p.adminRenamedFrom) base.profile.adminRenamedFrom = String(p.adminRenamedFrom).slice(0, 64);
@@ -482,8 +486,109 @@ function hydrateProfile(playerId, row) {
   base.updatedAt = Math.max(0, parseInt(row.updatedAt, 10) || 0);
   // (when the profile was made; one saved before profiles kept it is older than any that has it)
   base.createdAt = Math.max(0, parseInt(row.createdAt, 10) || 0);
+  const quest = sanitizeDailyQuest(row.dailyQuest);
+  if (quest) base.dailyQuest = quest;
+  const battles = sanitizeBattleLog(row.battleLog);
+  if (battles.length) base.battleLog = battles;
   recomputeAchievements(base);
   return base;
+}
+
+// Daily quests (js/quests.js): a player's best score for each of today's three quests, kept in their profile so the day's
+// leaderboard survives a relay restart. Only the latest day is kept.
+const QUEST_DAY_RE = /^\d{4}-\d{2}-\d{2}$/, QUEST_ID_RE = /^q[123]_[a-z0-9_]{1,44}$/, QUEST_SCORE_MAX = 50000;
+function sanitizeDailyQuest(v) {
+  if (!v || typeof v !== 'object' || typeof v.day !== 'string' || !QUEST_DAY_RE.test(v.day)) return null;
+  const quests = {};
+  for (const [k, s] of Object.entries(v.quests || {}).slice(0, 3)) if (QUEST_ID_RE.test(k)) quests[k] = clampInt(s, 0, QUEST_SCORE_MAX);
+  return { day: v.day, quests, at: clampInt(v.at, 0, Number.MAX_SAFE_INTEGER) };
+}
+let questRowsCache = null;
+/** Keeps a quest's best score today: at most three quests a day per player. Returns the day's record, or null. */
+function recordQuestScore(playerId, day, questId, score) {
+  const p = peekProfile(playerId);
+  if (!p || !QUEST_DAY_RE.test(day) || !QUEST_ID_RE.test(questId)) return null;
+  let d = p.dailyQuest;
+  if (!d || d.day !== day) d = p.dailyQuest = { day, quests: {}, at: 0 };
+  if (!(questId in d.quests) && Object.keys(d.quests).length >= 3) return d;
+  const s = clampInt(score, 0, QUEST_SCORE_MAX);
+  if (s > (d.quests[questId] || 0)) { d.quests[questId] = s; d.at = Date.now(); questRowsCache = null; scheduleSave(); }
+  return d;
+}
+/** The day's players by their total (the three quests' best scores added), highest first; ties: who got there first. */
+function dailyQuestRows(day) {
+  if (questRowsCache && questRowsCache.day === day) return questRowsCache.rows;
+  const rows = [];
+  for (const [id, p] of profiles) {
+    const d = p.dailyQuest;
+    if (!d || d.day !== day) continue;
+    const total = Object.values(d.quests).reduce((a, b) => a + b, 0);
+    if (total > 0) rows.push({ playerId: id, total, at: d.at, quests: { ...d.quests } });
+  }
+  rows.sort((a, b) => b.total - a.total || a.at - b.at);
+  questRowsCache = { day, rows };
+  return rows;
+}
+
+// Battle logs (js/replay.js): the last five battles a player fought, as their game sums them up (the replays stay on the
+// player's device). Shown on their public profile; several devices' battles merge, newest first.
+const BATTLE_MODES = new Set(['skirmish', 'mission', 'campaign', 'multiplayer']), BATTLE_RESULTS = new Set(['win', 'loss', 'draw']);
+const BATTLE_ERAS = ['modern', 'ancient', 'medieval', 'napoleonic'];
+function sanitizeBattle(b) {
+  if (!b || typeof b !== 'object') return null;
+  const str = (v, n) => String(v == null ? '' : v).replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, n);
+  const id = str(b.id, 40).replace(/[^\w-]/g, '');
+  if (!id) return null;
+  const players = (Array.isArray(b.players) ? b.players : []).slice(0, 8).filter((x) => x && typeof x === 'object').map((x) => ({
+    name: str(x.name, 24) || '?', color: /^#[0-9a-f]{6}$/i.test(String(x.color || '')) ? String(x.color) : '#888888',
+    ai: !!x.ai, me: !!x.me, won: !!x.won, playerId: sanitizePlayerId(x.playerId || '') || undefined,
+  }));
+  return {
+    id, at: clampInt(b.at, 0, Number.MAX_SAFE_INTEGER), mode: BATTLE_MODES.has(b.mode) ? b.mode : 'skirmish',
+    result: BATTLE_RESULTS.has(b.result) ? b.result : 'loss', title: str(b.title, 60), era: BATTLE_ERAS.includes(b.era) ? b.era : 'modern',
+    seconds: clampInt(b.seconds, 0, 86400), kills: clampInt(b.kills, 0, 999999), losses: clampInt(b.losses, 0, 999999),
+    towns: clampInt(b.towns, 0, 9999), players,
+  };
+}
+function sanitizeBattleLog(list) {
+  const out = [], seen = new Set();
+  for (const b of (Array.isArray(list) ? list : []).slice(0, 30)) {
+    const s = sanitizeBattle(b);
+    if (s && !seen.has(s.id)) { seen.add(s.id); out.push(s); }
+  }
+  return out.sort((a, b) => b.at - a.at).slice(0, 5);
+}
+/** The battles a player's game reports, merged with the ones kept: the newest five. */
+function recordBattleLog(playerId, list) {
+  const p = peekProfile(playerId);
+  if (!p) return null;
+  p.battleLog = sanitizeBattleLog([...(Array.isArray(list) ? list.slice(0, 20) : []), ...(p.battleLog || [])]);
+  scheduleSave();
+  return p.battleLog;
+}
+// (a stat block summed up for a profile card: kills, losses, battles won, buildings...)
+function statSummary(...blocks) {
+  const t = {};
+  for (const b of blocks) for (const [k, v] of Object.entries(b || {})) t[k] = (t[k] || 0) + (Number(v) || 0);
+  const sum = (re) => Object.entries(t).reduce((s, [k, v]) => s + (re.test(k) ? v : 0), 0);
+  return {
+    matches: t.matchesCompleted | 0, won: t.matchesWon | 0, lost: t.matchesLost | 0, kills: (t.enemyTroopKills | 0) + (t.enemyMarineKills | 0) + (t.enemyTankKills | 0) + (t.enemyShipKills | 0),
+    losses: (t.ownTroopLosses | 0) + (t.ownMarineLosses | 0) + (t.ownTankLosses | 0) + (t.ownShipLosses | 0),
+    towns: t.citiesCaptured | 0, units: sum(/^unitsBuilt/), buildings: (t.factoriesBuilt | 0) + (t.harborsBuilt | 0) + (t.farmsBuilt | 0) + (t.fortsBuilt | 0) + (t.hospitalsBuilt | 0),
+  };
+}
+/** What any player may see of another (js/profile.js): when they started, their unit skin, single-player and
+ *  multiplayer stats, and their last five battles. Never gold, purchases, friends or anything private. */
+function publicProfile(playerId) {
+  const p = peekProfile(playerId);
+  if (!p) return null;
+  const mp = p.multiplayer || {}, modes = p.statsByMode || {};
+  return {
+    playerId: p.playerId, createdAt: p.createdAt || 0, unitSkin: validateEquippedSkin(p, p.profile.unitSkin),
+    sp: statSummary(modes.singleplayer && modes.singleplayer.totals, modes.legacy && modes.legacy.totals),
+    mp: Object.assign(statSummary(modes.multiplayer && modes.multiplayer.totals), { matches: mp.gamesPlayed | 0, won: mp.wins | 0, lost: mp.losses | 0 }),
+    battles: (p.battleLog || []).slice(0, 5),
+  };
 }
 
 function getProfile(playerId) {
@@ -655,6 +760,7 @@ function syncProgress(playerId, payload) {
       const name = String(cp.mpDisplayName || '').trim().slice(0, 24);
       if (name) cur.mpDisplayName = name;
     }
+    if (cp.nameConfirmedAt != null) cur.nameConfirmedAt = Math.max(cur.nameConfirmedAt || 0, clampInt(cp.nameConfirmedAt, 0, Number.MAX_SAFE_INTEGER));
   }
 
   recomputeAchievements(profile);
@@ -749,6 +855,27 @@ function shopPurchase(playerId, req) {
   return { ok: true, profile: exportProfile(id) };
 }
 
+/** Gold spent on something the relay keeps itself (a community map, server/map-library.js), and given back if it could
+ * not be kept. For players whose gold the profile keeps (a Steam player's is the Steam wallet's). */
+function spendGold(playerId, amount) {
+  const id = sanitizePlayerId(playerId), cost = Math.max(0, amount | 0);
+  if (!id || !cost) return { ok: false, msg: 'Invalid purchase' };
+  const profile = getProfile(id), cur = profile.profile;
+  if ((cur.gold || 0) < cost) return { ok: false, msg: 'Not enough gold' };
+  cur.gold -= cost;
+  profile.updatedAt = Date.now();
+  scheduleSave();
+  return { ok: true, profile: exportProfile(id) };
+}
+function refundGold(playerId, amount) {
+  const id = sanitizePlayerId(playerId), back = Math.max(0, amount | 0);
+  if (!id || !back) return;
+  const profile = getProfile(id);
+  profile.profile.gold = (profile.profile.gold || 0) + back;
+  profile.updatedAt = Date.now();
+  scheduleSave();
+}
+
 function recordMpMatchEnd(hostPlayerId,room,payload) {
   if(!sanitizePlayerId(hostPlayerId)||!room?.matchStarted||!payload)return {ok:false,msg:'Match not active'};
   room.matchId||=crypto.randomUUID();room._resolvedSlots||={};
@@ -788,7 +915,7 @@ function attachClientProfile(client, displayName) {
 }
 
 module.exports = {
-  initialize,flush,close,bindBrowser,steamIdentity,webSteamIdentity,steamIdentityToken,steamIdForPlayer,applySteamWallet,
+  initialize,flush,close,bindBrowser,steamIdentity,webSteamIdentity,steamIdentityToken,steamIdForPlayer,playerIdForSteam,applySteamWallet,
   loadProfilesFromDisk,
   getProfile,
   peekProfile,
@@ -796,7 +923,13 @@ module.exports = {
   exportProfile,
   syncProgress,
   shopPurchase,
+  spendGold,
+  refundGold,
   recordMpMatchEnd,
+  recordQuestScore,
+  recordBattleLog,
+  publicProfile,
+  dailyQuestRows,
   recordFriendRequest,
   applyFriendRequestReply,
   attachClientProfile,

@@ -491,7 +491,7 @@ function wodClanMembersHtml(d, canKick) {
     const myId = WodMultiplayer.api.playerId || '';
     return '<section class="clan-section"><h4>Members (' + d.members + ' / 30) <span class="clan-h4-note">ranked by clan-war wins, then wins</span></h4><ul class="clan-member-list">' + d.memberList.map(m =>
         '<li class="clan-member"><span class="clan-member-rank">#' + m.rank + '</span><span class="clan-online ' + (m.online ? 'is-online' : '') + '" title="' + (m.online ? 'Online' : 'Offline') + '"></span>' +
-        '<span class="clan-member-name">' + wodClanEsc(m.name) + (m.playerId === myId ? ' <em>(you)</em>' : '') + '</span>' +
+        '<span class="clan-member-name wod-profile-namelink" data-profile-id="' + wodClanEsc(m.playerId) + '" data-profile-name="' + wodClanEsc(m.name) + '" role="button" tabindex="0" title="View profile"><span data-no-i18n>' + wodClanEsc(m.name) + '</span>' + (m.playerId === myId ? ' <em>(you)</em>' : '') + '</span>' +
         (m.role === 'leader' ? '<span class="clan-role">Leader</span>' : '') +
         '<span class="clan-member-stat" title="Clan wars won / fought">' + (m.warWins | 0) + '/' + (m.warsPlayed | 0) + ' wars</span>' +
         '<span class="clan-member-stat" title="Multiplayer wins">' + (m.wins | 0) + ' wins</span>' +
@@ -606,16 +606,27 @@ function wodClanSearch(page) {
     WodClans.listPage = page == null ? 0 : Math.max(0, page | 0);
     wodClanSend({ t: 'clan_list', query: WodClans.searchQuery || '', page: WodClans.listPage, filter: WodClans.listFilter });
 }
+// (whole phrases per count, so every language can translate them; js/i18n.js)
+function wodClanCountText(n, filter) {
+    if(filter === 'public') return n === 1 ? '1 public clan' : n + ' public clans';
+    if(filter === 'private') return n === 1 ? '1 private clan' : n + ' private clans';
+    return n === 1 ? '1 clan' : n + ' clans';
+}
+function wodClanNoMatchText(filter, q) {
+    const what = '“' + wodClanEsc(q) + '”';
+    if(filter === 'public') return 'No public clans match ' + what + '. Check the spelling, or try part of the name.';
+    if(filter === 'private') return 'No private clans match ' + what + '. Check the spelling, or try part of the name.';
+    return 'No clans match ' + what + '. Check the spelling, or try part of the name.';
+}
 function wodClanSearchResultsHtml() {
     const rows = WodClans.list || [], q = (WodClans.searchQuery || '').trim(), total = WodClans.listTotal | 0, pages = WodClans.listPages || 1, page = WodClans.listPage | 0;
-    const what = WodClans.listFilter === 'public' ? 'public clan' : WodClans.listFilter === 'private' ? 'private clan' : 'clan';
-    const head = '<p class="clan-results-head" aria-live="polite">' + (total ? total + ' ' + what + (total === 1 ? '' : 's') + (q ? ' matching “' + wodClanEsc(q) + '”' : '') : '') + '</p>';
+    const head = '<p class="clan-results-head" aria-live="polite">' + (total ? '<span>' + wodClanCountText(total, WodClans.listFilter) + '</span>' + (q ? ' <span>matching “' + wodClanEsc(q) + '”</span>' : '') : '') + '</p>';
     const list = rows.length ? rows.map(c => '<div class="clan-list-row">' + '<span class="clan-list-emblem">' + wodClanEmblemSvg(c.emblem) + '</span>' +
         '<span class="clan-list-main"><strong>' + wodClanEsc(c.name) + (c.visibility === 'private' ? ' <span class="clan-lock" title="Private: apply to join">🔒</span>' : '') + '</strong>' +
         (c.description ? '<span class="clan-list-desc">' + wodClanEsc(c.description) + '</span>' : '') +
         '<span>' + c.members + (c.members === 1 ? ' member' : ' members') + ' · ' + (c.wins | 0) + ((c.wins | 0) === 1 ? ' war win' : ' war wins') + ' · ' + (c.visibility === 'private' ? 'private: apply' : 'public: join now') + '</span></span>' +
         '<button type="button" class="wod-editor-btn clan-view" data-clan="' + wodClanEsc(c.id) + '">View</button>' + wodClanListAction(c) + '</div>').join('')
-        : '<p class="clan-empty">' + (!wodClanOnline() ? 'Connecting to the multiplayer server…' : q ? 'No ' + what + 's match “' + wodClanEsc(q) + '”. Check the spelling, or try part of the name.' : WodClans.listFilter !== 'all' ? 'No ' + what + 's yet.' : 'No clans yet: found the first one.') + '</p>';
+        : '<p class="clan-empty">' + (!wodClanOnline() ? 'Connecting to the multiplayer server…' : q ? wodClanNoMatchText(WodClans.listFilter, q) : WodClans.listFilter === 'public' ? 'No public clans yet.' : WodClans.listFilter === 'private' ? 'No private clans yet.' : 'No clans yet: found the first one.') + '</p>';
     const pager = pages > 1 ? '<div class="clan-pager"><button type="button" class="wod-editor-btn clan-page-prev" aria-label="Previous page"' + (page <= 0 ? ' disabled' : '') + '>←</button><span class="clan-page-label">Page ' + (page + 1) + ' / ' + pages + '</span><button type="button" class="wod-editor-btn clan-page-next" aria-label="Next page"' + (page >= pages - 1 ? ' disabled' : '') + '>→</button></div>' : '';
     return head + '<div class="clan-list">' + list + '</div>' + pager;
 }
@@ -749,12 +760,12 @@ function wodClanBrowserRowHtml(c) {
         '<span class="clan-browse-actions"><button type="button" class="wod-editor-btn clan-view" data-clan="' + wodClanEsc(c.id) + '">View</button>' + action + '</span></div>';
 }
 function wodClanBrowserResultsHtml() {
-    const b = WodClans.browse, q = (b.query || '').trim(), what = b.filter === 'public' ? 'public clan' : b.filter === 'private' ? 'private clan' : 'clan';
+    const b = WodClans.browse, q = (b.query || '').trim();
     if(!wodClanOnline()) return '<p class="clan-empty">Connecting to the multiplayer server…</p>';
     if(!b.loaded) return '<p class="clan-empty">Loading clans…</p>';
-    const head = '<p class="clan-results-head" aria-live="polite">' + (b.total ? b.total + ' ' + what + (b.total === 1 ? '' : 's') + (q ? ' matching “' + wodClanEsc(q) + '”' : '') + (b.allClans > b.total ? ' (of ' + b.allClans + ' clans)' : '') : '') + '</p>';
+    const head = '<p class="clan-results-head" aria-live="polite">' + (b.total ? '<span>' + wodClanCountText(b.total, b.filter) + '</span>' + (q ? ' <span>matching “' + wodClanEsc(q) + '”</span>' : '') + (b.allClans > b.total ? ' <span>(of ' + b.allClans + ' clans)</span>' : '') : '') + '</p>';
     const list = b.rows.length ? b.rows.map(wodClanBrowserRowHtml).join('')
-        : '<p class="clan-empty">' + (q ? 'No ' + what + 's match “' + wodClanEsc(q) + '”. Check the spelling, or try part of the name.' : b.filter !== 'all' ? 'No ' + what + 's yet.' : 'No clans yet. Found the first one in the Clan tab.') + '</p>';
+        : '<p class="clan-empty">' + (q ? wodClanNoMatchText(b.filter, q) : b.filter === 'public' ? 'No public clans yet.' : b.filter === 'private' ? 'No private clans yet.' : 'No clans yet. Found the first one in the Clan tab.') + '</p>';
     const pager = b.pages > 1 ? '<div class="clan-pager"><button type="button" class="wod-editor-btn clan-browse-prev" aria-label="Previous page"' + (b.page <= 0 ? ' disabled' : '') + '>←</button><span class="clan-page-label">Page ' + (b.page + 1) + ' / ' + b.pages + '</span><button type="button" class="wod-editor-btn clan-browse-next" aria-label="Next page"' + (b.page >= b.pages - 1 ? ' disabled' : '') + '>→</button></div>' : '';
     return head + '<div class="clan-list">' + list + '</div>' + pager;
 }
@@ -961,7 +972,7 @@ function wodCwRenderPane() {
     } else {
         if(cw.war) {
             const w = cw.war;
-            html += '<section class="cw-war-found"><span class="clan-tier-chip">' + wodClanEsc(w.tier) + '</span><h3>War found</h3><div class="cw-war-sides">' + w.sides.map(s => '<div class="cw-war-side">' + wodClanEmblemSvg(s.clan && s.clan.emblem) + '<strong>' + wodClanEsc(s.clan ? s.clan.name : 'Clan') + '</strong><span>' + s.players.map(p => wodClanEsc(p.name)).join(' & ') + '</span></div>').join('<span class="cw-vs">vs</span>') + '</div>' +
+            html += '<section class="cw-war-found"><span class="clan-tier-chip">' + wodClanEsc(w.tier) + '</span><h3>War found</h3><div class="cw-war-sides">' + w.sides.map(s => '<div class="cw-war-side">' + wodClanEmblemSvg(s.clan && s.clan.emblem) + '<strong>' + wodClanEsc(s.clan ? s.clan.name : 'Clan') + '</strong><span>' + s.players.map(p => wodClanEsc(p.name)).join(' & ') + '</span></div>').join('<span class="cw-vs">VS</span>') + '</div>' +
                 '<p>' + (WodMultiplayer.api.code ? 'In the war lobby: the war starts as soon as every player is in and the map is ready.' : 'Setting up the war lobby…') + '</p></section>';
         }
         html += '<div class="cw-tiers">' + wodCw1v1Html() + wodCw2v2Html() + '</div>';
@@ -1021,7 +1032,7 @@ function wodCwSyncLobby(meta) {
         banner.hidden = !cw;
         if(cw) {
             const occ = new Set(meta.occupiedSlots || []), need = cw.sides.flatMap(s => s.slots), missing = need.filter(s => !occ.has(s)).length;
-            banner.innerHTML = '<span class="clan-tier-chip">' + wodClanEsc(cw.tier) + ' clan war</span>' + cw.sides.map(s => '<span class="mp-gl-war-side">' + wodClanBadgeHtml(s.clan, 'md') + '</span>').join('<span class="cw-vs">vs</span>') +
+            banner.innerHTML = '<span class="clan-tier-chip">' + wodClanEsc(cw.tier) + ' clan war</span>' + cw.sides.map(s => '<span class="mp-gl-war-side">' + wodClanBadgeHtml(s.clan, 'md') + '</span>').join('<span class="cw-vs">VS</span>') +
                 '<span class="mp-gl-war-status">' + (missing ? 'Waiting for ' + missing + (missing === 1 ? ' player' : ' players') + '…' : 'Everyone is here: the war starts when the map is ready.') + '</span>';
         }
     }

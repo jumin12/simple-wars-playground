@@ -7,7 +7,7 @@
     color: #fff3cf;
 }
 #mainMenu .menu-btn.wod-menu-new-player::after {
-    content: 'Start here';
+    content: attr(data-label);  /* (set in index.html, so a translated game shows it in its language) */
     margin-left: 10px;
     padding: 2px 8px;
     border-radius: 999px;
@@ -22,6 +22,8 @@
     white-space: nowrap;
     line-height: 1.4;
 }
+/* (Arabic: the pill ends up left of the words, so the gap goes on its right) */
+html.wod-rtl #mainMenu .menu-btn.wod-menu-new-player::after { margin-left: 0; margin-right: 10px; }
 
 /* ---- Tutorial & help screen ---- */
 .wod-tuthelp {

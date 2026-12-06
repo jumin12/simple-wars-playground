@@ -9,6 +9,8 @@
 //   normandy-dday    attack   land on Utah, Omaha and Gold and link them at Carentan and Bayeux
 //   stalingrad-1942  hold     Mamayev Kurgan and the central landing, with the Volga at your back
 //   bastogne-1944    attack   relieve the surrounded town: take Assenois while the perimeter holds
+//   guadalcanal-1942 hold     Henderson Field and Lunga Point, against Kawaguchi's night attacks on the ridge
+//   monte-cassino-1944 attack the monastery and the way into the Liri valley
 const {catmull,distance}=require('./historical-battlefields');
 const {Field,finish,lerpPts,inEllipse,wind,at}=require('./era-battles');
 const ADAPTATION='Scaled RTS adaptation: geography, force sizes and time are compressed. Units stand for divisions and brigades; scripted waves stand for the formations of the day rather than exact orders of battle.';
@@ -296,7 +298,131 @@ function bastogne(MapBuilder,ev){
   ]});
 }
 
+function guadalcanal(MapBuilder,ev){
+ const f=new Field(MapBuilder,28,1942912);
+ // The north coast of Guadalcanal: the Marine perimeter round Henderson Field, Lunga Point and Kukum, between the
+ // Matanikau river in the west and Alligator Creek (the Ilu) in the east. South of the airfield a bare coral ridge
+ // runs into the jungle; Kawaguchi's brigade comes at it out of the jungle, his other forces from east and west.
+ const perimeter=(q,r)=>(r<2.5+wind(q,.8,1)&&q>-17&&q<14.5)||(Math.abs(q-3)<3.5&&r<13);
+ f.paint((h,n)=>{
+  const coast=-16+wind(h.q,.7,1.2);
+  if(h.r<coast&&!inEllipse(h.q,h.r,-3,-16,3,2.5)&&!inEllipse(h.q,h.r,-25,-16,2.5,2))h.type='water';
+  else if(h.r<coast+1.3)h.type='sand';
+  else if(perimeter(h.q,h.r))h.type=n>.66||(h.r<coast+5&&f.n(h.q,h.r,4)>.45)?'forest':'grass';
+  else h.type=n>.28?'forest':'grass';
+  if(inEllipse(h.q,h.r,5,-6,7,2.6))h.type='grass';
+  if(inEllipse(h.q,h.r,3,7,2.2,6.5,1+(n-.5)*.3))h.type='hill';
+  if(inEllipse(h.q,h.r,-13,4,4,3,1+(n-.5)*.4))h.type=n>.5?'forest':'hill';
+  h.owner=h.q<-16+wind(h.r,.4,1)?3:perimeter(h.q,h.r)?1:2;
+ });
+ const lunga=f.river([[-8,22],[-9,12],[-6,4],[-7,-6],[-7,-17]],.7,[[-6,2],[-9,13]]);
+ f.bridge(-7,-9,lunga,.7,1);
+ f.river([[-20,22],[-22,10],[-20,0],[-22,-10],[-21,-18]],.7,[[-21,-14],[-20,2]]);
+ f.river([[18,22],[16,10],[15,0],[16,-10],[15,-17]],.6,[[15,-14],[15,3],[16,12]]);
+ const henderson=f.town(5,-6,1,'Henderson Field'),lungaPt=f.town(-3,-15,1,'Lunga Point'),kukum=f.town(-14,-13,1,'Kukum');
+ const camp=f.town(3,18,2,"Kawaguchi's camp",5),tasi=f.town(23,-13,2,'Tasimboko',5),cruz=f.town(-25,-13,3,'Point Cruz',5);
+ f.road(lungaPt,henderson,[[1,-11]]);f.road(kukum,lungaPt,[[-8,-14]]);f.road(henderson,camp,[[3,1],[3,12]]);f.road(henderson,tasi,[[14,-9]]);f.road(kukum,cruz,[[-20,-14]]);
+ // the 1st Marine Division: Edson's raiders and paratroopers on the ridge, the 2nd Battalion, 5th Marines behind them,
+ // the 3rd Battalion, 1st Marines along Alligator Creek and the 3rd Battalion, 5th Marines in the west
+ f.unit('heavy',1,8,-8,'1st Tank Battalion');
+ f.unit('light',1,2,5,'1st Raider Battalion');f.unit('light',1,5,8,'1st Parachute Battalion');f.unit('light',1,3,-1,'2nd Battalion, 5th Marines');
+ f.unit('light',1,12,-6,'3rd Battalion, 1st Marines');f.unit('light',1,-12,-9,'3rd Battalion, 5th Marines');f.unit('light',1,-1,-13,'1st Pioneer Battalion');
+ f.unit('motorized',1,6,-3,'3rd Battalion, 11th Marines');f.unit('mountaineer',1,-2,-3,'Marine scout-snipers');
+ // Kawaguchi's brigade in the jungle south of the ridge
+ f.unit('light',2,-2,6,'1st Battalion, 124th Infantry');f.unit('light',2,2,12,'2nd Battalion, 4th Infantry');f.unit('light',2,9,7,'3rd Battalion, 124th Infantry');
+ f.unit('mountaineer',2,0,10,'Brigade machine-gun company');f.unit('heavy',2,5,19,'35th Brigade headquarters');f.unit('light',2,22,-11,'Tasimboko depot');
+ // Colonel Oka's force west of the perimeter (folded into the same enemy: its own wing)
+ f.unit('light',3,-19,-8,'2nd Battalion, 124th Infantry');f.unit('mountaineer',3,-18,-2,'Oka machine-gun company');f.unit('light',3,-24,-10,'Oka Force reserve');
+ f.label('Edson\'s Ridge',6,11);f.label('Lunga River',-10,8,'water');f.label('Matanikau',-23,4,'water');f.label('Alligator Creek',18,4,'water');f.label('Mount Austen',-14,0);f.label('Sealark Channel',2,-20,'water');f.label('Jungle',14,17);
+ return finish(f,ev,{id:'guadalcanal-1942',name:"Guadalcanal: Edson's Ridge",era:'modern',date:'12–14 September 1942',difficulty:'Hard',price:200,
+  objective:'Hold Henderson Field and Lunga Point for 5:00.',goal:{type:'hold',towns:['Henderson Field','Lunga Point'],duration:300},
+  brief:'You command the 1st Marine Division in its perimeter round Henderson Field. Kawaguchi\'s brigade has cut its way through the jungle and will come at night up the bare ridge south of the airfield, while other battalions attack across Alligator Creek in the east and from the Matanikau in the west. Hold the ridge with Edson\'s raiders and paratroopers, keep a reserve to plug the line, and do not lose the airfield: everything on the island depends on it.',
+  history:'On the nights of 12 and 13 September 1942 Major General Kawaguchi\'s brigade attacked the Marine perimeter round Henderson Field. The main blow fell on the ridge south of the airfield, held by Lieutenant Colonel Merritt Edson\'s raiders and paratroopers, who were pushed back to the last knoll before the airfield but held with the help of artillery firing at close range. The smaller attacks in the east and west also failed, and the airfield stayed in American hands.',
+  note:'The north coast of Guadalcanal round Henderson Field and Lunga Point, between the Matanikau and Alligator Creek, with the coral ridge south of the airfield and the jungle beyond.',
+  sources:['https://en.wikipedia.org/wiki/Battle_of_Edson%27s_Ridge','https://www.nps.gov/parkhistory/online_books/wapa/extContent/usmc/pcn-190-003117-00/sec3.htm'],adaptation:ADAPTATION,
+  economy:{money:12000,manpower:2500,aiMoney:{2:16000,3:6000},aiManpower:{2:1200,3:400}},alliances:[[2,3]],aiCount:2,
+  events:[
+   ev('gua-ridge','The ridge',{type:'timer',seconds:12},{title:'Night on the ridge',body:'Japanese destroyers are shelling the perimeter from the sea, and Kawaguchi\'s battalions are climbing out of the jungle toward the ridge. Hold it.',style:'alert'},[],[{owner:2,scope:'all',...at(4,-2)}]),
+   ev('gua-kuma','The Kuma Battalion',{type:'timer',seconds:45},{title:'The Kuma Battalion',body:'The Kuma Battalion and survivors of the Ichiki Detachment are attacking across Alligator Creek against the 3rd Battalion, 1st Marines.',style:'alert'},
+    [{owner:2,type:'light',count:2,anchor:'coords',...at(22,-3)},{owner:2,type:'mountaineer',count:1,anchor:'coords',...at(23,-1)}],[{owner:2,scope:'reinforcements',...at(5,-6)}]),
+   ev('gua-oka','Oka attacks',{type:'timer',seconds:80},{title:'Oka attacks from the west',body:'Colonel Oka\'s battalion is coming across the Lunga toward Kukum and Lunga Point.',style:'alert'},[],[{owner:3,scope:'all',...at(-3,-15)}]),
+   ev('gua-riflemen','Every man a rifleman',{type:'timer',seconds:110},{title:'Every man a rifleman',body:'Engineers, pioneers and the airfield\'s ground crews have taken up rifles to man a second line behind the ridge.',style:'briefing'},
+    [{owner:1,type:'light',count:2,anchor:'coords',...at(4,-3)}]),
+   ev('gua-second','The second night',{type:'timer',seconds:130},{title:'The second night',body:'Kawaguchi throws everything at the ridge again. Edson\'s men have been pushed back to the last knoll, a few hundred yards from the airfield.',style:'alert'},
+    [{owner:2,type:'light',count:4,anchor:'coords',...at(3,20)},{owner:2,type:'mountaineer',count:1,anchor:'coords',...at(1,20)}],[{owner:2,scope:'all',...at(5,-6)}]),
+   ev('gua-dawn','Dawn',{type:'timer',seconds:200},{title:'Dawn',body:'The fighters at Henderson Field are strafing the Japanese in the jungle south of the ridge, and fresh companies are coming up from the airfield.',style:'briefing'},
+    [{owner:1,type:'light',count:1,anchor:'coords',...at(2,-2)}]),
+   ev('gua-last','The last attacks',{type:'timer',seconds:245},{title:'The last attacks',body:'The Japanese make a last attempt to break into the perimeter from the south and the west.',style:'alert'},
+    [{owner:3,type:'light',count:2,anchor:'coords',...at(-26,-6)}],[{owner:3,scope:'reinforcements',...at(-3,-15)},{owner:2,scope:'all',...at(5,-6)}])
+  ]});
+}
+
+function monteCassino(MapBuilder,ev){
+ const f=new Field(MapBuilder,30,1944511);
+ // Monte Cassino and its ruined monastery look down on Cassino town and the Rapido, which flows south past it, joins
+ // the Liri and becomes the Garigliano. North of the monastery the ridges of Point 593 and Colle Sant'Angelo run up to
+ // Monte Cairo; south-west the Liri valley opens toward Rome along Route 6, and south of the Liri rise the Aurunci
+ // mountains.
+ const rapido=[[11,-24],[10,-14],[9,-6],[9,2],[8,10],[8,18],[7,24]],rapidoAt=lerpPts.bind(null,catmull(rapido).map(([q,r])=>[r,q]).sort((a,b)=>a[0]-b[0]));
+ const liri=[[-30,14],[-18,15],[-6,14],[2,17],[7,21]],liriAt=lerpPts.bind(null,catmull(liri).slice().sort((a,b)=>a[0]-b[0]));
+ f.paint((h,n)=>{
+  const east=h.q>rapidoAt(h.r),south=h.r>liriAt(h.q)+1.5;
+  h.type=n>.7?'forest':'grass';
+  if(inEllipse(h.q,h.r,-5,-6,7,5.5,1+(n-.5)*.4))h.type='hill';
+  if(inEllipse(h.q,h.r,-9,-4,1.6,1.4)||inEllipse(h.q,h.r,0,-9,1.6,1.2))h.type='mountain';
+  if(inEllipse(h.q,h.r,-2,-15,7,5,1+(n-.5)*.4))h.type=f.n(h.q,h.r,3)>.64?'mountain':'hill';
+  if(inEllipse(h.q,h.r,-18,-15,9,7,1+(n-.5)*.4))h.type=inEllipse(h.q,h.r,-18,-16,5,4)?'mountain':'hill';
+  if(south&&!east)h.type=f.n(h.q,h.r,6)>.6?'mountain':f.n(h.q,h.r,6)>.42?'hill':'forest';
+  if(east&&h.q<rapidoAt(h.r)+2.5&&f.n(h.q,h.r,2)>.55)h.type='swamp';
+  if(inEllipse(h.q,h.r,22,3,4,3,1+(n-.5)*.4))h.type='hill';
+  h.owner=east?1:south?1:h.r<-12+wind(h.q,.5,1.2)&&h.q>-9?1:h.r>3+wind(h.q,1.3,1)?3:2;
+ });
+ const river=f.river(rapido,.8,[[10,-17]]);
+ f.river(liri,.9,[[-16,15],[-4,14.5]]);
+ f.bridge(9,-3,river,.8,2);f.bridge(8,9,river,.8,1);
+ const abbey=f.town(-5,-6,2,'Monastery Hill',5),cassino=f.town(4,-2,2,'Cassino'),pied=f.town(-22,-4,2,'Piedimonte'),pign=f.town(-8,9,3,'Pignataro');
+ const caira=f.town(15,-16,1,'Caira'),troc=f.town(22,4,1,'Monte Trocchio'),castel=f.town(-6,21,1,'Castelforte');
+ f.fort(-2,-10,2);f.fort(5,7,3);f.fort(1,5,3);f.fort(-16,6,3);
+ f.road(troc,cassino,[[14,-1]]);f.road(cassino,pied,[[-8,1],[-16,-2]]);f.road(cassino,abbey,[[0,-3]]);f.road(troc,pign,[[12,9],[0,10]]);f.road(caira,cassino,[[11,-9]]);f.road(castel,pign,[[-7,15]]);
+ // the Allies: Anders's Polish II Corps in the hills north of the monastery, Kirkman's XIII Corps behind the Rapido,
+ // Juin's French Expeditionary Corps south of the Liri
+ f.unit('heavy',1,14,-19,'2nd Polish Armoured Brigade');
+ f.unit('light',1,-4,-15,'3rd Carpathian Rifle Division');f.unit('light',1,2,-16,'5th Kresowa Infantry Division');f.unit('mountaineer',1,-7,-14,'12th Podolian Lancers');
+ f.unit('light',1,13,6,'4th Infantry Division');f.unit('light',1,12,12,'8th Indian Division');f.unit('light',1,16,-2,'78th Division');
+ f.unit('heavy',1,17,9,'6th Armoured Division');f.unit('heavy',1,14,9,'1st Canadian Armoured Brigade');
+ f.unit('light',1,-4,20,'2nd Moroccan Infantry Division');f.unit('mountaineer',1,0,22,'4th Moroccan Mountain Division');f.unit('mountaineer',1,-11,20,'Goumiers');f.unit('motorized',1,3,21,'1st Free French Division');
+ // the 1st Parachute Division in the ruins of the monastery and the town
+ f.unit('heavy',2,-14,-2,'Assault gun brigade');
+ f.unit('light',2,-5,-7,'Monastery garrison');f.unit('light',2,-2,-10,'4th Parachute Regiment');f.unit('mountaineer',2,-8,-9,'Parachute machine-gun battalion');
+ f.unit('light',2,4,-3,'Cassino town garrison');f.unit('light',2,-21,-6,'Piedimonte garrison');
+ // the Gustav Line in the Liri valley (folded into the same enemy: its own wing)
+ f.line('light',3,-2,7,4,6,2,'Gustav Line grenadiers');f.unit('light',3,-8,11,'Pignataro garrison');f.unit('motorized',3,-14,8,'Panzerjäger battalion');f.unit('mountaineer',3,2,11,"Sant'Angelo machine-gunners");
+ f.label('Rapido',12,-22,'water');f.label('Liri valley',-20,10);f.label('Point 593',-1,-19);f.label('Monte Cairo',-19,-21);f.label('Aurunci mountains',-22,21);f.label('Route 6',-12,0);f.label("Sant'Angelo",6,13);f.label('Gari',10,16,'water');
+ return finish(f,ev,{id:'monte-cassino-1944',name:'Monte Cassino: The Monastery',era:'modern',date:'11–18 May 1944',difficulty:'Hard',price:200,
+  objective:'Capture Monastery Hill and Pignataro.',goal:{type:'capture',towns:['Monastery Hill','Pignataro']},
+  brief:'You command the Allied armies in front of the Gustav Line. The Polish corps attacks the monastery from the hills to the north, along ridges where the German paratroopers see every move. XIII Corps crosses the Rapido below Cassino and breaks into the Liri valley; Juin\'s French and Moroccan troops come over the Aurunci mountains on its left. Attack everywhere at once, so the defenders cannot shift their reserves, and take the monastery and Pignataro.',
+  history:'The fourth battle of Monte Cassino, part of Operation Diadem, opened on the night of 11 May 1944. XIII Corps forced the Rapido, the French Expeditionary Corps broke through the Aurunci mountains, and the Polish II Corps attacked the heights north of the monastery at heavy cost. On 18 May, after the German paratroopers withdrew, a patrol of the 12th Podolian Lancers raised the Polish flag over the ruins.',
+  note:'Monte Cassino and Cassino town above the Rapido, the hills of Point 593 and Monte Cairo to the north, the Liri valley and Route 6 to the south-west and the Aurunci mountains beyond the Liri.',
+  sources:['https://en.wikipedia.org/wiki/Battle_of_Monte_Cassino','https://en.wikipedia.org/wiki/Operation_Diadem_order_of_battle'],adaptation:ADAPTATION,
+  economy:{money:20000,manpower:2500,aiMoney:{2:14000,3:10000},aiManpower:{2:800,3:600}},alliances:[[2,3]],aiCount:2,enemyManpowerRate:.25,
+  events:[
+   ev('cas-diadem','Operation Diadem',{type:'timer',seconds:10},{title:'Operation Diadem',body:'At eleven at night some 1,600 guns open fire along the whole front. Send the Poles at the heights north of the monastery and XIII Corps over the Rapido.',style:'briefing'}),
+   ev('cas-593','Point 593',{type:'timer',seconds:40},{title:'Point 593',body:'German paratroopers are counterattacking the Poles on Point 593 and the ridges north of the monastery.',style:'alert'},
+    [{owner:2,type:'light',count:2,anchor:'coords',...at(-12,-10)}],[{owner:2,scope:'reinforcements',...at(-2,-14)}]),
+   ev('cas-amazon','Amazon bridge',{type:'timer',seconds:80},{title:'Amazon bridge',body:'Sappers have bridged the Gari under fire near Sant\'Angelo. Tanks and infantry are crossing into the bridgehead.',style:'briefing'},
+    [{owner:1,type:'heavy',count:1,anchor:'coords',...at(11,10)},{owner:1,type:'light',count:1,anchor:'coords',...at(12,8)}]),
+   ev('cas-goums','The French break through',{type:'timer',seconds:120},{title:'The French break through',body:'Juin\'s goumiers and Moroccan mountain troops have crossed the Aurunci mountains where no one expected an army to go, and are coming down toward the Liri behind Pignataro.',style:'briefing'},
+    [{owner:1,type:'mountaineer',count:2,anchor:'coords',...at(-18,19)}]),
+   ev('cas-90th','90th Panzergrenadier Division',{type:'timer',seconds:165},{title:'90th Panzergrenadier Division',body:'Kesselring is sending his reserves into the Liri valley. Panzergrenadiers are coming down Route 6 toward Pignataro.',style:'alert'},
+    [{owner:3,type:'heavy',count:1,anchor:'coords',...at(-28,6)},{owner:3,type:'motorized',count:1,anchor:'coords',...at(-28,9)},{owner:3,type:'light',count:1,anchor:'coords',...at(-27,4)}],[{owner:3,scope:'reinforcements',...at(-8,9)}]),
+   ev('cas-canadians','I Canadian Corps',{type:'timer',seconds:200},{title:'I Canadian Corps',body:'The Canadian corps is moving up through the bridgehead to carry the advance up the Liri valley.',style:'briefing'},
+    [{owner:1,type:'heavy',count:1,anchor:'coords',...at(14,12)},{owner:1,type:'light',count:2,anchor:'coords',...at(15,10)}]),
+   ev('cas-last','The last reserves',{type:'timer',seconds:250},{title:'The paratroopers hold on',body:'General Heidrich sends his last reserves into the ruins of the monastery.',style:'alert'},
+    [{owner:2,type:'light',count:1,anchor:'coords',...at(-12,-8)},{owner:2,type:'mountaineer',count:1,anchor:'coords',...at(-13,-7)}],[{owner:2,scope:'reinforcements',...at(-5,-6)}])
+  ]});
+}
+
 function buildModernBattles({MapBuilder,ev}){
- return [normandy,kursk,midway,elAlamein,stalingrad,bastogne].map(build=>build(MapBuilder,ev));
+ return [normandy,kursk,midway,elAlamein,stalingrad,bastogne,guadalcanal,monteCassino].map(build=>build(MapBuilder,ev));
 }
 module.exports={buildModernBattles};

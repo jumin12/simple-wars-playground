@@ -493,3 +493,54 @@
     .mp-chat-tabs { margin-left: 0; }
     .mp-chat-mute { margin-left: auto; }
 }
+
+/* ---- map pings (js/mp-ping.js): Ping beside Chat, its menu above it, and the hint while one is armed ---- */
+.mp-dock-row { display: flex; align-items: flex-end; gap: 6px; pointer-events: auto; }
+.mp-ping-wrap { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.mp-ping-wrap[hidden] { display: none; }
+.mp-ping-toggle {
+    display: inline-flex; align-items: center; gap: 7px; min-height: 40px; padding: 6px 14px 6px 10px; border-radius: 10px;
+    border: 1px solid rgba(217, 169, 76, 0.55); background: rgba(18, 26, 36, 0.94); color: #f3dca5;
+    font: 600 13px "Segoe UI", Arial, sans-serif; cursor: pointer; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+}
+.mp-ping-toggle span[aria-hidden] { font-size: 18px; line-height: 1; }
+.mp-ping-toggle:hover, .mp-ping-toggle.active { border-color: #f4c84a; color: #fff3cf; }
+.mp-ping-menu {
+    position: absolute; left: 0; bottom: calc(100% + 8px); z-index: 2; min-width: 190px; padding: 6px; border-radius: 10px;
+    border: 1px solid rgba(217, 169, 76, 0.45); background: rgba(12, 18, 26, 0.97); box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5);
+}
+.mp-ping-menu[hidden] { display: none; }
+.mp-chat-dock--top .mp-ping-menu { bottom: auto; top: calc(100% + 8px); }
+.mp-ping-head, .mp-ping-hint { margin: 2px 6px 6px; font: 700 11px "Segoe UI", Arial, sans-serif; letter-spacing: 0.05em; text-transform: uppercase; color: #8fa3b5; }
+.mp-ping-hint { margin: 6px 6px 2px; text-transform: none; letter-spacing: 0; font-weight: 400; }
+.mp-ping-item {
+    display: flex; align-items: center; gap: 9px; width: 100%; min-height: 36px; padding: 0 8px; border: 0; border-radius: 7px;
+    background: transparent; color: #e8edf2; font: 500 14px "Segoe UI", Arial, sans-serif; text-align: left; cursor: pointer;
+}
+.mp-ping-item span { font-size: 18px; width: 22px; text-align: center; }
+.mp-ping-item:hover, .mp-ping-item:focus-visible { background: rgba(255, 255, 255, 0.08); outline: none; }
+.mp-ping-armed {
+    position: absolute; left: 0; bottom: calc(100% + 8px); margin: 0; padding: 6px 10px; border-radius: 9px; white-space: nowrap;
+    background: rgba(10, 16, 24, 0.92); border: 1px solid #f4c84a; color: #fff3cf; font: 600 12px "Segoe UI", Arial, sans-serif;
+}
+.mp-ping-armed[hidden] { display: none; }
+.mp-chat-dock--top .mp-ping-armed { bottom: auto; top: calc(100% + 8px); }
+canvas.mp-ping-armed-cursor { cursor: crosshair !important; }
+@media (max-width: 900px) {
+    .mp-ping-toggle { padding: 6px 10px; min-width: 44px; min-height: 44px; justify-content: center; }
+    .mp-ping-armed { white-space: normal; max-width: calc(100vw - 80px); }
+}
+/* (small arrows at the map's edge for pings out of view: placed only on bare map, never over a panel (js/mp-ping.js),
+   a pointer in the sender's colour) */
+.mp-ping-arrows { position: fixed; inset: 0; z-index: 32; pointer-events: none; }
+.mp-ping-arrow {
+    position: absolute; width: 26px; height: 26px; padding: 0; border: 1.5px solid rgba(255, 255, 255, 0.85); border-radius: 50%;
+    background: rgba(10, 16, 24, 0.78); pointer-events: auto; cursor: pointer; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+}
+.mp-ping-arrow[hidden] { display: none; }
+.mp-ping-arrow-tip {
+    position: absolute; left: 50%; top: 50%; width: 0; height: 0; margin: -5px 0 0 -3px;
+    border-left: 8px solid var(--ping-col, #f4c84a); border-top: 5px solid transparent; border-bottom: 5px solid transparent;
+    transform-origin: 3px 5px; transform: rotate(var(--ping-ang, 0rad)) translateX(13px);
+}
+.mp-ping-arrow-sign { font-size: 12px; line-height: 23px; }

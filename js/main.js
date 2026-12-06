@@ -779,7 +779,7 @@ window.addEventListener('keydown', e => {
             return;
         }
     }
-    if((e.code === 'Space' || e.key === ' ') && gameState === 'PLAYING') {
+    if((typeof wodKeyIs === 'function' ? wodKeyIs(e, 'pause') : e.code === 'Space') && gameState === 'PLAYING') {
         let tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
         let typing = tag === 'input' || tag === 'textarea' || tag === 'select' || (e.target && e.target.isContentEditable);
         if(!typing && !e.ctrlKey && !e.altKey && !e.metaKey) {
@@ -789,10 +789,16 @@ window.addEventListener('keydown', e => {
             return;
         }
     }
-    // H: stop the selected units where they stand (the unit card's Stop button)
-    if(e.code === 'KeyH' && gameState === 'PLAYING' && !e.ctrlKey && !e.altKey && !e.metaKey) {
+    // H (or the player's own key): stop the selected units where they stand (the unit card's Stop button)
+    if((typeof wodKeyIs === 'function' ? wodKeyIs(e, 'stop') : e.code === 'KeyH') && gameState === 'PLAYING' && !e.ctrlKey && !e.altKey && !e.metaKey) {
         let tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
         if(!(tag === 'input' || tag === 'textarea' || tag === 'select' || (e.target && e.target.isContentEditable)) && wodIssueStopOrder()) { e.preventDefault(); return; }
+    }
+    // + and - (or the player's own keys): zoom about the middle of the screen
+    if(typeof wodKeyIs === 'function' && gameState === 'PLAYING' && !gameData.menuAttractMode && (wodKeyIs(e, 'zoomIn') || wodKeyIs(e, 'zoomOut')) && !wodKeybindTyping(e.target)) {
+        e.preventDefault();
+        wodKeyZoom(wodKeyIs(e, 'zoomIn') ? 1 : -1);
+        return;
     }
     keys[e.key.toLowerCase()] = true;
 });
@@ -960,7 +966,7 @@ window.WOD = {
         gameData.loadedCustomMap = false;
         gameData.alliances = [];
         gameData.mission=null;gameData._missionRuntime=null;
-        delete gameData._loadedMapGamePeriod;
+        delete gameData._loadedMapGamePeriod;delete gameData._loadedMapLockedPeriod;
         gameData.selection=[];gameData.constructionJobs=[];
         gameData.money=10000;gameData.manpower=5000;
         gameData.aiMoneyByOwner={};gameData.aiManpowerByOwner={};
@@ -979,7 +985,7 @@ window.WOD = {
         wodMarkTerrainFullDirty();
         updateTerrainKey();
     },
-    loadMapData(mapData) {
+    loadMapData(mapData, opts) {
         // Validate and detach before changing the current scenario. A bad
         // import must leave the editor and saved-library payload intact.
         if(!mapData||!Array.isArray(mapData.hexList)||!mapData.hexList.length)
@@ -1049,10 +1055,21 @@ window.WOD = {
             if(ids.has(u.uid))delete u.uid;
             ensureUnitId(u);ids.add(u.uid);u.selected=false;
         }
+        // Custom content (the Map Editor's maps, saved maps, Community maps) plays and is edited only with what this
+        // player has unlocked: an era not unlocked becomes Modern, and a unit skin written into the file that they do not
+        // own is dropped. The game's own missions, campaign battles and tutorial pass { official: true } and keep theirs.
+        const official=!!(opts&&opts.official);
+        if(!official)for(const u of gameData.entities.flatMap(t=>t.cargo?[t,t.cargo]:[t]))if(u.skinOverride&&!wodSkinOverrideAllowed(u.skinOverride))delete u.skinOverride;
         gameData.loadedCustomMap = true;
-        gameData._loadedMapGamePeriod=WOD_PERIOD_IDS.includes(mapData.gamePeriod)?mapData.gamePeriod:null;
+        const authoredPeriod=WOD_PERIOD_IDS.includes(mapData.gamePeriod)?mapData.gamePeriod:null;
+        gameData._loadedMapLockedPeriod=!official&&authoredPeriod&&!wodIsPeriodUnlocked(authoredPeriod)?authoredPeriod:null;
+        gameData._loadedMapGamePeriod=gameData._loadedMapLockedPeriod?null:authoredPeriod;
         if(gameData._loadedMapGamePeriod)
             wodApplyGamePeriod(mapData.gamePeriod,{saveProfile:false,allowAnyPeriod:true});
+        else if(gameData._loadedMapLockedPeriod) {
+            wodApplyGamePeriod('modern',{saveProfile:false});
+            if(typeof showNotification==='function')showNotification(wodLockedEraNotice(gameData._loadedMapLockedPeriod));
+        }
         if(mapData.factionColors && mapData.factionColors.length) {
             for(let i = 0; i < Math.min(mapData.factionColors.length, factionColors.length); i++)
                 factionColors[i] = mapData.factionColors[i];
@@ -1112,7 +1129,7 @@ window.WOD = {
         let ur = Math.max(8, (unit.radius || 10) * pxPerWorld);
         ctx.save();
         ctx.translate(canvasX, canvasY);
-        let drawn = (unit.type !== 'convoy'||wodHdMapActive()||wodBoardMapActive()) && drawUnitSkin(ctx, unit, ur, uColor);
+        let drawn = (unit.type !== 'convoy'||wodHdMapActive()||wodBoardMapActive()||wodDioramaMapActive()) && drawUnitSkin(ctx, unit, ur, uColor);
         if(!drawn) {
             if(unit.type === 'convoy') {
                 drawClassicUnitShape(ctx, 'convoy', ur, uColor, unit);

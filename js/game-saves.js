@@ -230,7 +230,7 @@ function wodGameSaveWriteIndex(idx) { return wodIdbKvPut(WOD_GAME_SAVE_INDEX_KEY
 function wodGameSaveOptionLabel(selectId, value) {
     const sel = document.getElementById(selectId);
     const opt = sel && [...sel.options].find(o => o.value === String(value));
-    return opt ? opt.textContent.trim().replace(/\s+[—-]\s.*$/, '') : '';
+    return opt ? wodEnglishText(opt).trim().replace(/\s+[—-]\s.*$/, '') : '';
 }
 function wodGameSaveClockLabel(sec) {
     sec = Math.max(0, Math.floor(sec || 0));

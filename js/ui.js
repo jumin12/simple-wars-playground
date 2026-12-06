@@ -1144,7 +1144,7 @@ function wodUnitCombatStatsMarkup(unit,preview=false) {
 }
 function wodSyncUnitCombatStats(unit) {
     for(const id of ['infoCombatStats','infoRecordCombatStats']){const el=document.getElementById(id);if(!el)continue;
-        el.hidden=!unit||!!unit.id||unit.type==='convoy';if(el.hidden)continue;const html=wodUnitCombatStatsMarkup(unit);if(el.innerHTML!==html)el.innerHTML=html;
+        el.hidden=!unit||!!unit.id||unit.type==='convoy';if(el.hidden)continue;const html=wodUnitCombatStatsMarkup(unit);if(el._wodHtml!==html){el._wodHtml=html;el.innerHTML=html;}
     }
 }
 function wodOpenInfoStatsPage() {
@@ -1290,7 +1290,9 @@ function wodFmtInfoEffectMarkup(effect) {
 function wodSetInfoEffectsHtml(els, html) {
     if(!els || !els.effects) return;
     let next = html || '';
-    if(els.effects.innerHTML === next) return;
+    // (compared with the markup last set, not the live HTML: a translated page's text differs from the English markup)
+    if(els.effects._wodHtml === next) return;
+    els.effects._wodHtml = next;
     let pages = els.pages || document.getElementById('infoCardPages');
     let list = els.effects;
     let pageScroll = pages ? pages.scrollTop : 0;
@@ -1300,7 +1302,9 @@ function wodSetInfoEffectsHtml(els, html) {
     const old=new Map([...list.children].filter(n=>n.dataset.effectKey).map(n=>[n.dataset.effectKey,n])),keep=[];
     for(const fresh of template.content.children){
         const node=old.get(fresh.dataset.effectKey)||fresh;
-        if(node!==fresh){node.className=fresh.className;if(node.innerHTML!==fresh.innerHTML)node.innerHTML=fresh.innerHTML;}
+        const freshHtml=fresh.innerHTML;
+        if(node!==fresh){node.className=fresh.className;if(node._wodHtml!==freshHtml)node.innerHTML=freshHtml;}
+        node._wodHtml=freshHtml;
         keep.push(node);
     }
     for(let i=0;i<keep.length;i++)if(list.children[i]!==keep[i])list.insertBefore(keep[i],list.children[i]||null);
@@ -1370,7 +1374,7 @@ function syncInfoCardPanel() {
             els.hp.innerText = 'Income: ' + formatDollarRate(incBd.total);
             if(infoMorale) infoMorale.innerText = 'Manpower: ' + formatManpowerRate(mpBd.total);
             els.action.innerText = sel.owner === lo ? "Player Controlled" : (sel.owner > 0 ? "Enemy Controlled" : "Neutral");
-            wodSyncInfoCardKpis(sel, els.action.innerText);
+            wodSyncInfoCardKpis(sel, wodEnglishText(els.action));
             if(infoTanks) { infoTanks.innerText = ''; infoTanks.style.display = 'none'; infoTanks.setAttribute('aria-hidden', 'true'); }
             let cityEffects = [
                 { label: 'Town base', stats: formatDollarRate(incBd.base), detail: 'Base $ income from this settlement.' },
@@ -1433,7 +1437,7 @@ function syncInfoCardPanel() {
                         : (sel.retreating ? "Retreating"
                             : (fighting ? "Fighting"
                                 : (sel.target ? "Moving" : "Idle")))));
-            wodSyncInfoCardKpis(sel, els.action.innerText);
+            wodSyncInfoCardKpis(sel, wodEnglishText(els.action));
             document.querySelectorAll('#infoCard .info-order-btn[data-mo="retreat"]').forEach(btn => {
                 let on = !!(sel.owner === lo && sel.retreating && !sel.moraleBroken);
                 btn.classList.toggle('active', on);

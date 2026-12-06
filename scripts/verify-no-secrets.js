@@ -11,7 +11,9 @@ const RULES = [
   // formats use long key material or the explicit Stripe live/test prefix.
   ['provider-secret', /\b(?:sk-[A-Za-z0-9_-]{20,}|sk_(?:(?:live|test)_[A-Za-z0-9]{20,}|[A-Za-z0-9]{32,})|rk_live_[A-Za-z0-9]{20,}|AIza[\w-]{30,}|(?:AKIA|ASIA)[A-Z0-9]{16}|gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,}|xox[baprs]-[A-Za-z0-9-]{20,}|SG\.[\w-]{20,}\.[\w-]{20,})\b/g],
   ['private-key', /-----BEGIN (?:[A-Z0-9]+ )?PRIVATE KEY-----/g],
-  ['credential-literal', /["']?(?:api[_-]?key|xi-api-key|client[_-]?secret|secret[_-]?access[_-]?key|access[_-]?token|auth[_-]?token|password)["']?\s*[:=]\s*["']([^"'\r\n]{20,512})["']/gi],
+  // (a quoted key is one word, as in "password" or "dbPassword": a label with spaces such as "Match password" in a
+  // translation dictionary is text, and its translation is not a secret)
+  ['credential-literal', /(?:["'][\w$-]*(?:api[_-]?key|xi-api-key|client[_-]?secret|secret[_-]?access[_-]?key|access[_-]?token|auth[_-]?token|password)["']|(?:api[_-]?key|xi-api-key|client[_-]?secret|secret[_-]?access[_-]?key|access[_-]?token|auth[_-]?token|password))\s*[:=]\s*["']([^"'\r\n]{20,512})["']/gi],
   ['authorization-literal', /["'](?:Bearer|Basic) ([A-Za-z0-9_./+=-]{24,})["']/g],
   ['credential-query', /[?&](?:api[_-]?key|access[_-]?token|client[_-]?secret)=([A-Za-z0-9_./+=%-]{20,})/gi],
   ['credential-url', /\b(?:https?|wss?|postgres(?:ql)?|mongodb(?:\+srv)?):\/\/[^\s/:@]+:([^\s/@]{8,})@/gi],

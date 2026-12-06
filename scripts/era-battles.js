@@ -1,9 +1,13 @@
 'use strict';
-// The shop's era battles: four for each older era, fought with that era's own troops (js/eras.js, js/game.js
+// The shop's era battles: six for each older era, fought with that era's own troops (js/eras.js, js/game.js
 // WOD_SPECIALIST_ERAS):
 //   ancient     Gaugamela (attack)   Thermopylae (hold the pass)   Salamis (fleet)          Cannae (hold the centre)
 //   medieval    Hastings (attack)    Agincourt (hold the line)     Stirling Bridge (attack) Hattin (hold the springs)
 //   napoleonic  Austerlitz (attack)  Waterloo (hold the ridge)     Borodino (attack)        Trafalgar (fleet)
+// and two more in each:
+//   ancient     Marathon (attack)    Alesia (hold both rings)
+//   medieval    Orléans (attack)     Grunwald (attack)
+//   napoleonic  Jena (attack)        Aspern-Essling (hold the villages)
 // One type plays a different part in each era: light = hoplites / men-at-arms / line infantry; motorized = cavalry /
 // mounted men-at-arms / dragoons; mountaineer = skirmishers with javelins / rangers with bows / chasseurs; heavy =
 // chariots / knights / heavy horse; ship = triremes. The maps are small and drawn cell by cell, the armies start at
@@ -84,14 +88,33 @@ class Field {
 
 const at=(q,r)=>({x:q*SP,y:r*SP});
 function finish(f,ev,spec){
- const {id,name,era,date,difficulty,objective,brief,history,note,sources,events,goal,economy,alliances=[],aiCount=1,enemyManpowerRate,adaptation=ADAPTATION}=spec;
+ const {id,name,era,date,difficulty,objective,brief,history,note,sources,events,goal,economy,enemyManpowerRate,adaptation=ADAPTATION}=spec;
+ let {alliances=[],aiCount=1}=spec,groups=null;
+ // One enemy, one general. A side that fought on two fronts at once (Model and Hoth at Kursk, Darius and the Bactrians
+ // at Gaugamela, a fleet and the army watching from the shore) may be authored as a second AI player allied to the
+ // first. Played that way it was two enemies, each with its own general, colour, treasury and plans. It is folded into
+ // owner 2 here: its ground, towns, forts and armies, its gold and manpower, and its scripted reinforcements and orders,
+ // which keep moving its own wing (mission.groups, path orders with scope 'group', js/missions.js).
+ if(alliances.some(p=>p.includes(2)&&p.includes(3))){
+  const [main,wing]=['main','wing'];
+  groups={[main]:f.b.entities.filter(u=>u.owner===2).map(u=>u.uid),[wing]:f.b.entities.filter(u=>u.owner===3).map(u=>u.uid)};
+  f.b.each(h=>{if(h.owner===3)h.owner=2;});
+  for(const list of [f.b.cities,f.b.entities,f.b.forts])for(const x of list)if(x.owner===3)x.owner=2;
+  for(const k of ['aiMoney','aiManpower'])if(economy[k]&&economy[k][3]!=null){economy[k]={...economy[k],2:(economy[k][2]||0)+economy[k][3]};delete economy[k][3];}
+  for(const e of events){
+   for(const r of e.reinforcements||[])if(r.owner===2||r.owner===3){r.group=r.owner===3?wing:main;r.owner=2;}
+   for(const p of e.pathOrders||[])if(p.owner===2||p.owner===3){if(p.scope!=='reinforcements'){p.scope='group';p.group=p.owner===3?wing:main;}p.owner=2;}
+  }
+  alliances=alliances.filter(p=>!(p.includes(2)&&p.includes(3)));aiCount=1;
+ }
+ if(f.b.entities.some(u=>u.owner>2))throw Error(id+': one enemy player only');
  // every dry cell belongs to someone (a neutral pocket reads as a bug); water to nobody
  f.b.each(h=>{if(h.type==='water')h.owner=0;else if(!h.owner)h.owner=1;});
  const towns=goal.towns.map(n=>{const c=f.b.cities.find(c=>c.name===n);if(!c)throw Error(id+': no objective town '+n);return c;});
  const intro=ev(id+'-brief','Battle orders',{type:'timer',seconds:0},{title:name,kicker:date+' · '+difficulty,style:'briefing',
   body:brief+'\n\nObjective: '+objective+'\n\n'+history});
  const data=f.b.export({money:economy.money,manpower:economy.manpower,aiMoney:economy.aiMoney,aiManpower:economy.aiManpower,alliances,
-  mission:{version:1,title:name,victoryMode:'domination',fullStartingArmy:true,...(enemyManpowerRate!=null?{enemyManpowerRate}:{}),
+  mission:{version:1,title:name,victoryMode:'domination',fullStartingArmy:true,...(groups?{groups}:{}),...(enemyManpowerRate!=null?{enemyManpowerRate}:{}),
    objective:{type:goal.type,label:objective,cityIds:towns.map(c=>c.id),duration:goal.duration||0,owner:2},
    battlefield:{version:1,northUp:true,note,features:f.features},
    events:[intro,...events]}});
@@ -733,7 +756,344 @@ function trafalgar(MapBuilder,ev){
   ]});
 }
 
+function marathon(MapBuilder,ev){
+ const f=new Field(MapBuilder,28,490);
+ // The bay of Marathon curves from the south-west round to the Kynosoura headland in the north-east. Behind the beach
+ // of Schinias lies the Great Marsh, by Probalinthos in the south-west a smaller one; the plain between is closed in by
+ // Mount Agrieliki (where the Athenians camped at the sanctuary of Herakles), Kotroni and the hills of the north, and
+ // the dry bed of the Charadra torrent crosses it to the sea.
+ const coast=r=>lerpPts([[-22,30],[-14,27],[-6,23],[0,19],[6,13],[12,5],[16,-5],[22,-13]],r);
+ const charadra=catmull([[-22,-15],[-12,-9],[-2,-6],[8,-1],[17,3]]),cape=catmull([[21,-13],[24,-8],[27,-2]]);
+ f.paint((h,n)=>{
+  const sea=coast(h.r)+(n-.5)*1.4;
+  h.type=n<.38?'sand':f.n(h.q,h.r,5)>.8?'forest':'grass';
+  if(inEllipse(h.q,h.r,-21,12,7,6,1+(n-.5)*.5))h.type=inEllipse(h.q,h.r,-22,13,4,3.5)?'mountain':'hill';
+  if(inEllipse(h.q,h.r,-23,-6,6,6,1+(n-.5)*.5))h.type=inEllipse(h.q,h.r,-24,-6,3.5,3.5)?'mountain':'hill';
+  if(h.r<-17+wind(h.q,1.3,1.8))h.type=f.n(h.q,h.r,6)>.6?'mountain':'hill';
+  if(inEllipse(h.q,h.r,12,-10,7,4.5,1+(f.n(h.q,h.r,3)-.5)*.6))h.type='swamp';
+  if(inEllipse(h.q,h.r,-9,15,4,2.5,1+(n-.5)*.5))h.type='swamp';
+  if(distance(h.q,h.r,charadra).d<.75&&(h.type==='grass'||h.type==='forest'))h.type='sand';
+  if(h.q>sea&&distance(h.q,h.r,cape).d>1.3)h.type='water';else if(h.q>sea-1.3&&h.type!=='swamp')h.type='sand';
+  // the two armies faced each other across the plain, the Athenians from the south-west, the Persians from the north-east
+  h.owner=(h.q+15)*.75-(h.r-7)*.66<12+wind(h.q+h.r,.7,1.5)?1:2;
+ });
+ const camp=f.town(4,-13,2,'Persian camp',5),schinias=f.town(21,-8,2,'Schinias');
+ const herak=f.town(-15,7,1,'Herakleion',5),prob=f.town(-12,19,1,'Probalinthos');
+ f.road(herak,camp,[[-8,-1],[-2,-8]]);f.road(prob,herak,[[-13,13]]);f.road(camp,schinias,[[12,-15],[18,-11]]);
+ // Athenians and Plataeans: the centre thinned to four ranks, the wings packed deep; Kallimachos the polemarch on the right
+ f.line('light',1,-16,-3,-15,-2,2,'Plataean hoplites');
+ f.line('light',1,-15,-1,-13,1,3,'Left wing hoplites');
+ f.unit('light',1,-11,3,'Leontis hoplites');f.unit('light',1,-10,4,'Antiochis hoplites');
+ f.line('light',1,-9,5,-7,7,3,'Right wing hoplites');
+ f.unit('light',1,-5,9,'Aiantis hoplites');
+ f.unit('heavy',1,-13,6,'Miltiades');
+ f.line('mountaineer',1,-14,5,-9,9,2,'Athenian light troops');
+ // Datis and Artaphernes: Persians and Saka in the centre, archers in front, levies on the wings, the cavalry behind
+ f.line('light',2,-3,-7,-2,-5,2,'Saka infantry');f.line('light',2,-1,-4,0,-3,2,'Persian infantry');
+ f.line('mountaineer',2,-5,-5,1,-1,2,'Persian archers');
+ f.unit('light',2,-7,-10,'Subject levies');f.unit('light',2,3,1,'Island levies');
+ // most of the cavalry was away (re-embarking, or never landed) when the Athenians attacked
+ f.unit('motorized',2,8,-5,'Persian cavalry');
+ f.unit('heavy',2,4,-12,"Datis' guard");
+ // the fleet, drawn up off the beach at Schinias (folded into the Persian army: its own wing, js/missions.js groups)
+ f.line('ship',3,19,4,23,-2,3,'Persian trireme');
+ f.label('Plain of Marathon',-4,2);f.label('Great Marsh',12,-15);f.label('Agrieliki',-22,19);f.label('Kotroni',-24,-13);f.label('Kynosoura',26,-12);f.label('Charadra',-14,-12);f.label('Bay of Marathon',12,14,'water');f.label('Soros',-3,8);
+ return finish(f,ev,{id:'marathon-490',name:'Marathon: The Charge',era:'ancient',date:'490 BCE',difficulty:'Standard',
+  objective:'Capture the Persian camp and Schinias beach.',goal:{type:'capture',towns:['Persian camp','Schinias']},
+  brief:'You command the Athenians and Plataeans at the foot of Mount Agrieliki. Miltiades has thinned your centre and packed the wings deep. Cross the plain quickly to get under the Persian arrows, let the centre bend if it must, and win on the wings; then turn both wings inward on the Persian centre and drive the whole army back to its camp and the ships beached at Schinias.',
+  history:'In 490 BCE a Persian army under Datis and Artaphernes landed in the bay of Marathon. The Athenians and Plataeans charged across the plain; their strong wings routed the Persian flanks and closed on the centre, and the Persians fled to their ships, losing seven of them. The fleet then sailed round Cape Sounion for Athens, but the army marched back in time.',
+  note:'The plain of Marathon between the mountains and the curving bay, with the Great Marsh behind Schinias beach, a smaller marsh by Probalinthos and the Charadra torrent across the middle.',
+  sources:['https://en.wikipedia.org/wiki/Battle_of_Marathon'],
+  economy:{money:12000,manpower:2500,aiMoney:{2:6000,3:2500},aiManpower:{2:500,3:150}},alliances:[[2,3]],aiCount:2,enemyManpowerRate:.25,
+  events:[
+   ev('mara-run','At the run',{type:'timer',seconds:8},{title:'At the run',body:'The sacrifices are good. Advance across the plain at the run: the quicker you close, the fewer Persian arrows find you, and at close quarters your hoplites have the better of it.',style:'briefing'}),
+   ev('mara-centre','The centre gives way',{type:'timer',seconds:45},{title:'The centre gives way',body:'The Persians and the Saka are driving your thin centre back toward the Herakleion. Let it bend, and win on the wings first.',style:'alert'},[],[{owner:2,scope:'all',...at(-10,4)}]),
+   ev('mara-wings','The wings close in',{type:'timer',seconds:100},{title:'The wings close in',body:'Both of your wings have broken the levies in front of them. Wheel them inward onto the Persian centre, then make for the camp and the ships.',style:'briefing'}),
+   ev('mara-ships','To the ships',{type:'timer',seconds:150},{title:'To the ships',body:'The Persians are running for their ships at Schinias, and men from the fleet are coming ashore to cover the embarkation.',style:'alert'},
+    [{owner:3,type:'light',count:2,anchor:'coords',...at(20,-5)}],[{owner:2,scope:'all',...at(21,-8)},{owner:3,scope:'reinforcements',...at(16,-6)}]),
+   ev('mara-kynegeiros','Kynegeiros',{type:'timer',seconds:200},{title:'Kynegeiros',body:'Kynegeiros, brother of the poet Aeschylus, has seized the stern of a ship as it pushed off. Take the beach before the fleet gets away.',style:'briefing'}),
+   ev('mara-sail','The fleet sails for Athens',{type:'timer',seconds:240},{title:'The fleet sails for Athens',body:'The Persian fleet is putting out to sail round Cape Sounion for Athens, which has no army left to defend it. Take the camp and the beach, and the army can march home in time.',style:'alert'},[],[{owner:3,scope:'all',...at(10,21)}])
+  ]});
+}
+
+function alesia(MapBuilder,ev){
+ const f=new Field(MapBuilder,30,52);
+ // The oppidum of Alesia on the long plateau of Mont Auxois, between the Ose to the north and the Oze to the south,
+ // which both run west into the Brenne across the plain of Les Laumes. Caesar ringed the hill with two lines: one facing
+ // inward against Vercingetorix and one facing outward against the relief army. Their weak point was the camp on the
+ // slope of Mont Réa, in the north-west.
+ const inner=(q,r)=>inEllipse(q,r,2,-2,9,5.5),ring=(q,r)=>inEllipse(q,r,2,-2,19,14);
+ f.paint((h,n)=>{
+  h.type=n>.72?'forest':'grass';
+  if(inEllipse(h.q,h.r,2,-2,8,3.6,1+(n-.5)*.3))h.type='hill';
+  if(inEllipse(h.q,h.r,-13,-15,5,3.5,1+(n-.5)*.4))h.type=inEllipse(h.q,h.r,-13,-16,2,1.5)?'mountain':'hill';
+  if(inEllipse(h.q,h.r,6,-18,8,3.5,1+(n-.5)*.4))h.type=n>.6?'forest':'hill';
+  if(inEllipse(h.q,h.r,3,15,9,4,1+(n-.5)*.4))h.type='hill';
+  if(inEllipse(h.q,h.r,22,-2,5,4.5,1+(n-.5)*.4))h.type=n>.55?'forest':'hill';
+  if(h.q<-10&&h.q>-24&&Math.abs(h.r+1)<9)h.type='grass';
+  h.owner=inner(h.q,h.r)?2:ring(h.q,h.r)?1:h.q<6?3:1;
+ });
+ f.river([[30,-10],[18,-9],[8,-9.5],[0,-9.5],[-8,-8.5],[-21,-6]],.55,[[-4,-9],[10,-9.4],[24,-9.6]]);
+ f.river([[30,6],[18,5.5],[8,5],[0,5],[-8,4.5],[-21,2]],.55,[[-6,4.7],[8,5],[22,5.8]]);
+ f.river([[-20,24],[-21,12],[-21,2],[-21,-6],[-23,-16],[-25,-24]],.6,[[-21,-11],[-21,-1],[-21,8]]);
+ const alesia=f.town(2,-2,2,'Alesia'),relief=f.town(-26,6,3,'Gallic relief camp');
+ const caesar=f.town(4,9,1,"Caesar's camp",5),rea=f.town(-10,-12,1,'Mont Réa camp',5);
+ f.fort(-13,-4,1);f.fort(-7,-15,1);f.fort(-12,6,1);f.fort(13,-6,1);f.fort(-7,-6,1);f.fort(10,6,1);
+ f.road(caesar,rea,[[-8,8],[-15,0],[-14,-8]]);f.road(relief,caesar,[[-16,11]]);
+ // Caesar's legions along the lines; his legates by name (Commentaries VII); the German horse and the light troops
+ f.unit('light',1,-9,-13,"Reginus' legion");f.unit('light',1,-12,-10,"Rebilus' legion");
+ f.unit('light',1,-14,-3,"Antony's legion");f.unit('light',1,-13,2,"Trebonius' legion");
+ f.unit('light',1,4,-12,"Fabius' legion");f.line('light',1,14,-5,14,1,2,'Legionaries');f.unit('light',1,2,8,'Tenth Legion');f.unit('heavy',1,5,10,"Caesar's guard");
+ f.unit('motorized',1,6,10,'Germanic cavalry');f.unit('motorized',1,-2,9,'Germanic cavalry II');
+ f.unit('mountaineer',1,-8,-6,'Slingers and archers');f.unit('mountaineer',1,10,3,'Slingers and archers II');
+ // Vercingetorix's army, starving inside the town
+ f.unit('heavy',2,2,-1,'Vercingetorix');f.line('light',2,-3,-3,7,-3,3,'Arverni warriors');f.line('light',2,-2,0,6,0,2,'Gallic warriors');f.line('mountaineer',2,-4,-5,8,-5,2,'Gallic archers');
+ // the relief army of all Gaul outside (folded into the same enemy: its own wing)
+ f.unit('light',3,-25,0,'Aedui warriors');f.unit('light',3,-25,4,'Sequani warriors');f.unit('light',3,-26,9,'Bituriges warriors');f.unit('light',3,-27,-4,'Senones warriors');
+ f.line('motorized',3,-23,-6,-23,10,3,'Gallic cavalry');f.unit('mountaineer',3,-27,6,'Relief archers');
+ f.label('Mont Auxois',8,-5);f.label('Plain of Les Laumes',-16,-4);f.label('Mont Réa',-14,-20);f.label('Montagne de Bussy',8,-21);f.label('Montagne de Flavigny',4,19);f.label('Ose',20,-12,'water');f.label('Oze',20,8,'water');f.label('Brenne',-23,16,'water');
+ return finish(f,ev,{id:'alesia-52',name:'Alesia: The Double Ring',era:'ancient',date:'September 52 BCE',difficulty:'Hard',
+  objective:"Hold Caesar's camp and the Mont Réa camp for 5:00.",goal:{type:'hold',towns:["Caesar's camp",'Mont Réa camp'],duration:300},
+  brief:'You command Caesar\'s legions between two lines of earthworks: one facing Vercingetorix\'s starving army in Alesia, the other facing the relief army of all Gaul outside. The Gauls will attack from inside and outside at once. Hold both lines with the forts, keep the German horse to break the Gallic cavalry on the plain, and send what you can spare to wherever the line is breaking. The camp on the slope of Mont Réa is the weak point.',
+  history:'In 52 BCE Caesar besieged Vercingetorix in Alesia behind a ring of siege works, then built a second ring facing outward when a great Gallic army came to relieve the town. After days of attacks from both sides, the decisive assault fell on the camp below Mont Réa; Caesar\'s cavalry rode round behind the attackers and routed them, and Vercingetorix surrendered the next day.',
+  note:'The plateau of Mont Auxois between the Ose and the Oze, the plain of Les Laumes along the Brenne to the west, and the hills round about, with Caesar\'s two rings of earthworks drawn as forts and a band of Roman ground.',
+  sources:['https://en.wikipedia.org/wiki/Battle_of_Alesia'],
+  economy:{money:10000,manpower:2500,aiMoney:{2:8000,3:16000},aiManpower:{2:500,3:1500}},alliances:[[2,3]],aiCount:2,
+  events:[
+   ev('alesia-relief','The relief army',{type:'timer',seconds:10},{title:'The relief army',body:'A vast Gallic army has gathered on the hills west of the plain to relieve Alesia, and its cavalry is riding out onto the plain of Les Laumes. Inside, Vercingetorix\'s men are watching. Hold both lines.',style:'alert'},[],[{owner:3,scope:'all',...at(-15,0)}]),
+   ev('alesia-horse','The German horse',{type:'timer',seconds:40},{title:'The German horse',body:'Caesar sends more of his German horsemen out onto the plain against the Gallic cavalry.',style:'briefing'},
+    [{owner:1,type:'motorized',count:2,anchor:'coords',...at(-12,4)}]),
+   ev('alesia-sortie','Vercingetorix sorties',{type:'timer',seconds:80},{title:'Vercingetorix sorties',body:'The army inside is filling the trenches with hurdles and earth and attacking the inner line facing the plain.',style:'alert'},[],[{owner:2,scope:'all',...at(-14,-2)}]),
+   ev('alesia-night','The night attack',{type:'timer',seconds:120},{title:'The night attack',body:'At midnight the relief army attacks the outer line across the plain with ladders and hooks, shouting to the men in the town. Antony and Trebonius are bringing troops from the quiet forts.',style:'alert'},
+    [{owner:3,type:'light',count:3,anchor:'coords',...at(-27,10)},{owner:3,type:'mountaineer',count:1,anchor:'coords',...at(-26,12)}],[{owner:3,scope:'reinforcements',...at(-13,4)}]),
+   ev('alesia-rea','Mont Réa',{type:'timer',seconds:165},{title:'Vercassivellaunus at Mont Réa',body:'Vercassivellaunus has marched round in the night with picked men from every tribe and is attacking the camp on Mont Réa from the hill above it. Vercingetorix is attacking the same place from inside.',style:'alert'},
+    [{owner:3,type:'light',count:4,anchor:'coords',...at(-15,-22)},{owner:3,type:'mountaineer',count:1,anchor:'coords',...at(-12,-22)}],[{owner:3,scope:'reinforcements',...at(-10,-12)},{owner:2,scope:'all',...at(-10,-12)}]),
+   ev('alesia-labienus','Labienus',{type:'timer',seconds:185},{title:'Labienus',body:'Caesar sends Labienus with six cohorts to hold Mont Réa.',style:'briefing'},
+    [{owner:1,type:'light',count:3,anchor:'coords',...at(-4,-13)}]),
+   ev('alesia-cloak','The red cloak',{type:'timer',seconds:230},{title:'The red cloak',body:'Caesar himself is coming, his red cloak seen from all over the field, and part of his cavalry has ridden out round the outer line to fall on the Gauls from behind.',style:'briefing'},
+    [{owner:1,type:'motorized',count:3,anchor:'coords',...at(10,-20)}]),
+   ev('alesia-last','The last effort',{type:'timer',seconds:265},{title:'The last effort',body:'Both Gallic armies make one last attack together, inside and out.',style:'alert'},
+    [{owner:3,type:'light',count:2,anchor:'coords',...at(-27,0)},{owner:3,type:'motorized',count:1,anchor:'coords',...at(-26,-2)}],[{owner:3,scope:'reinforcements',...at(-12,6)},{owner:2,scope:'all',...at(4,9)}])
+  ]});
+}
+
+function orleans(MapBuilder,ev){
+ const f=new Field(MapBuilder,30,1429);
+ // Orléans on the north bank of the Loire, its one bridge running south to the fortified gatehouse of Les Tourelles.
+ // The English ring the city with bastilles: Saint-Laurent and its neighbours in the west, Saint-Loup in the east, and
+ // on the south bank Les Augustins, Saint-Jean-le-Blanc and Saint-Privé. Upstream an island lets boats cross.
+ const points=[[-30,1],[-18,0],[-8,1],[0,0],[10,.5],[20,-.5],[30,1]],loireAt=lerpPts.bind(null,catmull(points).slice().sort((a,b)=>a[0]-b[0]));
+ f.paint((h,n)=>{
+  const south=h.r>loireAt(h.q);
+  h.type=n>.7?'forest':'grass';
+  if(!south&&h.r<-19+wind(h.q,1.2,1.5)&&f.n(h.q,h.r,4)>.4)h.type='forest';
+  if(south&&h.r>16+wind(h.q,2.1,1.6))h.type=f.n(h.q,h.r,6)>.5?'forest':'swamp';
+  h.owner=south?2:h.q<-8+wind(h.r,.7,1.2)?3:inEllipse(h.q,h.r,13,-7,4.5,4)?2:1;
+ });
+ const loire=f.river(points,1.4,[[16,0]]);
+ f.bridge(0,0,loire,1.4,2);
+ const orleans=f.town(0,-7,1,'Orléans'),checy=f.town(25,-9,1,'Chécy');
+ const loup=f.town(13,-7,2,'Saint-Loup',5),tourelles=f.town(0,6,2,'Les Tourelles',5),laurent=f.town(-17,-6,3,'Saint-Laurent',5);
+ f.fort(2,10,2);f.fort(12,5,2);f.fort(-14,6,2);f.fort(-11,-3,3);f.fort(-9,-12,3);
+ f.road(checy,orleans,[[13,-12]]);f.road(laurent,orleans,[[-9,-8]]);f.road(tourelles,orleans);
+ // the French: Joan with her standard, the captains of the garrison, the city militia and its crossbowmen
+ f.unit('heavy',1,1,-11,'Joan of Arc');f.unit('heavy',1,-2,-12,"Gilles de Rais' knights");
+ f.unit('motorized',1,-4,-10,"Dunois' men-at-arms");f.unit('motorized',1,5,-11,"La Hire's company");
+ f.line('light',1,-4,-4,4,-4,3,'Orléans militia');f.line('mountaineer',1,-5,-7,5,-7,2,'City crossbowmen');
+ f.unit('light',1,-6,-13,'Scots company');f.unit('light',1,24,-11,'Convoy escort');
+ // the English bastilles: Glasdale in the Tourelles, the south-bank forts, Saint-Loup
+ f.line('light',2,-2,5,2,5,2,"Glasdale's garrison");f.unit('mountaineer',2,0,8,'Tourelles archers');
+ f.unit('light',2,2,11,'Augustins garrison');f.unit('light',2,12,7,'Saint-Jean-le-Blanc guard');f.unit('light',2,-14,8,'Saint-Privé garrison');
+ f.unit('light',2,13,-8,'Saint-Loup garrison');f.unit('mountaineer',2,14,-6,'Saint-Loup archers');
+ // Talbot's field army at Saint-Laurent (folded into the same enemy: its own wing)
+ f.unit('heavy',3,-18,-9,"Talbot's men-at-arms");f.unit('light',3,-16,-3,"Suffolk's retinue");f.unit('light',3,-19,-3,"Scales' retinue");
+ f.line('mountaineer',3,-12,-8,-12,-5,2,'English longbowmen');f.unit('motorized',3,-22,-8,'English mounted men-at-arms');
+ f.label('Loire',-22,3,'water');f.label('Orléans bridge',3,1);f.label('Les Augustins',5,12);f.label('Saint-Jean-le-Blanc',15,7);f.label('Saint-Privé',-15,10);f.label('Bastilles of London and Rouen',-16,-14);f.label('Island crossing',18,3);f.label('Sologne',-6,20);
+ return finish(f,ev,{id:'orleans-1429',name:'Orléans: The Tourelles',era:'medieval',date:'4–8 May 1429',difficulty:'Standard',
+  objective:'Capture Saint-Loup and Les Tourelles.',goal:{type:'capture',towns:['Saint-Loup','Les Tourelles']},
+  brief:'You command the French in besieged Orléans, with Joan of Arc newly arrived. The English ring the city with forts. Take Saint-Loup in the east first; Talbot will march out of Saint-Laurent to save it. Then cross the Loire by boat at the island upstream, storm the forts on the south bank, and take Les Tourelles at the far end of the bridge, while the townsmen attack it from the city side.',
+  history:'Joan of Arc entered Orléans on 29 April 1429. In four days the French took the bastille of Saint-Loup (4 May), the fortified convent of Les Augustins (6 May) and the Tourelles (7 May), where Joan was wounded by an arrow and the English commander Glasdale drowned. On 8 May the English army drew up for battle, then marched away, and the siege was over.',
+  note:'Orléans on the north bank of the Loire, its bridge to the Tourelles, the English bastilles round the city and on the south bank, and the island crossing upstream.',
+  sources:['https://en.wikipedia.org/wiki/Siege_of_Orl%C3%A9ans'],
+  economy:{money:14000,manpower:2500,aiMoney:{2:10000,3:8000},aiManpower:{2:600,3:400}},alliances:[[2,3]],aiCount:2,enemyManpowerRate:.25,
+  events:[
+   ev('orl-maid','The Maid of Orléans',{type:'timer',seconds:8},{title:'The Maid of Orléans',body:'Joan has ridden into the city with a supply convoy and wants to attack at once. Start with Saint-Loup, the English fort that blocks the road east.',style:'briefing'}),
+   ev('orl-talbot','Talbot sorties',{type:'timer',seconds:45},{title:'Talbot sorties',body:'Talbot is leading men out of Saint-Laurent to relieve Saint-Loup. Keep them off while you storm it.',style:'alert'},[],[{owner:3,scope:'all',...at(13,-7)}]),
+   ev('orl-loire','Across the Loire',{type:'timer',seconds:110},{title:'Across the Loire',body:'The English have abandoned Saint-Jean-le-Blanc and pulled back into Les Augustins. More troops are ready to cross by boat at the island: storm the Augustins, then the Tourelles.',style:'briefing'},
+    [{owner:1,type:'light',count:2,anchor:'coords',...at(15,-3)},{owner:1,type:'heavy',count:1,anchor:'coords',...at(17,-3)}]),
+   ev('orl-prive','The Tourelles reinforced',{type:'timer',seconds:150},{title:'The Tourelles reinforced',body:'English troops from Saint-Privé are marching along the south bank to reinforce Glasdale in the Tourelles.',style:'alert'},
+    [{owner:2,type:'light',count:2,anchor:'coords',...at(-16,9)},{owner:2,type:'mountaineer',count:1,anchor:'coords',...at(-17,11)}],[{owner:2,scope:'reinforcements',...at(0,6)}]),
+   ev('orl-arrow','Joan is wounded',{type:'timer',seconds:200},{title:'Joan is wounded',body:'Joan has been struck by an arrow above the breast, but she has pulled it out and gone back to the fight. In the city, the townsmen are laying a beam across the broken arch of the bridge to attack the Tourelles from the north.',style:'briefing'},
+    [{owner:1,type:'light',count:2,anchor:'coords',...at(0,-4)}]),
+   ev('orl-army','The English army forms up',{type:'timer',seconds:250},{title:'The English army forms up',body:'Talbot and Suffolk have drawn up the English field army before Saint-Laurent, joined by men from the garrisons downriver, for an attack on the city itself.',style:'alert'},
+    [{owner:3,type:'light',count:2,anchor:'coords',...at(-27,-6)}],[{owner:3,scope:'all',...at(0,-7)}])
+  ]});
+}
+
+function grunwald(MapBuilder,ev){
+ const f=new Field(MapBuilder,30,1410);
+ // Open fields between the villages of Grunwald, Stębark (Tannenberg) and Łodwigowo. The Order's army stands on the
+ // rise between Stębark and Grunwald with its camp behind; the Polish and Lithuanian army comes out of the woods to the
+ // south-east, the king's camp by Lake Łubień. The Lithuanians face the Order's left wing, the Poles its right.
+ f.paint((h,n)=>{
+  h.type=n<.36?'sand':'grass';
+  if(inEllipse(h.q,h.r,-2,-6,14,3,1+(n-.5)*.5))h.type='hill';
+  if((h.r>6+wind(h.q,1.7,1.6)&&f.n(h.q,h.r,4)>.42)||(h.q>21&&n>.5))h.type='forest';
+  if(h.r<-20&&f.n(h.q,h.r,5)>.55)h.type='forest';
+  if(inEllipse(h.q,h.r,22,17,6,3,1+(n-.5)*.3))h.type='water';
+  h.owner=h.r<1+wind(h.q,.9,1.5)?(h.q>6+wind(h.r,2.4,1.3)?3:2):1;
+ });
+ const stebark=f.town(-15,-8,2,'Stębark'),camp=f.town(-2,-18,2,'Teutonic camp',5),grun=f.town(13,-13,3,'Grunwald');
+ const lodw=f.town(-10,12,1,'Łodwigowo'),pcamp=f.town(12,14,1,'Polish camp',5);
+ f.road(stebark,camp,[[-9,-15]]);f.road(camp,grun,[[6,-16]]);f.road(stebark,lodw,[[-13,2]]);f.road(lodw,pcamp,[[2,13]]);f.road(grun,pcamp,[[15,0]]);
+ // the Poles on the left: the Great Banner of Kraków, the banners of the lands, St George's mercenaries, the foot
+ f.unit('heavy',1,-6,5,'Great Banner of Kraków');f.line('heavy',1,-14,5,-8,5,3,'Polish banners');
+ f.unit('motorized',1,-3,6,'Banner of St George');f.line('light',1,-12,9,-5,9,2,'Polish foot');f.unit('mountaineer',1,-8,8,'Polish crossbowmen');
+ // Vytautas's Lithuanians on the right, with the three Smolensk banners and the Tatar horse archers
+ f.line('motorized',1,3,5,13,5,4,'Lithuanian banners');f.unit('heavy',1,2,6,'Smolensk banners');f.unit('mountaineer',1,15,6,'Tatar horse archers');
+ // the Teutonic Order: the Grand Master's banner and reserve, the knights of the right wing with crossbowmen ahead
+ f.unit('heavy',2,-3,-12,"Grand Master's banner");
+ f.line('heavy',2,-12,-3,-4,-3,2,'Teutonic knights');f.line('mountaineer',2,-13,-1,-3,-1,2,'Teutonic crossbowmen');
+ f.line('light',2,-12,-7,-4,-7,2,'Prussian levy');f.unit('heavy',2,-16,-11,'Guest knights');f.unit('light',2,-2,-20,'Camp guard');
+ // Wallenrode's left wing facing the Lithuanians (folded into the same enemy: its own wing)
+ f.line('heavy',3,7,-3,12,-3,2,"Wallenrode's banners");f.unit('motorized',3,9,-6,'Culm banner');f.unit('mountaineer',3,8,-1,"Wallenrode's crossbowmen");f.unit('light',3,14,-10,'Grunwald levy');
+ f.label('Teutonic rise',-12,-10);f.label('Lake Łubień',23,21,'water');f.label('Woods',-20,18);f.label('Jagiełło\'s hill',18,11);
+ return finish(f,ev,{id:'grunwald-1410',name:'Grunwald: The Great Banner',era:'medieval',date:'15 July 1410',difficulty:'Hard',
+  objective:'Capture the Teutonic camp and Stębark.',goal:{type:'capture',towns:['Teutonic camp','Stębark']},
+  brief:'You command King Jagiełło\'s Poles and Grand Duke Vytautas\'s Lithuanians at the edge of the woods. The Teutonic knights are the best heavy cavalry in Europe: let them charge first and wear themselves out against your banners, then close around them. Expect the Lithuanians to be driven back, and the Grand Master to throw in his reserve when he thinks the day is won. Then storm the camp and Stębark.',
+  history:'On 15 July 1410 the Polish and Lithuanian army met the Teutonic Order between Grunwald and Stębark. The Lithuanians were driven off the field early, but the Smolensk banners held and the Poles fought on; when Grand Master Ulrich von Jungingen led his last reserve forward he was surrounded and killed, and the Order\'s camp was stormed. It was one of the largest battles of medieval Europe.',
+  note:'Rolling fields between Grunwald, Stębark and Łodwigowo, the rise where the Order formed up, and the woods and Lake Łubień to the south-east.',
+  sources:['https://en.wikipedia.org/wiki/Battle_of_Grunwald'],
+  economy:{money:18000,manpower:2500,aiMoney:{2:8000,3:4000},aiManpower:{2:500,3:250}},alliances:[[2,3]],aiCount:2,enemyManpowerRate:.25,
+  events:[
+   ev('grun-swords','The two swords',{type:'timer',seconds:6},{title:'The two swords',body:'Heralds of the Grand Master have brought the king two naked swords, a challenge to come out of the woods and fight. Your banners are ready.',style:'briefing'}),
+   ev('grun-wallenrode','Wallenrode charges',{type:'timer',seconds:25},{title:'Wallenrode charges',body:'The Lithuanians have attacked first, and Wallenrode\'s banners on the Order\'s left are charging them.',style:'alert'},[],[{owner:3,scope:'all',...at(8,6)}]),
+   ev('grun-lith','The Lithuanians give way',{type:'timer',seconds:80},{title:'The Lithuanians give way',body:'The Lithuanian horse is falling back toward the woods with the knights after it. The three Smolensk banners are standing their ground. Do not let the pursuit reach the king\'s camp.',style:'alert'},
+    [{owner:3,type:'motorized',count:1,anchor:'coords',...at(15,-14)}],[{owner:3,scope:'all',...at(12,14)}]),
+   ev('grun-banner','The Great Banner falls',{type:'timer',seconds:120},{title:'The Great Banner falls',body:'The Order\'s right wing has broken into the Polish line and the Great Banner of Kraków is down. Win it back!',style:'alert'},
+    [{owner:2,type:'heavy',count:1,anchor:'coords',...at(-9,-9)},{owner:2,type:'light',count:1,anchor:'coords',...at(-7,-9)}],[{owner:2,scope:'reinforcements',...at(-6,6)}]),
+   ev('grun-reserve',"The Grand Master's reserve",{type:'timer',seconds:170},{title:"The Grand Master's reserve",body:'Ulrich von Jungingen is leading sixteen fresh banners round the Polish flank toward the king himself.',style:'alert'},
+    [{owner:2,type:'heavy',count:2,anchor:'coords',...at(-2,-14)}],[{owner:2,scope:'reinforcements',...at(12,14)}]),
+   ev('grun-vytautas','Vytautas returns',{type:'timer',seconds:200},{title:'Vytautas returns',body:'Vytautas has rallied the Lithuanians and they are riding back into the fight, and the king\'s reserve banners are coming up. Close round the Grand Master, then storm the camp.',style:'briefing'},
+    [{owner:1,type:'motorized',count:3,anchor:'coords',...at(24,4)},{owner:1,type:'heavy',count:2,anchor:'coords',...at(-12,14)}]),
+   ev('grun-wagons','The wagon camp',{type:'timer',seconds:255},{title:'The wagon camp',body:'What is left of the Order\'s army is making a stand behind the wagons of its camp.',style:'alert'},
+    [{owner:2,type:'light',count:2,anchor:'coords',...at(-2,-20)}])
+  ]});
+}
+
+function jena(MapBuilder,ev){
+ const f=new Field(MapBuilder,30,1806);
+ // Jena lies on the west bank of the Saale under the steep Landgrafenberg, which Napoleon climbed with Lannes's corps
+ // in the night. West of it a broad plateau: Closwitz and Lützeroda at its edge, Vierzehnheiligen in the middle,
+ // Isserstedt and its forest to the south-west, and Kapellendorf far to the west on the road from Weimar. The Mühltal
+ // valley climbs from Jena to Isserstedt.
+ f.paint((h,n)=>{
+  h.type=n>.75?'forest':'grass';
+  if(inEllipse(h.q,h.r,13,-2,4.5,4,1+(n-.5)*.4))h.type='hill';
+  if(h.q<9&&f.n(h.q,h.r,7)>.74)h.type='hill';
+  if(h.q>=16+wind(h.r,.3,.8)&&h.q<=18.5+wind(h.r,1.4,.8)&&h.r>=-18&&h.r<=3&&!(h.r>=-12&&h.r<=-10))h.type=f.n(h.q,h.r,3)>.62&&!(h.r>=-2&&h.r<=0)?'mountain':'hill';
+  if(inEllipse(h.q,h.r,-2,-19,6,3,1+(n-.5)*.4))h.type='hill';
+  if(inEllipse(h.q,h.r,-14,16,8,5,1+(n-.5)*.4))h.type='forest';
+  h.owner=h.q>8+wind(h.r,.6,1.5)?1:h.r>5+wind(h.q,1.9,1.4)?3:2;
+ });
+ const saale=f.river([[24,-24],[23,-12],[25,-2],[24,8],[26,24]],.9);
+ f.bridge(24,9,saale,.9,1);
+ const jenaT=f.town(20,9,1,'Jena'),lgb=f.town(12,-2,1,'Landgrafenberg',5);
+ const vzh=f.town(-4,-4,2,'Vierzehnheiligen'),clos=f.town(6,-15,2,'Closwitz',5),isser=f.town(-6,10,3,'Isserstedt'),kap=f.town(-24,-1,2,'Kapellendorf');
+ f.road(jenaT,lgb,[[17,-1]]);f.road(lgb,vzh,[[4,-4]]);f.road(vzh,kap,[[-14,-2]]);f.road(jenaT,isser,[[10,6],[0,8]]);f.road(clos,vzh,[[1,-10]]);
+ // the French: Lannes's corps (Suchet, Gazan) on the plateau edge, the Guard behind, Augereau coming up the Mühltal
+ f.unit('heavy',1,15,-2,'Guard horse grenadiers');
+ f.line('light',1,10,-8,10,-4,2,"Suchet's division");f.line('light',1,10,0,10,4,2,"Gazan's division");
+ f.line('mountaineer',1,9,-6,9,2,2,'Voltigeurs');f.unit('light',1,14,1,'Imperial Guard infantry');
+ f.line('light',1,14,7,12,9,2,"Desjardin's division");f.unit('motorized',1,14,-8,"Lannes's light cavalry");
+ // Hohenlohe's Prussians: Tauentzien forward at Closwitz, Grawert's line before Vierzehnheiligen, the cavalry behind
+ f.unit('heavy',2,-12,-6,'Prussian cuirassiers');
+ f.line('light',2,3,-12,4,-7,2,"Tauentzien's division");f.unit('mountaineer',2,5,-14,'Prussian jägers');
+ f.line('light',2,-6,-9,-6,1,3,"Grawert's division");f.unit('motorized',2,-10,-12,'Prussian hussars');
+ f.unit('light',2,-22,-3,'Kapellendorf garrison');f.unit('light',2,-4,-19,"Holtzendorff's detachment");
+ // the Saxons on the southern flank (folded into the same enemy: its own wing)
+ f.line('light',3,-4,8,2,8,2,'Saxon infantry');f.unit('heavy',3,-10,11,'Saxon cuirassiers');f.unit('light',3,-8,14,'Saxon grenadiers');f.unit('mountaineer',3,0,10,'Saxon jägers');
+ f.label('Saale',27,-16,'water');f.label('Landgrafenberg',14,-7);f.label('Mühltal',12,5);f.label('Dornberg',-2,-23);f.label('Isserstedt forest',-16,20);f.label('Lützeroda',1,-9);f.label('Road to Weimar',-26,6);
+ return finish(f,ev,{id:'jena-1806',name:'Jena: Out of the Fog',era:'napoleonic',date:'14 October 1806',difficulty:'Standard',
+  objective:'Capture Vierzehnheiligen and Kapellendorf.',goal:{type:'capture',towns:['Vierzehnheiligen','Kapellendorf']},
+  brief:'You command Napoleon\'s army on the Landgrafenberg above Jena, where Lannes\'s corps climbed in the night. Attack out of the morning fog, push Tauentzien off the edge of the plateau and make room for the corps coming up behind you. The Prussian line before Vierzehnheiligen is strong but rigid: pin it, work round it with Soult and Augereau, and finish with Murat\'s cavalry before Rüchel arrives from Weimar.',
+  history:'On 14 October 1806 Napoleon attacked Prince Hohenlohe\'s army on the plateau west of Jena. The Prussian infantry stood for hours in the open before Vierzehnheiligen and was shot to pieces; Rüchel\'s corps arrived from Weimar too late and was routed in turn. On the same day Davout beat the main Prussian army at Auerstedt.',
+  note:'The Saale and Jena below the steep Landgrafenberg, the plateau with Closwitz, Lützeroda and Vierzehnheiligen, Isserstedt and its forest to the south-west and Kapellendorf on the road from Weimar.',
+  sources:['https://en.wikipedia.org/wiki/Battle_of_Jena%E2%80%93Auerstedt'],
+  economy:{money:16000,manpower:2500,aiMoney:{2:14000,3:6000},aiManpower:{2:800,3:300}},alliances:[[2,3]],aiCount:2,enemyManpowerRate:.25,
+  events:[
+   ev('jena-fog','Out of the fog',{type:'timer',seconds:8},{title:'Out of the fog',body:'Thick fog lies on the plateau. Lannes attacks toward Closwitz and Lützeroda to drive Tauentzien\'s outposts back and make room for the army behind him.',style:'briefing'}),
+   ev('jena-ney','Ney goes in alone',{type:'timer',seconds:50},{title:'Ney goes in alone',body:'Marshal Ney has pushed his advance guard forward toward Vierzehnheiligen without orders, and the Prussian cavalry is closing round it. Support him.',style:'alert'},
+    [{owner:1,type:'light',count:2,anchor:'coords',...at(11,-14)},{owner:1,type:'motorized',count:1,anchor:'coords',...at(13,-14)}]),
+   ev('jena-grawert',"Grawert's line",{type:'timer',seconds:90},{title:"Grawert's line",body:'Grawert\'s division has formed up as if on parade in front of Vierzehnheiligen and is advancing in line, volley by volley.',style:'alert'},[],[{owner:2,scope:'all',...at(2,-4)}]),
+   ev('jena-soult','Soult and Augereau',{type:'timer',seconds:140},{title:'Soult and Augereau',body:'Soult\'s corps is coming up on your right past Closwitz, and Augereau\'s second division up the Mühltal on your left. Attack all along the line.',style:'briefing'},
+    [{owner:1,type:'light',count:2,anchor:'coords',...at(12,-20)},{owner:1,type:'light',count:2,anchor:'coords',...at(16,12)}]),
+   ev('jena-saxons','The Saxons',{type:'timer',seconds:170},{title:'The Saxons attack',body:'The Saxon division is coming out of the Isserstedt woods against Augereau in the Mühltal.',style:'alert'},[],[{owner:3,scope:'all',...at(12,8)}]),
+   ev('jena-ruchel','Rüchel arrives',{type:'timer',seconds:200},{title:'Rüchel arrives from Weimar',body:'General Rüchel\'s corps has marched from Weimar past Kapellendorf and is advancing on Vierzehnheiligen to save Hohenlohe.',style:'alert'},
+    [{owner:2,type:'light',count:3,anchor:'coords',...at(-28,4)},{owner:2,type:'heavy',count:1,anchor:'coords',...at(-28,1)}],[{owner:2,scope:'reinforcements',...at(-4,-4)}]),
+   ev('jena-murat',"Murat's cavalry",{type:'timer',seconds:235},{title:"Murat's cavalry",body:'Murat\'s reserve cavalry has reached the plateau. Ride down the retreat and take Kapellendorf.',style:'briefing'},
+    [{owner:1,type:'heavy',count:2,anchor:'coords',...at(12,-3)},{owner:1,type:'motorized',count:2,anchor:'coords',...at(13,-6)}])
+  ]});
+}
+
+function asperne(MapBuilder,ev){
+ const f=new Field(MapBuilder,30,1809);
+ // The Marchfeld: a flat plain north of the Danube. Napoleon crossed by way of the wooded island of Lobau, a long bridge
+ // over the main river and a short one over the northern arm, and holds a bridgehead between the villages of Aspern and
+ // Essling. The Austrian columns come at it from the west along the river, from the north and from Gross-Enzersdorf
+ // in the east.
+ const arm=[[-30,7],[-18,8],[-8,9],[2,9],[12,8.5],[22,9],[30,8]],armAt=lerpPts.bind(null,catmull(arm).slice().sort((a,b)=>a[0]-b[0]));
+ f.paint((h,n)=>{
+  const a=armAt(h.q);
+  h.type=n<.24?'sand':'grass';
+  if(h.r>a-4&&h.r<a&&f.n(h.q,h.r,4)>.58)h.type='forest';
+  if(h.r>a)h.type=n>.4?'forest':'grass';
+  if(h.r<a)h.owner=h.q<-17+wind(h.r,.5,1.2)?2:h.q>17+wind(h.r,1.6,1.2)?3:h.r<-3+wind(h.q,1.1,1.3)?(h.q>3+wind(h.r,2.2,1.5)?3:2):1;
+  else h.owner=1;
+ });
+ const north=f.river(arm,1,[]),danube=f.river([[-30,20],[-15,21],[0,20],[15,21],[30,20]],1.6,[]);
+ f.bridge(2,9,north,1,1);f.bridge(-4,20,danube,1.6,1);
+ const aspern=f.town(-10,3,1,'Aspern'),essling=f.town(9,3,1,'Essling'),lobau=f.town(0,14,1,'Lobau',5);
+ const stadlau=f.town(-25,2,2,'Stadlau'),breit=f.town(-8,-17,2,'Breitenlee'),raas=f.town(12,-16,3,'Raasdorf'),ge=f.town(23,4,3,'Gross-Enzersdorf');
+ f.fort(-11,-1,1);f.fort(10,-1,1);f.fort(2,6,1);
+ f.road(aspern,essling,[[0,1]]);f.road(lobau,aspern,[[2,8],[-4,5]]);f.road(stadlau,aspern,[[-18,1]]);f.road(breit,aspern,[[-9,-7]]);f.road(raas,essling,[[11,-6]]);f.road(ge,essling,[[17,4]]);
+ // the French bridgehead: Masséna's divisions in and between the villages, Bessières's cavalry in the middle
+ f.unit('heavy',1,0,-1,"Espagne's cuirassiers");f.unit('motorized',1,-3,0,"Lasalle's light cavalry");
+ f.line('light',1,-12,2,-8,4,2,"Molitor's division");f.unit('mountaineer',1,-13,0,'Voltigeurs');f.unit('light',1,-5,4,"Legrand's division");
+ f.line('light',1,7,2,11,4,2,"Boudet's division");f.unit('mountaineer',1,12,1,'Tirailleurs');f.unit('light',1,3,4,"Carra Saint-Cyr's division");
+ f.unit('light',1,0,15,'Imperial Guard');
+ // Archduke Charles's army: Hiller along the river, Bellegarde and Hohenzollern from the north, Liechtenstein's cavalry
+ f.unit('heavy',2,-2,-12,"Liechtenstein's cuirassiers");
+ f.line('light',2,-24,-2,-21,6,2,"Hiller's column");f.line('light',2,-14,-8,-9,-8,2,"Bellegarde's column");f.line('light',2,-4,-8,1,-8,2,"Hohenzollern's column");
+ f.unit('mountaineer',2,-17,-4,'Grenzers');f.unit('motorized',2,-6,-14,'Austrian hussars');
+ // Rosenberg's corps against Essling (folded into the same enemy: its own wing)
+ f.line('light',3,8,-8,20,-2,3,"Rosenberg's column");f.unit('mountaineer',3,16,-10,'Austrian jägers');f.unit('motorized',3,22,-6,'Chevaulegers');
+ f.label('Marchfeld',-2,-20);f.label('Lobau',-12,15);f.label('Danube',-20,22,'water');f.label('Northern arm',-22,10,'water');f.label('Aspern churchyard',-15,-2);f.label('Essling granary',14,-2);
+ return finish(f,ev,{id:'aspern-essling-1809',name:'Aspern-Essling: The Two Villages',era:'napoleonic',date:'21–22 May 1809',difficulty:'Hard',
+  objective:'Hold Aspern and Essling for 5:00.',goal:{type:'hold',towns:['Aspern','Essling'],duration:300},
+  brief:'You command Napoleon\'s bridgehead north of the Danube, between the villages of Aspern and Essling, with the river and the Lobau island at your back. The whole Austrian army is coming: Hiller along the river against Aspern, Rosenberg against Essling, the other columns from the north. Hold the churchyard at Aspern and the stone granary at Essling, and use the cuirassiers between them. Reinforcements cross by one long bridge, and the river is rising.',
+  history:'On 21 and 22 May 1809 Napoleon crossed the Danube below Vienna and was attacked by Archduke Charles at Aspern and Essling. The villages changed hands again and again; the great bridge was broken by the flooded river and by hulks floated down against it, Marshal Lannes was mortally wounded, and Napoleon withdrew to the Lobau. It was his first great defeat.',
+  note:'The flat Marchfeld north of the Danube with the villages of Aspern and Essling, the northern arm with its bridge, the wooded Lobau island and the long bridge over the main river.',
+  sources:['https://en.wikipedia.org/wiki/Battle_of_Aspern-Essling'],
+  economy:{money:12000,manpower:2500,aiMoney:{2:16000,3:8000},aiManpower:{2:1000,3:500}},alliances:[[2,3]],aiCount:2,
+  events:[
+   ev('asp-hiller','Hiller attacks Aspern',{type:'timer',seconds:15},{title:'Hiller attacks Aspern',body:'The Austrian columns are on the move, and the first blow falls on Aspern from the west along the river. Molitor\'s division must hold the churchyard.',style:'alert'},[],[{owner:2,scope:'all',...at(-10,3)}]),
+   ev('asp-rosenberg','Rosenberg attacks Essling',{type:'timer',seconds:50},{title:'Rosenberg attacks Essling',body:'Rosenberg\'s columns are coming at Essling from the north and from Gross-Enzersdorf. Lannes and Boudet\'s division must hold the granary.',style:'alert'},[],[{owner:3,scope:'all',...at(9,3)}]),
+   ev('asp-dawn','Across the bridges',{type:'timer',seconds:85},{title:'Across the bridges',body:'Oudinot\'s grenadiers and more cuirassiers have crossed in the night and are coming up from the Lobau.',style:'briefing'},
+    [{owner:1,type:'light',count:2,anchor:'coords',...at(1,12)},{owner:1,type:'heavy',count:1,anchor:'coords',...at(-2,13)}]),
+   ev('asp-bridge','The bridge is broken',{type:'timer',seconds:120},{title:'The great bridge is broken',body:'The Austrians have floated hulks and burning mills down the flooded Danube and broken the great bridge. Davout\'s corps cannot cross, and ammunition is running short. The Austrian grenadier reserve is coming forward.',style:'alert'},
+    [{owner:2,type:'light',count:3,anchor:'coords',...at(0,-22)}],[{owner:2,scope:'reinforcements',...at(0,2)}]),
+   ev('asp-charles','The Archduke takes the flag',{type:'timer',seconds:165},{title:'The Archduke takes the flag',body:'Archduke Charles has seized the colour of the Zach regiment himself and is leading it into the fight.',style:'alert'},
+    [{owner:2,type:'light',count:2,anchor:'coords',...at(-6,-20)}],[{owner:2,scope:'reinforcements',...at(-10,3)}]),
+   ev('asp-lannes','Lannes is struck',{type:'timer',seconds:205},{title:'Lannes is struck',body:'A cannonball has smashed both of Marshal Lannes\'s legs. The Young Guard is coming across from the Lobau to retake Essling.',style:'briefing'},
+    [{owner:1,type:'light',count:2,anchor:'coords',...at(8,13)}]),
+   ev('asp-last','The last assaults',{type:'timer',seconds:250},{title:'The last assaults',body:'The Austrians make a last attack on both villages at once. Hold on until nightfall.',style:'alert'},
+    [{owner:3,type:'light',count:2,anchor:'coords',...at(25,-10)},{owner:3,type:'heavy',count:1,anchor:'coords',...at(26,-8)}],[{owner:3,scope:'reinforcements',...at(9,3)},{owner:2,scope:'all',...at(-10,3)}])
+  ]});
+}
+
 function buildEraBattles({MapBuilder,ev}){
- return [gaugamela,thermopylae,salamis,cannae,hastings,agincourt,stirlingBridge,hattin,austerlitz,waterloo,borodino,trafalgar].map(build=>build(MapBuilder,ev));
+ return [gaugamela,thermopylae,salamis,cannae,marathon,alesia,hastings,agincourt,stirlingBridge,hattin,orleans,grunwald,
+  austerlitz,waterloo,borodino,trafalgar,jena,asperne].map(build=>build(MapBuilder,ev));
 }
 module.exports={buildEraBattles,Field,finish,lerpPts,inEllipse,wind,at,SP,STATS};

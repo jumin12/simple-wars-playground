@@ -12,10 +12,32 @@ class CommerceError extends Error {
 function initializeAccount(data) {
   if (data.version) return;
   Object.assign(data, { version: 1, gold: 100, revision: 0, ownedSkins: { nato: true }, ownedVisuals: {},
-    grants: {}, spends: {}, orders: {}, migrated: false, dlcActive: false, dlcGranted: false });
+    grants: {}, spends: {}, orders: {}, migrated: false });
 }
 function isSupporter(data) {
-  return !!data.dlcActive || Object.values(data.orders).some(o => o.product.supporter && o.granted && !o.reversed);
+  return Object.values(data.orders).some(o => o.product.supporter && o.granted && !o.reversed);
+}
+// A player who bought the Supporter Pack in the game (and was not refunded) may put a name in the game's credits
+// (server/credits.js). The gold packs, the $10 one included, do not count.
+function creditsEligible(data) {
+  if (!data) return false;
+  return Object.values(data.orders || {}).some(o => o && o.granted && !o.reversed && !!o.product?.supporter);
+}
+/** The gold packs bought, for the admin tab: per product, and the newest orders. accounts: [{steamId, data}]. */
+function orderStats(accounts, products) {
+  const byProduct = {};
+  for (const [id, p] of Object.entries(products)) byProduct[id] = { id, name: p.name, usdCents: p.usdCents, gold: p.gold, count: 0, buyers: 0, refunded: 0, revenueCents: 0, last: 0 };
+  const buyers = {}, recent = [];
+  for (const { steamId, data } of accounts) for (const o of Object.values(data?.orders || {})) {
+    if (!o || !o.sku || !o.granted) continue;
+    const row = byProduct[o.sku] || (byProduct[o.sku] = { id: o.sku, name: o.product?.name || o.sku, usdCents: o.product?.usdCents | 0, gold: o.product?.gold | 0, count: 0, buyers: 0, refunded: 0, revenueCents: 0, last: 0 });
+    if (o.reversed) { row.refunded++; } else { row.count++; row.revenueCents += o.product?.usdCents | 0; (buyers[o.sku] || (buyers[o.sku] = new Set())).add(steamId); }
+    row.last = Math.max(row.last, Number(o.created) || 0);
+    recent.push({ at: Number(o.created) || 0, steamId, sku: o.sku, refunded: !!o.reversed });
+  }
+  for (const [sku, set] of Object.entries(buyers)) byProduct[sku].buyers = set.size;
+  recent.sort((a, b) => b.at - a.at);
+  return { products: Object.values(byProduct), recent: recent.slice(0, 50) };
 }
 function wallet(data) {
   if(data.ownedSkins?.atlasUnits)data.ownedVisuals.map_atlas_hd=true;
@@ -90,17 +112,13 @@ class SteamCommerce {
     const auth = await this.steam.authenticate(ticket);
     if (auth?.result !== 'OK' || !/^\d{17}$/.test(String(auth.steamid)) || auth.publisherbanned) throw new CommerceError('Steam could not verify this account.', 401);
     const steamId = String(auth.steamid);
-    const [base, dlc] = await Promise.all([this.steam.ownership(steamId, 5043620), this.steam.ownership(steamId, 5475970)]);
+    const base = await this.steam.ownership(steamId, 5043620);
     if (!base?.ownsapp) throw new CommerceError('A Steam license for Simple Wars is required.', 403);
-    const directDlcOwner = !!(dlc?.ownsapp && dlc.permanent && !dlc.sitelicense && !dlc.usercanceled && String(dlc.ownersteamid) === steamId);
     const state = await this.store.transaction(steamId, data => {
       if (!data.version && progress?.profile?.steamCommerceAccount === this.environment + ':' + steamId)
         throw new CommerceError('Your existing Steam wallet needs recovery. Please contact support before purchasing more gold.', 503);
       initializeAccount(data);
       importAndReward(data, progress);
-      if (directDlcOwner && !data.dlcGranted) { data.gold += 5000; data.dlcGranted = true; }
-      if (data.dlcActive && !directDlcOwner && data.dlcGranted && !data.dlcReversed) { data.gold -= 5000; data.dlcReversed = true; }
-      data.dlcActive = directDlcOwner;
       data.revision++;
       return wallet(data);
     });
@@ -134,6 +152,47 @@ class SteamCommerce {
       for (const item of remaining) for (const id of item.grants) (item.kind === 'skin' ? data.ownedSkins : data.ownedVisuals)[id] = true;
       data.revision++;
       return { wallet: wallet(data), cost, alreadyOwned: remaining.length === 0 };
+    });
+  }
+  // Community maps (server/map-library.js): the buyer pays once per key ('cmap:<mapId>'; asking again with the same key
+  // charges nothing), the gold goes back if the relay could not keep the purchase, and the map's maker is paid a share of
+  // each sale (keys 'cmapsale:<mapId>:<buyerId>', each paid once).
+  async spendGold(session, amount, key) {
+    amount = integer(amount, 1000000); key = String(key || '').slice(0, 160);
+    if (!amount || !key) throw new CommerceError('Invalid purchase.');
+    return this.store.transaction(session.steamId, data => {
+      initializeAccount(data);
+      if (Object.hasOwn(data.spends, key)) return { wallet: wallet(data), cost: 0, alreadyPaid: true };
+      if (data.gold < amount) throw new CommerceError('Not enough gold.');
+      data.gold -= amount;
+      data.spends[key] = { amount, at: this.now() };
+      data.revision++;
+      return { wallet: wallet(data), cost: amount, alreadyPaid: false };
+    });
+  }
+  async refundGold(session, key) {
+    key = String(key || '').slice(0, 160);
+    return this.store.transaction(session.steamId, data => {
+      initializeAccount(data);
+      const spent = Object.hasOwn(data.spends, key) ? data.spends[key] : null;
+      if (!spent) return { wallet: wallet(data), refunded: 0 };
+      delete data.spends[key];
+      data.gold += spent.amount | 0;
+      data.revision++;
+      return { wallet: wallet(data), refunded: spent.amount | 0 };
+    });
+  }
+  async earnGold(session, amount, keys) {
+    amount = integer(amount, 1000);
+    keys = [...new Set((Array.isArray(keys) ? keys : [keys]).map(k => String(k || '').slice(0, 160)).filter(Boolean))];
+    return this.store.transaction(session.steamId, data => {
+      // (an account whose game has not signed in yet is left alone: the first sign-in imports the game's own gold over it.
+      // The sales stay owed and are paid after that sign-in.)
+      if (!data.version || !data.migrated) return null;
+      let paid = 0;
+      for (const key of keys) { if (Object.hasOwn(data.grants, key)) continue; data.grants[key] = true; data.gold += amount; paid++; }
+      if (paid) data.revision++;
+      return { wallet: wallet(data), paid, gold: paid * amount };
     });
   }
   async begin(session, productId, requestId) {
@@ -172,7 +231,7 @@ class SteamCommerce {
     return this.store.transaction(session.steamId, async data => {
       const order = data.orders?.[orderId];
       if (!order || order.steamId !== session.steamId) throw new CommerceError('Purchase does not belong to this account.', 403);
-      if (order.reversed) return { wallet: wallet(data), pending: false, status: order.status };
+      if (order.reversed) return { wallet: wallet(data), pending: false, status: order.status, sku: order.sku };
       let params = await this.steam.microRequest('QueryTxn', 3, { orderid: order.id });
       if (authorized === true && params.status === 'Approved') {
         // A browser callback alone never proves payment. Check Steam first.
@@ -185,7 +244,7 @@ class SteamCommerce {
       if (authorized === false && params.status === 'Init') order.status = 'Canceled';
       else if (params.status === 'Failed') order.status = 'Failed';
       data.revision++;
-      return { wallet: wallet(data), pending: !order.granted && !order.reversed && !['Canceled', 'Failed'].includes(order.status), status: order.status };
+      return { wallet: wallet(data), pending: !order.granted && !order.reversed && !['Canceled', 'Failed'].includes(order.status), status: order.status, sku: order.sku };
     });
   }
   async refresh(session) {
@@ -218,4 +277,4 @@ class SteamCommerce {
     } finally { this.reportBusy = false; }
   }
 }
-module.exports = { SteamCommerce, CommerceError, wallet, applyPaidState };
+module.exports = { SteamCommerce, CommerceError, wallet, applyPaidState, creditsEligible, orderStats };

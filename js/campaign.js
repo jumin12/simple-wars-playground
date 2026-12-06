@@ -913,10 +913,18 @@ function wodRogueNodePlayable(id) {
 }
 function wodRogueHqNode() { return wodRogueNodes().find(n => n.hq) || null; }
 function wodRogueCapitalNode() { return wodRogueNodes().find(n => n.capital) || null; }
-function wodRogueLogPush(msg) {
+// A log line may be several sentences (msg, more...): kept apart by a line break and shown as separate spans, so a
+// translated game translates each sentence on its own (js/i18n.js).
+function wodRogueLogPush(msg, ...more) {
     if(!wodRogue) return;
+    for(const m of more) if(m) msg += '\n' + m;
     wodRogue.log.push(msg);
     if(wodRogue.log.length > 50) wodRogue.log.splice(0, wodRogue.log.length - 50);
+}
+function wodRogueLostUnitsText(n) { return !n ? '' : n === 1 ? 'Lost 1 unit.' : 'Lost ' + n + ' units.'; }
+function wodRogueStragglersText(n) {
+    return n === 1 ? '1 shattered regiment straggles back to the lines at a quarter strength.'
+        : n + ' shattered regiments straggle back to the lines at a quarter strength.';
 }
 function wodRogueRenumberRoster(c) {
     if(!c || !c.roster) return;
@@ -1459,12 +1467,14 @@ function wodRefreshCampaignNodeInfoOnly() {
             }
             info.innerHTML = '<h3>' + node.name + (node.industry ? ' 🏭' : node.capital ? ' ★' : node.hq ? ' ⚑' : '') + '</h3>' +
                 tag +
-                '<p class="wod-camp-intel">' + wodRogueShapeLabel(node.shape) + ' · ' +
-                  (wodRogueScaleMapSize(node.size || 60, wodRogueEffectiveAiCount(node)) >= 80 ? 'vast' :
-                    (wodRogueScaleMapSize(node.size || 60, wodRogueEffectiveAiCount(node)) >= 60 ? 'large' : 'compact')) +
-                  ' battlefield' +
-                  (wodRogueEffectiveAiCount(node) > 1 ? ' · ' + (wodRogueEffectiveAiCount(node) + 1) + ' factions' : '') +
-                  (alert ? ' · survive ' + holdClock : ' · untimed assault') + '</p>' +
+                // (each part its own span: a translated game translates them one by one)
+                '<p class="wod-camp-intel">' + [
+                  wodRogueShapeLabel(node.shape),
+                  wodRogueScaleMapSize(node.size || 60, wodRogueEffectiveAiCount(node)) >= 80 ? 'vast battlefield' :
+                    (wodRogueScaleMapSize(node.size || 60, wodRogueEffectiveAiCount(node)) >= 60 ? 'large battlefield' : 'compact battlefield'),
+                  wodRogueEffectiveAiCount(node) > 1 ? (wodRogueEffectiveAiCount(node) + 1) + ' factions' : '',
+                  alert ? 'survive ' + holdClock : 'untimed assault'
+                ].filter(Boolean).map(t => '<span>' + t + '</span>').join(' · ') + '</p>' +
                 '<p>' + node.brief + '</p>' +
                 (node.industry ? '<p style="color:#d4af37">Industrial region — still worth +' + WOD_ROGUE_REQ_PER_TERRITORY + ' requisition each turn while held.</p>' : '') +
                 blockNote +
@@ -1722,8 +1732,10 @@ function wodRefreshCampaignPanel() {
     let log = document.getElementById('wodCampLog');
     if(log) {
         log.style.display = '';
-        log.innerHTML = c.log.slice().reverse().map((l, i) =>
-            '<p>' + (i === 0 ? '<strong>' + l + '</strong>' : l) + '</p>').join('');
+        log.innerHTML = c.log.slice().reverse().map((l, i) => {
+            l = '<span>' + String(l).split('\n').join('</span> <span>') + '</span>';
+            return '<p>' + (i === 0 ? '<strong>' + l + '</strong>' : l) + '</p>';
+        }).join('');
     }
     if(side) side.scrollTop = sideScroll;
     if(panel)panel.scrollTop=panelScroll;
@@ -2260,7 +2272,7 @@ function wodRogueStartBattle(nodeId, fromNodeId) {
     // Zoom the war-map region into a playable battle map (same terrain + town names).
     let regionMap = wodRogueBuildRegionBattleMap(nodeId, resolvedFrom);
     if(regionMap && window.WOD && typeof WOD.loadMapData === 'function') {
-        WOD.loadMapData(regionMap);
+        WOD.loadMapData(regionMap, { official: true });
         gameData.loadedCustomMap = true;
         gameData._campaignRegionMap = regionMap;
         gameData._mapGenOptions = { units: false, cities: false, territory: false };
@@ -2836,7 +2848,7 @@ function wodCampaignAfterBattle(won) {
             if(u[key]!=null)r[key]=u[key];
         r.battles=1;r.battlefieldRecruit=true;u._campRosterId=r.id;retained++;
     }
-    if(recruits.length)wodRogueLogPush(retained+' battlefield recruit'+(retained===1?'':'s')+' joined the campaign army.'+(recruits.length>retained?' '+(recruits.length-retained)+' remain as local garrison: army limit '+WOD_ROGUE_MAX_ROSTER+'.':''));
+    if(recruits.length)wodRogueLogPush(retained===1?'1 battlefield recruit joined the campaign army.':retained+' battlefield recruits joined the campaign army.',recruits.length>retained?(recruits.length-retained)+' remain as local garrison: army limit '+WOD_ROGUE_MAX_ROSTER+'.':'');
     wodRogueRenumberRoster(c);
     // Campaign stats.
     if(!c.stats) c.stats = { battles: 0, wins: 0, defeats: 0, unitsLost: 0, unitsKilled: 0, unitsBought: 0, kills: 0, losses: 0 };
@@ -2870,10 +2882,10 @@ function wodCampaignAfterBattle(won) {
         if(run.defense) {
             delete c.alerts[run.nodeId];
             c.blockedAdvance = false;
-            wodRogueLogPush('Turn ' + c.turn + ': the counterattack on ' + node.name + ' is thrown back.' + (lost ? ' Lost ' + lost + ' unit' + (lost === 1 ? '' : 's') + '.' : ''));
+            wodRogueLogPush('Turn ' + c.turn + ': the counterattack on ' + node.name + ' is thrown back.', wodRogueLostUnitsText(lost));
         } else {
             nodeState.owner = 'player';
-            wodRogueLogPush('Turn ' + c.turn + ': ' + node.name + ' falls to the Remnant!' + (lost ? ' Lost ' + lost + ' unit' + (lost === 1 ? '' : 's') + '.' : ''));
+            wodRogueLogPush('Turn ' + c.turn + ': ' + node.name + ' falls to the Remnant!', wodRogueLostUnitsText(lost));
         }
         // Wins and successful defenses both grant requisition; defenses pay a bit more.
         // Scales with the region's star rating and the campaign balance.
@@ -2887,10 +2899,10 @@ function wodCampaignAfterBattle(won) {
             c.blockedAdvance = false;
             nodeState.owner = 'enemy';
             wodRogueLogPush('Turn ' + c.turn + ': ' + node.name + ' is overrun by the Concord counterattack.');
-            if(stragglers.size) wodRogueLogPush(stragglers.size + ' shattered regiment' + (stragglers.size === 1 ? ' straggles' : 's straggle') + ' back to the lines at a quarter strength.');
+            if(stragglers.size) wodRogueLogPush(wodRogueStragglersText(stragglers.size));
         } else {
-            wodRogueLogPush('Turn ' + c.turn + ': the assault on ' + node.name + ' fails.' + (lost ? ' Lost ' + lost + ' unit' + (lost === 1 ? '' : 's') + '.' : ''));
-            if(stragglers.size) wodRogueLogPush(stragglers.size + ' shattered regiment' + (stragglers.size === 1 ? ' straggles' : 's straggle') + ' back to the lines at a quarter strength.');
+            wodRogueLogPush('Turn ' + c.turn + ': the assault on ' + node.name + ' fails.', wodRogueLostUnitsText(lost));
+            if(stragglers.size) wodRogueLogPush(wodRogueStragglersText(stragglers.size));
             // The Concord follows up a beaten assault: from the second turn on it counterattacks the region the assault
             // set out from, home included, which is otherwise safe until late in the war. Retrying a lost fight over and
             // over used to cost nothing but troops. An attack on home seals the roads until it is beaten off (within the
@@ -2963,7 +2975,7 @@ function wodRogueWarTick(c) {
     let per = wodRogueResearchReqPerTerritory(c);
     let income = held * per;
     c.points += income;
-    if(held > 0) wodRogueLogPush('+' + income + ' requisition from ' + held + ' held region' + (held === 1 ? '' : 's') + ' (+' + per + ' each).');
+    if(held > 0) wodRogueLogPush(held === 1 ? '+' + income + ' requisition from 1 held region.' : '+' + income + ' requisition from ' + held + ' held regions (+' + per + ' each).');
     // New counterattack: a player border region (HQ exempt until the endgame).
     // Never more than 2 defense battles in a row; sometimes seals the roads (forced defense).
     let total = wodRogueNodes().length;
