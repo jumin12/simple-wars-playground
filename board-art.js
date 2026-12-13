@@ -221,6 +221,74 @@
    fort:[['p','stone',[-14,9,14,9,12,-5,-12,-5]],['p','stone',rect(-16,-9,32,4)],['p','dark',rect(-8,-1.5,16,2.6)],...[-12,-6,0,6,12].map(x=>['e','sand',x,12,3.4,2.3]),['f',12,-9,12]]
   }
  };
+ // Resource sites (js/resources.js). The deposit looks the same in every era: rocks flecked with ore, a stand of
+ // timber, a patch of wheat. The building put on it changes with the era, and keeps a hint of its deposit
+ // (ore by the mine, logs by the lumber camp, a field by the farm) so a built site still reads as its kind.
+ const SITE_DEPOSITS={
+  ore:[['p','rock',[-19,14,-15,3,-9,-4,-2,-7,5,-5,11,1,15,8,18,14]],['p','rock',[3,14,7,6,12,5,16,9,18,14]],['l','muted',[-9,-4,-6,6]],['l','muted',[-2,-7,0,2]],
+   ['p','ore',[-8,4,-5,1,-3,4,-5,7]],['p','ore',[0,-3,2,-5,4,-2,2,0]],['p','ore',[-14,10,-12,8,-10,10,-12,12]],['p','ore',[9,9,11,7,13,9,11,11]]],
+  wood:[['l','ink',[-11,14,-11,4]],['p','leaf',[-17,6,-11,-12,-5,6]],['l','ink',[13,14,13,6]],['p','leaf',[8,8,13,-8,18,8]],['l','ink',[2,14,2,2]],['p','leaf',[-5,4,2,-20,9,4]],['e','log',-3,13,3.2,1.8]],
+  grain:[['p','field',[-19,14,19,14,16,2,-16,2]],...[-13,-8,-3,2,7,12].map(x=>['l','grain',[x,13,x+1,1]]),...[-13,-8,-3,2,7,12].map(x=>['e','grain',x+1,0,1.5,2.6])]
+ };
+ const logEnds=pts=>pts.map(([x,y])=>['e','log',x,y,2.5,2.3]);
+ const SITE_BUILDINGS={
+  ancient:{
+   // A mine cut into a rock face: timbered adit and a heap of ore.
+   mine:[['p','rock',[-21,14,-17,1,-9,-7,1,-10,10,-6,17,2,21,14]],['p','dark',[-6,14,-6,4,-3,0,3,0,6,4,6,14]],['p','wood',rect(-8,1,2.4,13)],['p','wood',rect(5.6,1,2.4,13)],['p','wood',rect(-9,-1,18,2.6)],
+    ['p','ore',[10,14,12,9,15,8,18,10,19,14]],['p','ore',[-17,14,-15,11,-12,11,-11,14]],['f',-12,-3,12]],
+   // A woodcutters' hut, a pine and a pile of logs.
+   lumbercamp:[['p','leaf',[6,-2,12,-20,18,-2]],['l','ink',[12,-2,12,3]],['p','wall',rect(-20,2,12,12)],['p','roof',[-22,3,-14,-7,-6,3]],['p','dark',rect(-16,7,4,7)],
+    ...logEnds([[-1,12],[4,12],[9,12],[14,12],[1.5,7.6],[6.5,7.6],[11.5,7.6],[4,3.2],[9,3.2]]),['l','ink',[17,14,20,7]],['p','stone',[19,5,22,6,21,9]],['f',-14,-7,8]],
+   // A farmhouse beside a ploughed field.
+   farmstead:[['p','field',[-4,14,21,14,19,0,-2,0]],['l','grain',[-2,3.5,19.5,3.5]],['l','grain',[-3,7,20,7]],['l','grain',[-3.5,10.5,20.5,10.5]],
+    ['p','wall',rect(-20,1,13,13)],['p','roof',[-22,1,-13.5,-7,-5,1]],['p','dark',rect(-16,7,4,7)],['f',-13.5,-7,8]]
+  },
+  medieval:{
+   // A shaft under a timber windlass, a spoil heap and an ore cart.
+   mine:[['p','rock',[-21,14,-17,5,-12,2,-8,14]],['p','dark',rect(-6,10,13,4)],['p','wood',[-9,14,-7,14,-1,-12,-3,-12]],['p','wood',[10,14,8,14,2,-12,4,-12]],['p','wood',rect(-5,-2,11,2.2)],
+    ['c','wood',.5,-1,3.4],['l','ink',[.5,2,.5,9]],['p','stone',rect(-1,7,3,3)],['p','wood',rect(11,6,9,5)],['c','dark',13,12,1.5],['c','dark',18,12,1.5],['p','ore',[12,6,14,3.5,17,3,19,6]],['f',.5,-12,7]],
+   // A timber-framed hut and a log on trestles under a pit saw.
+   lumbercamp:[['p','wall',rect(-21,1,14,13)],['p','grain',[-22.5,1,-14,-9,-5.5,1]],['l','ink',[-18,1,-18,14]],['l','ink',[-10,1,-10,14]],['l','ink',[-21,7,-7,7]],['p','dark',rect(-16,8,4,6)],
+    ['l','ink',[0,14,3,5]],['l','ink',[6,14,3,5]],['l','ink',[13,14,16,5]],['l','ink',[19,14,16,5]],['p','wood',rect(-1,2,21,3.6)],['e','log',20,3.8,1.7,2],['l','muted',[9,-4,9,10]],['f',-14,-9,7]],
+   // A thatched cottage and a strip field with stooks of corn.
+   farmstead:[['p','field',[-4,14,21,14,19,1,-2,1]],['l','muted',[-2.5,5,19.6,5]],['l','muted',[-3.2,9.5,20.3,9.5]],...[[1,12],[8,12],[15,12],[4.5,7.5],[11.5,7.5],[18,7.5]].map(([x,y])=>['p','grain',[x-2,y,x,y-5,x+2,y]]),
+    ['p','wall',rect(-21,1,14,13)],['p','grain',[-22.5,1,-14,-9,-5.5,1]],['p','dark',rect(-16,7,4,7)],['p','dark',rect(-11,4,2.5,2.5)],['f',-14,-9,7]]
+  },
+  napoleonic:{
+   // A stone engine house with its beam and tall chimney, and a spoil heap.
+   mine:[['p','rock',[6,14,12,4,16,3,21,14]],['p','ore',[12,11,13.5,9,15,11,13.5,13]],['p','stone',rect(-17,-6,15,20)],['p','roof',[-18,-6,-9.5,-14,-1,-6]],['p','dark',[-12,14,-12,7,-9.5,4.5,-7,7,-7,14]],['p','dark',rect(-11,-2,3,3.5)],
+    ['l','ink',[-17,-1,-22,-1]],['l','ink',[-21,-1,-21,10]],['p','stone',rect(1,-22,4.5,36)],['p','dark',rect(1,-23,4.5,2)],['c','smoke',4,-26,2.4],['c','smoke',7.5,-29,1.8],['f',-9.5,-14,8]],
+   // A sawmill on a stream: shed, water wheel and stacked planks.
+   lumbercamp:[['l','water',[-21,14,21,14]],['p','wood',rect(-18,-2,17,15)],['p','roof',[-19.5,-2,-9.5,-11,.5,-2]],['p','dark',rect(-13,4,6,9)],
+    ['c','wood',4,5,6.2],['l','ink',[4,-1,4,11]],['l','ink',[-2,5,10,5]],['l','ink',[0,1,8,9]],['l','ink',[0,9,8,1]],['c','dark',4,5,1.4],
+    ['p','log',rect(11,10.5,10,2.4)],['p','log',rect(11.5,8,9,2.4)],['p','log',rect(12,5.5,8,2.4)],['f',-9.5,-11,8]],
+   // A stone farmhouse behind a fenced field.
+   farmstead:[['p','field',[-3,14,21,14,21,1,-3,1]],...[4.5,8,11.5].map(y=>['l','grain',[-1,y,19,y]]),['l','ink',[-3,1,21,1]],['l','ink',[-3,-1.5,21,-1.5]],...[-3,3,9,15,21].map(x=>['l','ink',[x,1.5,x,-3]]),
+    ['p','wall',rect(-21,-2,15,16)],['p','roof',[-22.5,-2,-13.5,-10,-4.5,-2]],['p','dark',rect(-19,2,3,3)],['p','dark',rect(-11.5,2,3,3)],['p','dark',rect(-15,7,3.5,7)],['f',-13.5,-10,8]]
+  },
+  modern:{
+   // A steel headframe over the shaft, a winding house and an ore bin.
+   mine:[['p','iron',[-10,14,-7.5,14,-1,-15,-3,-15]],['p','iron',[10,14,7.5,14,1,-15,3,-15]],['l','ink',[-7,4,7,4]],['l','ink',[-5,-5,5,-5]],['l','ink',[-7,4,5,-5]],['l','ink',[7,4,-5,-5]],
+    ['c','iron',0,-16,4.4],['c','dark',0,-16,1.6],['l','ink',[0,-12,0,10]],['p','wall',rect(-21,4,11,10)],['p','roof',rect(-22,1.5,13,2.8)],['p','dark',rect(-18,8,4,6)],
+    ['p','stone',[12,14,12,4,20,4,20,14]],['p','ore',[12,4,14,1,18,1,20,4]],['f',-16,1.5,8]],
+   // A sawmill shed, a log crane and stacked logs.
+   lumbercamp:[['p','wall',rect(-21,-1,20,15)],['p','stone',[-22,-1,-11,-8,0,-1]],['p','dark',rect(-15,5,8,9)],...logEnds([[5,12],[10,12],[15,12],[7.5,7.6],[12.5,7.6],[10,3.2]]),
+    ['l','ink',[20,14,20,-14]],['l','ink',[20,-14,6,-10]],['l','ink',[8,-10.5,8,-3]],['p','iron',rect(17.5,-16,5,3)],['f',-11,-8,7]],
+   // A farmhouse, two grain bins and a tractor in the field.
+   farmstead:[['p','field',[1,14,21,14,21,2,1,2]],...[5,8,11].map(y=>['l','grain',[2,y,20,y]]),['p','wall',rect(-21,2,11,12)],['p','roof',[-22.5,2,-15.5,-5,-8.5,2]],['p','dark',rect(-17.5,8,4,6)],
+    ['p','stone',rect(-8,2,5,12)],['p','roof',[-8.5,2,-5.5,-1.5,-2.5,2]],['p','stone',rect(-3,4,4,10)],['p','roof',[-3.5,4,-1,1,1.5,4]],
+    ['p','team',[7,10,7,5,11,5,12,2,15,2,15,10]],['c','dark',9,11,2.4],['c','dark',14,11.5,1.6],['f',-15.5,-5,7]]
+  }
+ };
+ /** A resource site in a 2D style ('sticker' for Default and Atlas HD, 'chalkboard', 'whiteboard'): a deposit kind
+  *  (ore, wood, grain) or a building (mine, lumbercamp, farmstead) in the given era. */
+ function site(c,style,kind,x,y,color,scale=1,era='modern'){
+  const ops=SITE_DEPOSITS[kind]||(SITE_BUILDINGS[era]||SITE_BUILDINGS.modern)[kind];if(!ops)return false;
+  if(!SHAPE_FILLS[style])style='sticker';
+  c.save();c.translate(x,y);c.scale(scale,scale);
+  if(style==='sticker'){c.fillStyle='rgba(7,27,35,.28)';c.beginPath();c.ellipse(1,14,21,5,0,0,Math.PI*2);c.fill();}
+  paintShapes(c,style,ops,color||'#95a5a6',era,false);c.restore();return true;
+ }
  const SMALL_STRUCTURES=new Set(['factory','harbor','farm']);
  function eraShapes(id,kind,era){
   if(era!=='modern')return ERA_SHAPES[era]?.[kind]||null;
@@ -228,9 +296,9 @@
   return kind==='fort'||kind==='city'&&id==='chalkboard'?ERA_SHAPES.modern[kind]:null;
  }
  const SHAPE_FILLS={
-  chalkboard:()=>({wall:'#2c4a41',stone:'#34524a',roof:'#41604f',wood:'#3b4f3c',dark:'#1a2e29',water:'#2d5551',field:'#3d5a40',fire:'#f5d88844',sand:'#4d5a45',grain:'#6b6850',smoke:'#f0edce30',med:'#2c4a41'}),
-  whiteboard:era=>({wall:{ancient:'#efe6cf',medieval:'#ddd6c6',napoleonic:'#ece2cc'}[era]||'#e4e9e2',stone:{ancient:'#ddd2b6',medieval:'#aab3b5',napoleonic:'#c9c1b0'}[era]||'#aab9c3',roof:{ancient:'#d08e62',medieval:'#7d8b99',napoleonic:'#b8604f'}[era]||'#8ea3ad',wood:'#c9a77d',dark:'#34576a',water:'#92c2ca',field:'#b6c88e',fire:'#f2b14c',sand:'#dcc89a',grain:'#e3c46c',smoke:'#cfd8d8',med:'#f4dde2'}),
-  sticker:era=>({wall:{ancient:'#e7dcc0',medieval:'#c9bfa9',napoleonic:'#e2d5ba'}[era]||'#d9d5c6',stone:{ancient:'#cfc09c',medieval:'#9d9a91',napoleonic:'#b9ae98'}[era]||'#a8b0a3',roof:{ancient:'#b8714a',medieval:'#5d6670',napoleonic:'#9c4c3c'}[era]||'#718a89',wood:'#9b7651',dark:'#2f3f45',water:'#4f8fa8',field:'#8fa86a',fire:'#f0a23c',sand:'#cdb488',grain:'#dbb85a',smoke:'#c6ccc9',med:'#f2e9dc'})
+  chalkboard:()=>({wall:'#2c4a41',stone:'#34524a',roof:'#41604f',wood:'#3b4f3c',dark:'#1a2e29',water:'#2d5551',field:'#3d5a40',fire:'#f5d88844',sand:'#4d5a45',grain:'#6b6850',smoke:'#f0edce30',med:'#2c4a41',rock:'#3a4f49',ore:'#c9b25a',leaf:'#33503a',log:'#6b604a',iron:'#2a3a38'}),
+  whiteboard:era=>({wall:{ancient:'#efe6cf',medieval:'#ddd6c6',napoleonic:'#ece2cc'}[era]||'#e4e9e2',stone:{ancient:'#ddd2b6',medieval:'#aab3b5',napoleonic:'#c9c1b0'}[era]||'#aab9c3',roof:{ancient:'#d08e62',medieval:'#7d8b99',napoleonic:'#b8604f'}[era]||'#8ea3ad',wood:'#c9a77d',dark:'#34576a',water:'#92c2ca',field:'#b6c88e',fire:'#f2b14c',sand:'#dcc89a',grain:'#e3c46c',smoke:'#cfd8d8',med:'#f4dde2',rock:'#b7bcb8',ore:'#f2c94c',leaf:'#8fbf86',log:'#e2c08f',iron:'#7d8d96'}),
+  sticker:era=>({wall:{ancient:'#e7dcc0',medieval:'#c9bfa9',napoleonic:'#e2d5ba'}[era]||'#d9d5c6',stone:{ancient:'#cfc09c',medieval:'#9d9a91',napoleonic:'#b9ae98'}[era]||'#a8b0a3',roof:{ancient:'#b8714a',medieval:'#5d6670',napoleonic:'#9c4c3c'}[era]||'#718a89',wood:'#9b7651',dark:'#2f3f45',water:'#4f8fa8',field:'#8fa86a',fire:'#f0a23c',sand:'#cdb488',grain:'#dbb85a',smoke:'#c6ccc9',med:'#f2e9dc',rock:'#9a968c',ore:'#f2c94c',leaf:'#5e8c46',log:'#d9b07a',iron:'#5d6468'})
  };
  function paintShapes(c,style,ops,color,era,small){
   const fills=SHAPE_FILLS[style](era),lw=small?(style==='sticker'?.9:1.2):(style==='sticker'?1.2:1.8),chalk=style==='chalkboard';
@@ -259,6 +327,7 @@
   paintShapes(c,style,ops,color,era,SMALL_STRUCTURES.has(kind));c.restore();return true;
  }
  function structure(c,id,kind,x,y,color,scale=1,era='modern'){
+  if(SITE_DEPOSITS[kind]||SITE_BUILDINGS.modern[kind]){site(c,id,kind,x,y,color,scale*.85,era);return;}
   if(eraStructure(c,id,kind,x,y,color,scale,era))return;
   if(id==='whiteboard'){markerStructure(c,kind,x,y,color,scale);return;}
   const p=palette(id);c.save();c.translate(x,y);c.scale(scale,scale);c.fillStyle=p.paper;
@@ -420,7 +489,8 @@
  function roster(c,id,era,names,art){
   const g=c.getContext('2d');c.width=1000;c.height=340;const p=palette(id),board=id==='chalkboard'||id==='whiteboard';g.fillStyle=id==='default'?'#c3cfad':id==='diorama3d'?'#a7bd7a':p.surface;g.fillRect(0,0,1000,340);
   types.forEach((type,i)=>{const x=56+i*111;g.save();g.translate(x,70);if(board)unit(g,id,{type},31,p.blue,era);else art.unit(g,id,{type,owner:1,x:0,y:0},31,p.blue,era);g.restore();g.font='14px Georgia';g.textAlign='center';g.fillStyle=p.ink;const label=names?.[type]||labels[type],words=label.split(' ');if(label.length>14&&words.length>1){g.fillText(words.slice(0,-1).join(' '),x,131,104);g.fillText(words.at(-1),x,150,104);}else g.fillText(label,x,139,104);});
-  for(const [i,kind]of ['city','fort','hospital','factory','harbor','farm','bridge'].entries()){const x=100+i*133;g.save();if(kind==='bridge'){if(board)bridge(g,id,{x,y:230,w:62,h:20},1,era);else art.bridge(g,id,x,230,era);}else if(board)structure(g,id,kind,x,230,p.blue,1,era);else art.structure(g,id,kind,x,230,p.blue,1,era);g.restore();g.fillStyle=p.ink;g.font='14px Georgia';g.textAlign='center';g.fillText(kind[0].toUpperCase()+kind.slice(1),x,278);}
+  const structureNames={farm:'Granary',mine:'Mine',lumbercamp:'Lumber camp',farmstead:'Farm'};
+  for(const [i,kind]of ['city','fort','hospital','factory','harbor','farm','bridge','mine','lumbercamp','farmstead'].entries()){const x=55+i*99;g.save();if(kind==='bridge'){if(board)bridge(g,id,{x,y:230,w:62,h:20},1,era);else art.bridge(g,id,x,230,era);}else if(board)structure(g,id,kind,x,230,p.blue,1,era);else art.structure(g,id,kind,x,230,p.blue,1,era);g.restore();g.fillStyle=p.ink;g.font='14px Georgia';g.textAlign='center';g.fillText(structureNames[kind]||kind[0].toUpperCase()+kind.slice(1),x,278);}
   g.font='16px Georgia';g.textAlign='center';g.fillStyle=p.muted;g.fillText('Every unit & structure class · every era · both armies',500,318);
  }
  let modal=null,returnFocus=null,busy=false;
@@ -441,5 +511,5 @@
   modal.showModal();draw();sync();
  }
  function thumbnail(c,id){return preview(c,id,'modern');}
- root.WodBoardArt=Object.freeze({packs,palette,terrain,unit,structure,eraStructure,bridge,arrow,frontline,preview,roster,open,thumbnail});
+ root.WodBoardArt=Object.freeze({packs,palette,terrain,unit,structure,eraStructure,site,bridge,arrow,frontline,preview,roster,open,thumbnail});
 })(globalThis);

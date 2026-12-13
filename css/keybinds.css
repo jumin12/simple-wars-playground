@@ -4,7 +4,10 @@
 .wod-keybind-table thead th { padding: 0 6px 6px; color: #8fa0ad; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; text-align: left; }
 .wod-keybind-table tbody th { padding: 4px 8px 4px 0; font-weight: 600; text-align: left; color: #e6ecf1; }
 .wod-keybind-table td { padding: 3px 4px; width: 132px; }
-.wod-keybind-table tbody tr + tr > * { border-top: 1px solid rgba(255, 255, 255, .06); }
+.wod-keybind-table tbody tr.wod-keybind-row + tr.wod-keybind-row > * { border-top: 1px solid rgba(255, 255, 255, .06); }
+/* (a heading row over each part: Camera, Orders, Menus, Groups, Buildings, Units) */
+.wod-keybind-table tbody tr.wod-keybind-section > th { padding: 12px 0 4px; color: #f4c84a; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; border-bottom: 1px solid rgba(244, 200, 74, .35); }
+.wod-keybind-table tbody tr.wod-keybind-section:first-child > th { padding-top: 2px; }
 .wod-keybind-key {
     width: 100%; min-width: 74px; height: 32px; padding: 0 10px; box-sizing: border-box; border-radius: 7px;
     border: 1px solid rgba(255, 255, 255, .25); border-bottom-width: 3px; background: rgba(255, 255, 255, .07);
@@ -30,3 +33,11 @@ table.wod-keybind-fixed { margin: 0; border-collapse: collapse; }
 table.wod-keybind-fixed td { padding: 2px 14px 2px 0; vertical-align: middle; }
 table.wod-keybind-fixed td:first-child { white-space: nowrap; color: #dfe8ef; }
 .wod-keybind-mouse { font-size: 15px; line-height: 1; cursor: default; }
+/* The key on each building and unit card (js/keybinds.js wodKeybindRenderCardKeys): under the card's "i", out of the
+   way of its name and cost. Touch screens have no keys to show. */
+#inGameUI .wod-prod-grid .build-btn > .production-key {
+    position: absolute; right: 7px; bottom: 6px; min-width: 18px; height: 18px; padding: 0 4px; box-sizing: border-box;
+    border: 1px solid rgba(255, 255, 255, .3); border-bottom-width: 2px; border-radius: 4px; background: rgba(0, 0, 0, .28);
+    color: #dfe8ef; font: 700 11px/15px "Segoe UI", Arial, sans-serif; text-align: center; pointer-events: none;
+}
+@media (pointer: coarse) { #inGameUI .wod-prod-grid .build-btn > .production-key { display: none; } }

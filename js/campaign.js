@@ -144,9 +144,16 @@ function wodRogueRenderResearch(c) {
         let row = document.createElement('div');
         row.className = 'wod-camp-research-row' + (lvl >= def.max ? ' owned' : '');
         let effect = '';
-        if(id === 'treasury') effect = 'Battle $ +' + (lvl > 0 ? def.moneyBonus[lvl - 1] : 0).toLocaleString() + (next != null ? ' → +$' + def.moneyBonus[lvl].toLocaleString() : '');
-        else if(id === 'reserves') effect = 'Battle manpower +' + (lvl > 0 ? def.mpBonus[lvl - 1] : 0).toLocaleString() + (next != null ? ' → +' + def.mpBonus[lvl].toLocaleString() : '');
-        else effect = 'Req/region ' + wodRogueResearchReqPerTerritory(c) + (next != null ? ' → ' + (WOD_ROGUE_REQ_PER_TERRITORY + def.reqBonus[lvl]) : '');
+        if(id === 'treasury') {
+            const now = (lvl > 0 ? def.moneyBonus[lvl - 1] : 0).toLocaleString();
+            effect = next != null ? 'Battle money +$' + now + ' → +$' + def.moneyBonus[lvl].toLocaleString() : 'Battle money +$' + now;
+        } else if(id === 'reserves') {
+            const now = (lvl > 0 ? def.mpBonus[lvl - 1] : 0).toLocaleString();
+            effect = next != null ? 'Battle manpower +' + now + ' → +' + def.mpBonus[lvl].toLocaleString() : 'Battle manpower +' + now;
+        } else {
+            const now = wodRogueResearchReqPerTerritory(c);
+            effect = next != null ? 'Requisition per region: ' + now + ' → ' + (WOD_ROGUE_REQ_PER_TERRITORY + def.reqBonus[lvl]) : 'Requisition per region: ' + now;
+        }
         let meta = document.createElement('div');
         meta.className = 'wod-camp-research-meta';
         meta.innerHTML = '<strong>' + def.name + '</strong><em>' + def.desc + '<br>' + effect + '</em>';
@@ -378,6 +385,9 @@ function wodRogueGeneralNames(node, opts) {
 function wodRogueJoinList(items) {
     if(!items || !items.length) return '';
     if(items.length === 1) return items[0];
+    // (in the language the game is shown in: "A und B", "A、B和C")
+    const lang = typeof wodI18n !== 'undefined' && wodI18n.dict && wodI18n.lang && wodI18n.lang !== 'en' ? wodI18n.lang : '';
+    if(lang && typeof Intl !== 'undefined' && Intl.ListFormat) { try { return new Intl.ListFormat(lang, { type: 'conjunction' }).format(items); } catch(_) {} }
     if(items.length === 2) return items[0] + ' and ' + items[1];
     return items.slice(0, -1).join(', ') + ', and ' + items[items.length - 1];
 }
@@ -391,27 +401,27 @@ function wodRogueGeneralBriefLine(node, kind) {
         if(countries.length <= 1) return (cmds || pact) + ' holds the palace.';
         return pact + ' stand allied at the palace. ' + cmds + ' share the defense.';
     }
-    if(countries.length <= 1) return ' ' + (cmds || pact) + ' commands here.';
-    return ' ' + pact + ' are allied against the Remnant. ' + cmds + ' hold the line together.';
+    if(countries.length <= 1) return (cmds || pact) + ' commands here.';
+    return pact + ' are allied against the Remnant. ' + cmds + ' hold the line together.';
 }
 function wodRogueMakeBrief(rng, node) {
     let by = {
-        island: ['A Concord garrison holds the beaches of NAME. Land, secure a foothold, and push inland.',
-            'NAME sits across open water. Marines lead; the fleet covers the crossing.'],
-        archipelago: ['NAME is scattered across a dozen islets. Whoever rules the water rules the region.',
-            'Island-hopping through NAME — take every anchorage the Concord holds.'],
-        mountain: ['NAME guards the only passes for miles. Expect dug-in defenders at every gate.',
-            'High country. The Concord holds the peaks of NAME; force the passes.'],
-        forest: ['Deep timber around NAME crawls with patrols. Clear the logging roads.',
-            'The woods of NAME hide guns and men. Advance carefully and burn them out.'],
-        desert: ['The open wastes of NAME favor armor and bold moves. Watch your supply line.',
-            'Heat, dust and Concord armor — NAME will be won by maneuver.'],
-        rectangle: ['Open country at NAME — farmland, towns, and a dug-in garrison.',
-            'NAME is the hinge of the Concord line here. Break it and the front moves.']
+        island: ['A Concord garrison holds the beaches of {0}. Land, secure a foothold, and push inland.',
+            '{0} sits across open water. Marines lead; the fleet covers the crossing.'],
+        archipelago: ['{0} is scattered across a dozen islets. Whoever rules the water rules the region.',
+            'Island-hopping through {0} — take every anchorage the Concord holds.'],
+        mountain: ['{0} guards the only passes for miles. Expect dug-in defenders at every gate.',
+            'High country. The Concord holds the peaks of {0}; force the passes.'],
+        forest: ['Deep timber around {0} crawls with patrols. Clear the logging roads.',
+            'The woods of {0} hide guns and men. Advance carefully and burn them out.'],
+        desert: ['The open wastes of {0} favor armor and bold moves. Watch your supply line.',
+            'Concord armor holds {0} in the heat and dust. Win it by maneuver.'],
+        rectangle: ['Open country at {0} — farmland, towns, and a dug-in garrison.',
+            '{0} is the hinge of the Concord line here. Break it and the front moves.']
     };
     let pool = by[node.shape] || by.rectangle;
     let s = pool[(rng() * pool.length) | 0];
-    return s.replace('NAME', node.name);
+    return s.replace('{0}', node.name);
 }
 /** Generate the full campaign world from seed + settings: cells, nodes, edges. */
 function wodRogueIsLandCell(cells, W, H, gx, gy) {
@@ -618,9 +628,9 @@ function wodRogueGenerateWorld(seed, lengthKey) {
     for(let n of nodes) {
         n.generals = wodRoguePickGenerals(n, true);
         if(n.hq) n.brief = 'Our last foothold on this coast. From ' + n.name + ' the Federation Remnant strikes back — if it falls, the war is over.';
-        else if(n.capital) n.brief = (wodRogueEffectiveAiCount(n) > 1 ? WOD_WORLD.pact : WOD_WORLD.enemy.name) +
-            '\u2019s capital, ' + n.name + '. ' + wodRogueGeneralBriefLine(n, 'capital') + ' End this war.';
-        else n.brief = wodRogueMakeBrief(rng, n) + wodRogueGeneralBriefLine(n, 'field') + (n.industry ? ' Its foundries mark a vital industrial region.' : '');
+        else if(n.capital) n.brief = [(wodRogueEffectiveAiCount(n) > 1 ? WOD_WORLD.pact : WOD_WORLD.enemy.name) + '\u2019s capital, ' + n.name + '.',
+            wodRogueGeneralBriefLine(n, 'capital'), 'End this war.'].filter(Boolean).join('\n');
+        else n.brief = [wodRogueMakeBrief(rng, n), wodRogueGeneralBriefLine(n, 'field'), n.industry ? 'Its foundries mark a vital industrial region.' : ''].filter(Boolean).join('\n');
     }
     // Edges: 2-3 nearest neighbors + union-find connectivity repair.
     let edges = [];
@@ -701,7 +711,7 @@ function wodRogueGenerateWorld(seed, lengthKey) {
                 n.gar = { light: Math.max(2, Math.round((3 + 1.9 + 1) * m)), heavy: Math.max(0, Math.round((0.65 + 0.4) * m)), ship: 0 };
                 n.towns = n.towns.slice(0, 4);
                 n.generals = wodRoguePickGenerals(n, true);
-                n.brief = wodRogueMakeBrief(rng, n) + wodRogueGeneralBriefLine(n, 'field');
+                n.brief = [wodRogueMakeBrief(rng, n), wodRogueGeneralBriefLine(n, 'field')].filter(Boolean).join('\n');
             }
         }
     }
@@ -871,11 +881,19 @@ function wodRogueOppositeSide(side) {
     return 'north';
 }
 function wodRogueSideLabel(side) {
-    if(side === 'west') return 'west';
-    if(side === 'east') return 'east';
-    if(side === 'north') return 'north';
-    if(side === 'south') return 'south';
-    return side || 'west';
+    if(side === 'east') return 'East';
+    if(side === 'north') return 'North';
+    if(side === 'south') return 'South';
+    return 'West';
+}
+/** Where the battle map puts the attacker: a whole sentence per side, so each language says "from the west" its own way. */
+function wodRogueApproachHint(concord, side) {
+    const t = concord
+        ? { west: 'The battle map is turned with the Concord entering from the west.', east: 'The battle map is turned with the Concord entering from the east.',
+            north: 'The battle map is turned with the Concord entering from the north.', south: 'The battle map is turned with the Concord entering from the south.' }
+        : { west: 'The battle map is turned with the Remnant entering from the west.', east: 'The battle map is turned with the Remnant entering from the east.',
+            north: 'The battle map is turned with the Remnant entering from the north.', south: 'The battle map is turned with the Remnant entering from the south.' };
+    return t[side] || t.west;
 }
 /** Provinces the player can choose as the attack / enemy-advance origin. */
 function wodRogueBattleOriginOptions(nodeId) {
@@ -923,8 +941,8 @@ function wodRogueLogPush(msg, ...more) {
 }
 function wodRogueLostUnitsText(n) { return !n ? '' : n === 1 ? 'Lost 1 unit.' : 'Lost ' + n + ' units.'; }
 function wodRogueStragglersText(n) {
-    return n === 1 ? '1 shattered regiment straggles back to the lines at a quarter strength.'
-        : n + ' shattered regiments straggle back to the lines at a quarter strength.';
+    return n === 1 ? '1 shattered regiment straggles back to the lines at quarter strength.'
+        : n + ' shattered regiments straggle back to the lines at quarter strength.';
 }
 function wodRogueRenumberRoster(c) {
     if(!c || !c.roster) return;
@@ -957,15 +975,15 @@ function wodRogueRosterAdd(type) {
     if(!c) return null;
     c.unitSeq++;
     let base = 'Unit';
-    let maxHp = WOD_SPECIALIST_UNITS[type]?.hp || (type === 'heavy' ? 300 : type === 'ship' ? 300 : ['transport','supply'].includes(type) ? 50 : 100);
+    let maxHp = WOD_SPECIALIST_UNITS[type]?.hp || (type === 'heavy' ? 300 : type === 'ship' ? WOD_SHIP_HP : ['transport','supply'].includes(type) ? 50 : 100);
     let unit = {
         id: 'rg_' + c.unitSeq,
         type,
         name: base,
         _nameOrder: c.unitSeq,
         hp: maxHp, maxHp,
-        manpower: type === 'ship' ? 5000 : ['transport','supply'].includes(type)?500:1000,
-        maxManpower: type === 'ship' ? 5000 : ['transport','supply'].includes(type)?500:1000,
+        manpower: type === 'ship' ? WOD_MANPOWER_SHIP : ['transport','supply'].includes(type)?500:1000,
+        maxManpower: type === 'ship' ? WOD_MANPOWER_SHIP : ['transport','supply'].includes(type)?500:1000,
         tanks: type === 'heavy' ? 500 : 0,
         maxTanks: type === 'heavy' ? 500 : 0,
         xp: 0, kills: 0, losses: 0, tankKills: 0, tankLosses: 0,
@@ -1377,7 +1395,7 @@ function wodRefreshCampaignNodeInfoOnly() {
                 : '<h3>The war is lost</h3><p>The Federation Remnant can no longer field an army. History will remember that you tried.</p>';
         } else if(!node) {
             info.innerHTML = wodRogueAdvanceBlocked(c)
-                ? '<p>The Concord has sealed the roads. Select the ⚠ region and defend it before you can advance.</p>'
+                ? '<p>The Concord has sealed the roads. Select the ⚠ region and defend it to advance again.</p>'
                 : '<p>Select a region on the map. Highlighted regions can be attacked or must be defended.</p>';
         } else {
             let st = c.nodesState[node.id];
@@ -1402,7 +1420,7 @@ function wodRefreshCampaignNodeInfoOnly() {
                 : st.owner === 'player' ? '<span class="wod-camp-node-tag friendly">Held by the Remnant</span>'
                 : '<span class="wod-camp-node-tag hostile">' +
                   (wodRogueCountryNames(node).join(' + ') || WOD_WORLD.enemy.name) +
-                  (wodRogueEffectiveAiCount(node) > 1 ? ' — allied' : '') +
+                  (wodRogueEffectiveAiCount(node) > 1 ? ' · Allied' : '') +
                   ' · ' + '★'.repeat(node.diff + 1) + '</span>';
             let myUpkeep = wodRogueRosterUpkeep(wodRogueFieldRoster(c));
             let startCash = wodRogueBattleStartMoney(c);
@@ -1426,10 +1444,10 @@ function wodRefreshCampaignNodeInfoOnly() {
                 netHint;
             let intel = '';
             if(st.owner === 'enemy' || alert) {
-                intel = '<p class="wod-camp-intel"><strong>Enemy strength:</strong> ' + wodRogueNodeIntel(node) +
+                intel = '<p class="wod-camp-intel"><strong>Enemy strength:</strong> ' + wodRogueNodeIntel(node) + '</p>' +
                     (wodRogueEffectiveAiCount(node) > 1
-                        ? ' · ' + wodRogueJoinList(wodRogueCountryNames(node)) + ' allied vs the Remnant'
-                        : '') + '</p>' +
+                        ? '<p class="wod-camp-intel">' + wodRogueJoinList(wodRogueCountryNames(node)) + ' are allied against the Remnant.</p>'
+                        : '') +
                     '<p class="wod-camp-intel"><strong>Commanders:</strong> ' +
                     (wodRogueJoinList(wodRogueGeneralNames(node)) || 'unknown garrison') + '</p>' +
                     '<p class="wod-camp-intel"><strong>Enemy upkeep (est.):</strong> ' + wodRogueNodeEnemyUpkeepIntel(node) + '</p>';
@@ -1439,11 +1457,11 @@ function wodRefreshCampaignNodeInfoOnly() {
             if(blocked && st.owner === 'enemy')
                 blockNote = '<p style="color:#ff9d8f">Advance blocked — clear the Concord counterattack first.</p>';
             else if(blocked && alert)
-                blockNote = '<p style="color:#ffd968">This defense must be fought before the front can move again. Hold ' +
-                    holdClock + ' while retaining a friendly town.</p>';
+                blockNote = '<p style="color:#ffd968">Win this defense before the front can move again. Hold ' +
+                    holdClock + ' and keep at least one town.</p>';
             else if(alert)
                 blockNote = '<p style="color:#ffd968">Defense: hold ' + holdClock +
-                    ' while retaining a friendly town, even if you clear the enemy early.</p>';
+                    ' and keep at least one town, even if you clear the enemy early.</p>';
             else if(st.owner === 'enemy')
                 blockNote = '<p style="color:#ffd968">Assault: capture every enemy city. Recruit and build as in skirmish. There is no time limit.</p>';
             let fromPicker = '';
@@ -1454,13 +1472,11 @@ function wodRefreshCampaignNodeInfoOnly() {
                     let sel = oid === _wodRogueSelectedFromNode ? ' selected' : '';
                     return '<option value="' + oid + '"' + sel + '>' +
                         (on ? on.name : ('Region ' + oid)) +
-                        ' (' + wodRogueSideLabel(side) + ')</option>';
+                        ' · ' + wodRogueSideLabel(side) + '</option>';
                 }).join('');
                 let lbl = alert ? 'Enemy advances from' : 'Attack from';
                 let approachHint = approachSide
-                    ? '<p class="wod-camp-intel">Battle map orients with the ' +
-                      (alert ? 'Concord' : 'Remnant') + ' entering from the ' +
-                      wodRogueSideLabel(approachSide) + '.</p>'
+                    ? '<p class="wod-camp-intel">' + wodRogueApproachHint(!!alert, approachSide) + '</p>'
                     : '';
                 fromPicker = '<div class="wod-camp-from-row"><label for="wodCampFromSelect">' + lbl + '</label>' +
                     '<select id="wodCampFromSelect">' + opts + '</select></div>' + approachHint;
@@ -1558,9 +1574,9 @@ function wodRefreshCampaignPanel() {
         let turnIncome = held * per;
         status.style.display = 'flex';
         status.innerHTML =
-            '<span class="wod-camp-chip"><b>' + c.points + '</b> requisition</span>' +
+            '<span class="wod-camp-chip">Requisition <b>' + c.points + '</b></span>' +
             '<span class="wod-camp-chip">Turn <b>' + c.turn + '</b></span>' +
-            '<span class="wod-camp-chip"><b>' + held + '/' + wodRogueNodes().length + '</b> regions</span>' +
+            '<span class="wod-camp-chip">Regions <b>' + held + '/' + wodRogueNodes().length + '</b></span>' +
             '<span class="wod-camp-chip"><b>+' + turnIncome + '</b> / turn</span>';
     }
     let statsEl = document.getElementById('wodCampStats');
@@ -1575,10 +1591,10 @@ function wodRefreshCampaignPanel() {
             '<span><strong>' + (s.unitsBought || 0) + '</strong> units recruited</span>';
     }
     if(sub) {
-        if(c.over) sub.textContent = c.won ? 'Victory — the Iron Concord has fallen. Surrender the save to wage a new war.' : 'Campaign over — the Remnant is spent. Surrender the save to try again.';
+        if(c.over) sub.textContent = c.won ? 'Victory — the Iron Concord has fallen. Start a new war whenever you like.' : 'Campaign over — the Remnant is spent. Start a new war to try again.';
         else if(wodRogueAdvanceBlocked(c))
             sub.textContent = 'Roads blocked — defend the threatened region before the front can advance again.';
-        else sub.textContent = 'One army, one war — every casualty is permanent.';
+        else sub.textContent = 'You keep one army for the whole war. Every loss is permanent.';
     }
     // Node info + intel.
     wodRefreshCampaignNodeInfoOnly();
@@ -1699,7 +1715,7 @@ function wodRefreshCampaignPanel() {
             b.className = 'menu-btn';b.dataset.recruitType=t;
             let cost = WOD_ROGUE_UNIT_COSTS[t];
             let unitUp = wodRogueUnitUpkeepRate(t);
-            b.textContent = wodRogueUnitLabel(t) + ' — ' + cost + ' · +' + wodRogueFormatUpkeep(unitUp);
+            wodSetTextParts(b, wodRogueUnitLabel(t), ' — ' + cost + ' · +' + wodRogueFormatUpkeep(unitUp));
             b.title = wodRogueUnitLabel(t) + ' costs ' + cost + ' requisition and adds ' +
                 wodRogueFormatUpkeep(unitUp) + ' $ upkeep in battle.';
             b.disabled = c.over || c.points < cost || c.roster.length >= WOD_ROGUE_MAX_ROSTER;
@@ -1724,7 +1740,9 @@ function wodRefreshCampaignPanel() {
     }
     let resetBtn = document.getElementById('wodCampResetBtn');
     if(resetBtn) {
-        resetBtn.textContent = 'Surrender';
+        // (a finished war is started again, as often as the player likes; only a war still running is surrendered)
+        resetBtn.textContent = c.over ? 'New war' : 'Surrender';
+        resetBtn.classList.toggle('wod-camp-danger', !c.over);
         resetBtn.style.display = '';
     }
     wodRogueRenderResearch(c);
@@ -2201,15 +2219,10 @@ function wodRogueEstimateBattleStartIncome(node, fromNodeId) {
     if(!regionMap || !regionMap.cities) return null;
     let cityIncome = 0;
     let cityN = 0;
-    let mult = WOD_CITY_ECON_TICK_MULT * WOD_INCOME_MULT;
     for(let city of regionMap.cities) {
         if(!city || city.owner !== 1) continue;
         cityN++;
-        let total = 5;
-        if(city.hasFactory) total += 15;
-        if(city.hasHarbor) total += 3;
-        total += city.incomeBonus || 0;
-        cityIncome += Math.round(total * mult * 1000) / 1000;
+        cityIncome += getCityIncome(city);
     }
     let landTiles = 0;
     for(let h of regionMap.hexList || []) {
@@ -2218,7 +2231,7 @@ function wodRogueEstimateBattleStartIncome(node, fromNodeId) {
         landTiles++;
     }
     let landIncome = Math.round(landTiles * WOD_LAND_INCOME_PER_HEX * WOD_INCOME_MULT * 1000) / 1000;
-    let cashIncome = Math.round((cityIncome + landIncome + (cityN > 0 ? WOD_COMMAND_INCOME : 0)) * 1000) / 1000;
+    let cashIncome = Math.round((cityIncome + landIncome) * 1000) / 1000;
     let econ = { cashIncome, cityIncome, landIncome, cities: cityN, landTiles };
     _wodRogueStartIncomeCache = { key, econ };
     return econ;
@@ -2552,18 +2565,18 @@ function wodCampaignOnBattleStart() {
     let startMp = wodRogueBattleStartManpower(c);
     let startEcon = wodRogueEstimateBattleStartIncome(node, run.fromNodeId);
     let incomeLine = startEcon
-        ? '\nStarting income: +' + wodRogueFormatUpkeep(startEcon.cashIncome) +
+        ? 'Starting income: +' + wodRogueFormatUpkeep(startEcon.cashIncome) +
           ' (net ' + (startEcon.cashIncome - myUpkeep >= 0 ? '+' : '') +
           wodRogueFormatUpkeep(startEcon.cashIncome - myUpkeep) + ' after army upkeep).'
         : '';
     let enemyLine = (run.defense || (node.gar && (node.gar.light || node.gar.heavy || node.gar.ship)))
-        ? '\n\nEnemy strength: ' + wodRogueNodeIntel(node) +
-          ' · est. upkeep ' + wodRogueNodeEnemyUpkeepIntel(node)
+        ? ['Enemy strength: ' + wodRogueNodeIntel(node), 'Estimated enemy upkeep: ' + wodRogueNodeEnemyUpkeepIntel(node)].join('\n')
         : '';
     let fromNodeBrief = run.fromNodeId != null ? wodRogueNodeTemplate(run.fromNodeId) : null;
+    let approachSide = fromNodeBrief ? wodRogueSideLabel(wodRogueAttackSide(fromNodeBrief, node)) : '';
     let approachBrief = fromNodeBrief
-        ? '\nApproach: ' + (run.defense ? 'Concord columns from ' : 'Launching from ') +
-          fromNodeBrief.name + ' (' + wodRogueSideLabel(wodRogueAttackSide(fromNodeBrief, node)) + ').'
+        ? (run.defense ? 'Approach: Concord columns from ' + fromNodeBrief.name + ' (' + approachSide + ').'
+            : 'Approach: launching from ' + fromNodeBrief.name + ' (' + approachSide + ').')
         : '';
     if(run) {
         run.battleLive = false;
@@ -2575,23 +2588,26 @@ function wodCampaignOnBattleStart() {
     let countries = wodRogueCountryNames(node);
     let cmdLead = wodRogueJoinList(countries) || cmdNames[0] || WOD_WORLD.enemy.name;
     let allyNote = countries.length > 1
-        ? '\n\n' + wodRogueJoinList(countries) + ' are allied against you here. ' +
+        ? wodRogueJoinList(countries) + ' are allied against you here. ' +
           (wodRogueJoinList(cmdNames) || 'Their commanders') + ' will not fight each other.'
         : '';
-    let body = (run.defense
-        ? cmdLead + ' is counterattacking ' + node.name + '. Hold for ' +
-          wodFormatHoldClock(holdSec) + ' while keeping at least one town. You can rebuild your army during the defense.'
-        : (node.brief + '\n\nAssault: capture every enemy city, just like a domination skirmish. There is no time limit.')) +
-        allyNote +
-        approachBrief +
-        '\n\nYour army: ' + fieldRoster.length + ' fielded / ' + (c.roster.length-fieldRoster.length) + ' in reserve · battle upkeep ' + wodRogueFormatUpkeep(myUpkeep) +
-        ' · opening reserves $' + startCash.toLocaleString() + ' / ' + startMp.toLocaleString() + ' manpower.' +
-        incomeLine +
-        enemyLine +
-        '\n\nRecruit additional troops with money and manpower using the normal unit buttons. Armor and motorized troops need factories; ships need harbors. Use Call reserves for troops already in your army, without paying again. Survivors join your persistent army up to its roster limit; undeployed reserves stay safe. Every battlefield loss is permanent.' +
-        '\n\nDeployment: place your troops in your territory — right-click, drag a formation line, or stroke a path — then Begin battle. Pan with WASD or arrow keys.';
+    let body = [
+        run.defense
+            ? cmdLead + ' is counterattacking ' + node.name + '. Hold for ' + wodFormatHoldClock(holdSec) + ' while keeping at least one town. You can rebuild your army during the defense.'
+            : node.brief,
+        run.defense ? '' : 'Assault: capture every enemy city, just like a domination skirmish. There is no time limit.',
+        [allyNote, approachBrief].filter(Boolean).join('\n'),
+        ['Your army: ' + fieldRoster.length + ' fielded, ' + (c.roster.length - fieldRoster.length) + ' in reserve.',
+            'Battle upkeep: ' + wodRogueFormatUpkeep(myUpkeep) + '.',
+            'Opening reserves: $' + startCash.toLocaleString() + ' and ' + startMp.toLocaleString() + ' manpower.',
+            incomeLine].filter(Boolean).join('\n'),
+        enemyLine,
+        'Recruit more troops with money and manpower as usual. Armor and motorized troops need factories. Ships and marines need an admiralty and are trained at docks. Use Call reserves to bring in troops already in your army at no cost. Survivors rejoin your campaign army up to its size limit; reserves you did not deploy stay safe. Every loss here is permanent.',
+        'Deployment: place your troops in your territory by right-clicking, dragging a formation line or drawing a path, then press Begin battle. Pan with WASD or the arrow keys.'
+    ].filter(Boolean).join('\n\n');
     setGameSpeed(0, true);
-    wodShowMissionPopupDialog({ kicker, title, body, style: run.defense ? 'alert' : 'briefing' }, () => {
+    // (a counterattack's orders too: the red "urgent" box was dropped on 2026-12-10, its kicker already says what it is)
+    wodShowMissionPopupDialog({ kicker, title, body, style: 'briefing' }, () => {
         wodEnterCampaignDeployPhase();
     });
 }
@@ -2706,7 +2722,7 @@ function wodCampaignDeployUnitsAlongStroke(worldPtsRaw) {
     }
     let units = wodCampaignDeployGetUnits();
     if(!units.length) {
-        showNotification('Select your units, then stroke a formation path in friendly territory.');
+        showNotification('Select your units, then draw a formation path in friendly territory.');
         return true;
     }
     // Arc-length sample so units spread evenly along the drawn path.
@@ -2769,7 +2785,7 @@ function wodFinishCampaignDeployPhase() {
     gameData.aiStrategyTimer = 99;
     setGameSpeed(1, true);
     wodUpdateCampaignDefenseHoldBanner();
-    showNotification('Battle begun!');
+    showNotification('The battle has begun!');
 }
 function wodRogueFindDeployWaterHex(x, y, idx) {
     let coord = pixelToHex(x, y);
@@ -2802,7 +2818,7 @@ function wodCampaignAfterBattle(won) {
     let before = c.roster.length;
     let kept = [];
     // A lost battle does not cost the whole army: half of the campaign regiments destroyed in it (rounded down, the
-    // most experienced first) straggle back to the lines at a quarter of their strength, to be repaired on the war map.
+    // most experienced first) straggle back to the lines at quarter of their strength, to be repaired on the war map.
     // (A failed assault used to strike every one of them from the rolls.) Battlefield recruits that fell stay lost.
     const fallen = c.roster.filter(r => (!run.deployedRosterIds || run.deployedRosterIds.includes(r.id)) && !survivors.has(r.id));
     const stragglers = new Set(won ? [] : fallen.slice().sort((a, b) => (b.xp || 0) - (a.xp || 0)).slice(0, Math.floor(fallen.length / 2)).map(r => r.id));
@@ -2848,7 +2864,7 @@ function wodCampaignAfterBattle(won) {
             if(u[key]!=null)r[key]=u[key];
         r.battles=1;r.battlefieldRecruit=true;u._campRosterId=r.id;retained++;
     }
-    if(recruits.length)wodRogueLogPush(retained===1?'1 battlefield recruit joined the campaign army.':retained+' battlefield recruits joined the campaign army.',recruits.length>retained?(recruits.length-retained)+' remain as local garrison: army limit '+WOD_ROGUE_MAX_ROSTER+'.':'');
+    if(recruits.length)wodRogueLogPush(retained===1?'1 battlefield recruit joined the campaign army.':retained+' battlefield recruits joined the campaign army.',recruits.length>retained?(recruits.length-retained)+' stay behind as a local garrison (army limit '+WOD_ROGUE_MAX_ROSTER+').':'');
     wodRogueRenumberRoster(c);
     // Campaign stats.
     if(!c.stats) c.stats = { battles: 0, wins: 0, defeats: 0, unitsLost: 0, unitsKilled: 0, unitsBought: 0, kills: 0, losses: 0 };
@@ -2914,7 +2930,7 @@ function wodCampaignAfterBattle(won) {
                 if(from.hq && (c.forcedDefenses | 0) < WOD_ROGUE_MAX_FORCED_DEFENSES) {
                     c.blockedAdvance = true;
                     c.forcedDefenses = (c.forcedDefenses | 0) + 1;
-                    wodRogueLogPush('The Concord pursues the beaten army to ' + from.name + ' — defend home before the front can advance again. If it falls, the war is lost.');
+                    wodRogueLogPush('The Concord pursues the beaten army to ' + from.name + '. Defend it before the front can advance again. If it falls, the war is lost.');
                 } else wodRogueLogPush('The Concord pursues the beaten army — columns from ' + node.name + ' march on ' + from.name + '. Defend it or lose it.');
             }
         }

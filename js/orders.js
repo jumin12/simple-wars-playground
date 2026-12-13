@@ -190,12 +190,19 @@ function replanUnitOrder(unit) {
     }
     return false;
 }
-function initConvoyRoute(convoy, destCity, validatedPath) {
-    if(!destCity||destCity.owner!==convoy.owner||convoy.convoySeaRoute&&!destCity.hasHarbor)return false;
+/** Sets a convoy on its way to destCity, along validatedPath (cells) when given. road is the kept road record the path
+ *  came from (a site's road or a pair of towns' road): the line the first convoy draws along it is kept with it (pts),
+ *  so every later convoy takes the same corners too, whoever holds the land beside the road by then. rule is the land
+ *  a route searched here may cross ('direct' by default; 'any': js/world.js wodConvoyLandHexOk). */
+function initConvoyRoute(convoy, destCity, validatedPath, road, rule) {
+    if(!destCity||destCity.owner!==convoy.owner||!!convoy.convoySeaRoute!==!!destCity.isDock)return false;
+    const probe={type:'convoy',owner:convoy.owner,convoySeaRoute:!!convoy.convoySeaRoute,convoyPlan:rule||'direct',x:convoy.x,y:convoy.y};
     let destHex = validatedPath?.length>1?validatedPath[validatedPath.length-1]:resolveTradeConvoyPathHex(convoy, destCity);
-    let startHex = getNearestWalkableHexForUnit(convoy, convoy.x, convoy.y);
+    let startHex = getNearestWalkableHexForUnit(rule==='any'&&!validatedPath?probe:convoy, convoy.x, convoy.y);
     if(!startHex || !destHex)return false;
-    let path = validatedPath || findPathAroundTerrain(convoy, destHex, startHex);
+    // (a convoy that has to find a new town, taken or its town lost, also goes the quickest way: js/resources.js; a
+    // road planned once may take longer than a frame's usual search)
+    let path = validatedPath || findPathAroundTerrain(probe, destHex, startHex, false, undefined, true);
     if(path.length <= 1 && !convoy.convoySeaRoute) {
         let alt = wodTryPortalBridgeMarchPath(convoy, startHex, destHex);
         if(alt.length > 1) path = alt;
@@ -203,47 +210,14 @@ function initConvoyRoute(convoy, destCity, validatedPath) {
     if(!path.length||!wodPathReachesTarget(path,destHex)||!convoy.convoySeaRoute&&wodPathCrossesOpenWater(path))return false;
     convoy.convoyToKey=convoyCityKey(destCity);convoy.convoyDock={x:destHex.x,y:destHex.y};
     convoy.orderTarget={...convoy.convoyDock,isCity:true};convoy._convoyRetryAt=0;
-    convoy.path=wodHexPathToWorldWaypoints(convoy,path,convoy.convoyDock);
+    // (the corners are cut only where the land is friendly, so working them out afresh with enemies beside the road
+    // gave later convoys a different line along the same cells)
+    const keep=road&&validatedPath?road:null,kept=keep&&Array.isArray(keep.pts)&&keep.pts.length?keep.pts:null;
+    convoy.path=kept?kept.map(p=>({x:p[0],y:p[1]})):wodHexPathToWorldWaypoints(convoy,path,convoy.convoyDock);
     if(!convoy.path.length)convoy.path=[{...convoy.convoyDock}];
     convoy.path[convoy.path.length-1].isCity=true;
+    if(keep&&!kept)keep.pts=convoy.path.map(p=>[p.x,p.y]);
     wodTakeNextPathTarget(convoy);return true;
-}
-function wodQueueTradeConvoySpawn(owner,sea) {
-    const cities=gameData.cities.filter(c=>c.owner===owner&&(!sea||c.hasHarbor));if(cities.length<2)return;
-    const work=gameData._tradeSpawnWork||(gameData._tradeSpawnWork=new Map()),key=owner+':'+Number(sea);if(work.has(key))return;
-    const sources=cities.filter(c=>!cityCurrentlyHasOutboundConvoy(c,sea));if(!sources.length)return;
-    const limit=owner===1?(sea?14:12):(sea?8:7),pairs=[],seen=new Set();
-    for(let i=0;i<limit*4&&pairs.length<limit;i++) {
-        const from=sources[Math.floor(Math.random()*sources.length)],to=cities[Math.floor(Math.random()*cities.length)];if(from===to)continue;
-        const pair=convoyCityKey(from)+'>'+convoyCityKey(to);if(seen.has(pair))continue;seen.add(pair);pairs.push({from,to});
-    }
-    if(pairs.length)work.set(key,{owner,sea,hexes:gameData.hexes,pairs,index:0});
-}
-function trySpawnLandTradeConvoysForOwner(owner) {wodQueueTradeConvoySpawn(owner,false);}
-function trySpawnSeaTradeConvoysForOwner(owner) {wodQueueTradeConvoySpawn(owner,true);}
-function trySpawnTradeConvoysForOwner(owner) {trySpawnLandTradeConvoysForOwner(owner);trySpawnSeaTradeConvoysForOwner(owner);}
-function wodStepTradeConvoySpawns() {
-    const work=gameData._tradeSpawnWork;
-    if(!work?.size||gameData._wodTradeSpawnFrameDone||!wodCanSpendPf())return;
-    gameData._wodTradeSpawnFrameDone=true;
-    const key=work.keys().next().value,job=work.get(key);work.delete(key);
-    if(job.hexes!==gameData.hexes)return;
-    const {owner,sea}=job,{from,to}=job.pairs[job.index++];
-    const valid=from.owner===owner&&to.owner===owner&&(!sea||from.hasHarbor&&to.hasHarbor)&&!cityCurrentlyHasOutboundConvoy(from,sea);
-    if(valid) {
-        const docks=sea?wodTradeSeaDockPair(from,to,owner):null;
-        const origin=sea?docks?.from:from,destination=sea?docks?.to:wodHexAt(to.q,to.r);
-        if(origin&&destination) {
-            const probe={type:'convoy',owner,convoySeaRoute:sea,x:origin.x,y:origin.y},start=getNearestWalkableHexForUnit(probe,origin.x,origin.y);
-            const path=start?findPathAroundTerrain(probe,destination,start):[];
-            if(path.length>1&&wodPathReachesTarget(path,destination)&&(sea||!wodPathCrossesOpenWater(path))) {
-                const convoy=Object.assign(wodBlankUnit(),{type:'convoy',owner,convoySeaRoute:sea,name:generateUnitName('convoy',sea,owner),x:origin.x,y:origin.y,target:null,path:null,orderTarget:null,
-                    hp:50,maxHp:50,speed:WOD_UNIT_BASE_SPEED,damage:0,range:0,attackCooldown:10,selected:false,shake:0,radius:6,tradeValue:300,convoyFromKey:convoyCityKey(from)});
-                gameData.entities.push(convoy);initConvoyRoute(convoy,to,path);return;
-            }
-        }
-    }
-    if(job.index<job.pairs.length)work.set(key,job);
 }
 function wodStopAttackMarch(unit) {
     unit._wodPlayerOrderEpoch=(unit._wodPlayerOrderEpoch||0)+1;
@@ -259,7 +233,7 @@ function wodUpdateUnitAttackOrder(unit,force=false) {
     if(!force&&now<(order.nextCheck||0))return;order.nextCheck=now+.5;
     const enemy=gameData.entities.find(e=>e.uid===order.uid&&e.hp>0&&!e.boardTransportUid&&wodIsHostileOwner(e.owner,unit.owner));
     if(!enemy){wodStopAttackMarch(unit);unit.preferredTargetUid=null;unit._wodAttackOrder=null;unit._wodAttackApproaching=false;return;}
-    const visible=wodOwnerCanSee(unit.owner,enemy),hr=gameData.hexRadius||20,range=(unit.range||50)*wodGeneralStatMultiplier(unit);
+    const visible=wodOwnerCanSee(unit.owner,enemy),hr=gameData.hexRadius||20,range=(unit.range||50);
     if(visible)order.lastSeen={x:enemy.x,y:enemy.y};
     const point=order.lastSeen;if(!point)return;
     const distance=Math.hypot(point.x-unit.x,point.y-unit.y);
@@ -292,7 +266,7 @@ function wodSetPreferredTarget(owner,uids,targetUid,opt={}) {
     if(targetUid&&!target)return 0;
     const ids=new Set(Array.isArray(uids)?uids.slice(0,500):[]);let count=0;
     for(const u of gameData.entities)if(ids.has(u.uid)&&u.owner===owner&&u.hp>0&&!u.id&&u.type!=='convoy'&&!u.boardTransportUid){
-        if(target&&(u.moraleBroken||!(u.damage>0)))continue;
+        if(target&&(u.moraleBroken||!(u.damage>0)||wodIsSmallBoat(u)))continue;
         if(u._wodAttackOrder)wodStopAttackMarch(u);
         u._wodAttackOrder=null;u._wodAttackApproaching=false;
         u.preferredTargetUid=target?.uid||null;u._combatProxTick=-1;count++;
@@ -310,7 +284,7 @@ function wodIssuePreferredTarget(target) {
     const cmd={kind:'focusTarget',uids:units.map(u=>ensureUnitId(u)),targetUid:target?ensureUnitId(target):null};
     if(gameData.mp?.enabled&&!gameData.mp.isHost){if(!wodMpMatchCanPlay())return false;wodMpSendCmd(cmd);}
     else if(!wodSetPreferredTarget(owner,cmd.uids,cmd.targetUid))return false;
-    showNotification(target?'Attack target ordered':'Attack target cleared','info');syncInfoCardPanel();return true;
+    showNotification(target?'Attack target ordered':'Attack target cleared','info',target?{at:target,quick:true}:null);syncInfoCardPanel();return true;
 }
 /** While exchanging fire at weapon range, move at one-third speed (orders are no longer halted). */
 function wodRefreshUnitCombatProximity(unit, grid) {
@@ -318,10 +292,15 @@ function wodRefreshUnitCombatProximity(unit, grid) {
     unit._combatEngaged = false;
     unit._combatProxTick = gameData._wodSimTick | 0;
     if(!unit || unit.type === 'convoy' || !grid) return;
-    let range = (unit.range || 0)*wodGeneralStatMultiplier(unit);
+    // Weapon ranges are fixed by type (wodUnitWeaponRange). Units from older maps, missions and saves kept their own.
+    if((unit.damage || 0) > 0 && unit.range !== wodUnitWeaponRange(unit)) unit.range = wodUnitWeaponRange(unit);
+    let range = (unit.range || 0);
     if(range <= 0) return;
     let minDist2 = range * range;
     let fighting = (unit.damage || 0) > 0;
+    // A transport or supply ship fires its weak gun at what is in range, but only an armed enemy in range holds it in a
+    // fight (slows it), as when it had no gun: not its own shooting, and not another landing craft or supply ship.
+    const smallBoat = wodIsSmallBoat(unit), holds = fighting && !smallBoat;
     let enemy = null;
     let engaged = false;
     forEachNearbyUnit(grid, unit.x, unit.y, range, (other) => {
@@ -334,11 +313,18 @@ function wodRefreshUnitCombatProximity(unit, grid) {
             minDist2 = dist2;
             enemy = other;
         }
-        if(!engaged && (fighting || (other.damage || 0) > 0) && dist2 <= range * range) engaged = true;
+        if(!engaged && (holds || ((other.damage || 0) > 0 && !(smallBoat && wodIsSmallBoat(other)))) && dist2 <= range * range) engaged = true;
     });
     const preferred=unit.preferredTargetUid&&gameData.entities.find(e=>e.uid===unit.preferredTargetUid);
     if(unit.preferredTargetUid&&(!preferred||preferred.hp<=0||!wodIsHostileOwner(preferred.owner,unit.owner)))unit.preferredTargetUid=null;
     if(preferred&&preferred.hp>0&&!preferred.boardTransportUid&&wodIsHostileOwner(preferred.owner,unit.owner)&&wodOwnerCanSee(unit.owner,preferred)&&Math.hypot(preferred.x-unit.x,preferred.y-unit.y)<=range)enemy=preferred;
+    // A unit under fire always shoots back at whoever hit it in the last second, even an enemy it cannot see
+    // (fog) or one standing a little farther off: no unit can be shot at without answering.
+    if(!enemy&&fighting&&unit._wodShotByUid&&(gameData._aiEconomyClock||0)-(unit._wodShotByAt||0)<1){
+        const shooter=gameData.entities.find(e=>e.uid===unit._wodShotByUid);
+        if(shooter&&shooter.hp>0&&!shooter.boardTransportUid&&shooter.type!=='convoy'&&wodIsHostileOwner(shooter.owner,unit.owner)&&
+            Math.hypot(shooter.x-unit.x,shooter.y-unit.y)<=Math.max(range,shooter.range||0)*1.05+1){enemy=shooter;if(!smallBoat)engaged=true;}
+    }
     unit._combatEnemy = enemy;
     unit._combatEngaged = engaged;
 }
@@ -360,12 +346,12 @@ function getCombatMovementSlowdownFactor(unit, grid) {
 }
 function wodUnitArrivedAtTarget(unit) {
     if(unit.type === 'convoy' && (unit.convoyToKey||unit.target?.isCity||unit.orderTarget?.isCity)) {
-        const city=gameData.cities.find(c=>convoyCityKey(c)===unit.convoyToKey)||(!unit.convoyToKey&&unit.orderTarget&&findCityNearPointForOwner(unit.orderTarget.x,unit.orderTarget.y,unit.owner));
-        if(!city||city.owner!==unit.owner||unit.convoySeaRoute&&!city.hasHarbor){rerouteConvoyAfterOwnerChange(unit);return;}
-        let value = unit.tradeValue || 150;
+        // (a convoy taken at sea is unloaded at one of its new owner's docks)
+        const city=gameData.cities.find(c=>convoyCityKey(c)===unit.convoyToKey)||(unit.convoyToKey&&wodDockById(unit.convoyToKey))||(!unit.convoyToKey&&unit.orderTarget&&findCityNearPointForOwner(unit.orderTarget.x,unit.orderTarget.y,unit.owner));
+        if(!city||city.owner!==unit.owner){rerouteConvoyAfterOwnerChange(unit);return;}
+        // (money, lumber or manpower by what it carries, with "+N" over the town: js/resources.js)
         if(!unit._convoyDelivered){
-            if(unit.owner === 1) gameData.money += value;
-            else gameData.aiMoneyByOwner[unit.owner] = (gameData.aiMoneyByOwner[unit.owner] || 0) + value;
+            wodDeliverConvoyCargo(unit, city);
             unit._convoyDelivered=true;
         }
         unit.hp = 0;

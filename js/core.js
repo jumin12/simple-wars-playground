@@ -102,6 +102,8 @@ function loadUiSettingsFromStorage() {
             if(typeof s.mapSkin === 'string')
                 gameData.uiSettings.mapSkin = s.mapSkin;
             gameData.uiSettings.colorBlind = s.colorBlind === true;
+            if(Number.isFinite(s.uiScale)) gameData.uiSettings.uiScale = s.uiScale;
+            gameData.uiSettings.shareStats = s.shareStats !== false;
         }
     } catch(e) {}
     wodEnsureUiShopDefaults();
@@ -117,7 +119,9 @@ function saveUiSettings() {
             frontlineColor: gameData.uiSettings.frontlineColor,
             commandArrowColor: gameData.uiSettings.commandArrowColor,
             mapSkin: gameData.uiSettings.mapSkin,
-            colorBlind: !!gameData.uiSettings.colorBlind
+            colorBlind: !!gameData.uiSettings.colorBlind,
+            uiScale: Number.isFinite(gameData.uiSettings.uiScale) ? gameData.uiSettings.uiScale : 0,
+            shareStats: gameData.uiSettings.shareStats !== false
         }));
     } catch(e) {}
 }
@@ -464,7 +468,8 @@ function updateTerrainKey(opts) {
         let present = [...new Set(list.map(h => h.type))]
             .filter(t => !skipKey[t])
             .sort((a, b) => terrainLabel(a).localeCompare(terrainLabel(b)));
-        let compactRows = present.map(type => terrainRowHtml(type, false)).join('');
+        // (then the three resource sites, when the map has them: js/resources.js)
+        let compactRows = present.map(type => terrainRowHtml(type, false)).join('') + wodSiteKeyRowsHtml();
         body.innerHTML = compactRows;
 
         let escCompact = document.getElementById('escCompactTerrainKey');
@@ -640,7 +645,7 @@ const WOD_AI_COMMANDERS = {
     deliberate:{name:'General Vale',style:'Deliberate offensive',doctrine:'methodical',line:'Concentrates reserves and only pushes with a clear advantage.',defense:.24,flank:.15,ratio:1.4,motor:.22,mountain:.16,armor:.22,land:.3,traits:['Patient','Concentrated assaults']},
     defensive:{name:'Marshal Stone',style:'Defensive',doctrine:'methodical',forts:2,line:'Fortifies every threatened approach, holds strong screens and counterattacks with economical reserves.',defense:.44,flank:.12,ratio:1.5,motor:.12,mountain:.24,armor:.12,land:.25,traits:['Entrenched','Fortifier']},
     maneuver:{name:'General Swift',style:'Maneuver',doctrine:'raider',line:'Mobile groups raid weak towns and take land away from the fighting.',defense:.25,flank:.3,ratio:1.12,motor:.34,mountain:.12,armor:.13,land:.75,traits:['Mobile','Raider']},
-    amphibious:{name:'Admiral Keel',style:'Amphibious',doctrine:'raider',line:'Builds fleets for real crossings, raids coasts and supports beachheads.',defense:.28,flank:.2,ratio:1.25,motor:.14,mountain:.14,armor:.14,land:.4,traits:['Naval logistics','Coastal raids']},
+    amphibious:{name:'Admiral Keel',style:'Amphibious',doctrine:'raider',line:'Builds fleets to cross the sea, raids coasts and supports beachheads.',defense:.28,flank:.2,ratio:1.25,motor:.14,mountain:.14,armor:.14,land:.4,traits:['Naval logistics','Coastal raids']},
     highland:{name:'General Ridge',style:'Highland',doctrine:'hunter',line:'Uses mountaineers, high ground and passes, and falls on armies in the open.',defense:.34,flank:.24,ratio:1.25,motor:.1,mountain:.38,armor:.1,land:.6,traits:['Terrain specialist','Hunter']},
     blitz:{name:'General Hale',style:'Blitz',doctrine:'blitz',line:'Strikes early and often, before the enemy has dug in.',defense:.22,flank:.26,ratio:1.05,motor:.3,mountain:.12,armor:.2,land:.45,traits:['Aggressive','Early pressure']}
 };
@@ -655,7 +660,7 @@ const WOD_AI_DIFFICULTIES = {
     normal:{label:'Normal',line:'The full computer opponent, with the same rules, money and manpower as you.',pulseEvery:1,edge:0,tricks:true,memory:45,buyEvery:2500,movesPerFrame:3},
     hard:{label:'Hard',line:'Reacts faster, accepts thinner odds and trusts what it saw under fog for longer. It gets 10% more money and manpower than the same towns and land would give you.',
         pulseEvery:1,pulseScale:.8,edge:-.06,tricks:true,memory:75,buyEvery:2000,movesPerFrame:5,bonus:1.1},
-    brutal:{label:'Brutal',line:'Plays as Hard, but it gets 25% more money and manpower than the same towns and land would give you. It still cannot see through fog.',
+    brutal:{label:'Brutal',line:'Plays like Hard, but gets 25% more money and manpower than the same towns and land would give you. It still cannot see through fog.',
         pulseEvery:1,pulseScale:.8,edge:-.06,tricks:true,memory:75,buyEvery:2000,movesPerFrame:5,bonus:1.25}
 };
 // The economy bonus of a level as players read it ('' for none), e.g. "+10% money and manpower".
@@ -881,9 +886,10 @@ function wodBlankUnit() {
         _combatAtkMod: undefined, _combatShotPhase: undefined, _combatShotSlot: undefined
     };
     u._combatDefMod = undefined; u.lastAttackerOwner = undefined; u._moraleLastHitAt = undefined;
+    u._wodShotByUid = undefined; u._wodShotByAt = undefined;
     u._wodAvoidSide = undefined; u._wodAvoidUntil = undefined; u._trafficRetryAt = undefined;
     u._trafficMoving = undefined; u._opsStand = undefined; u.spawnFx = undefined; u.convoySeaRoute = undefined;
-    u.tradeValue = undefined; u.convoyFromKey = undefined; u.convoyToKey = undefined; u.convoyDock = undefined;
+    u.tradeValue = undefined; u.convoyCargo = undefined; u.convoyFixed = undefined; u._convoyReplanned = undefined; u.convoyFromKey = undefined; u.convoyToKey = undefined; u.convoyDock = undefined; u.convoyViaSea = undefined; u.convoyRoute = undefined;
     u._convoyRetryAt = undefined; u._wodReplanAmpUntil = undefined; u.aiOrderUntil = undefined;
     u._aiRegroupUntil = undefined; u._aiWithdrawal = undefined; u._aiMission = undefined;
     u._wodAiWatch = undefined; u.aiTfKind = undefined; u.aiOrderResponseId = undefined;
@@ -916,7 +922,8 @@ function wodBlankUnit() {
     u._aiTownResponse = undefined; u._aiCareYieldFor = undefined; u._aiCareYieldUntil = undefined;
     return u;
 }
-function wodUnitBaseSpeed(unit) {return WOD_UNIT_BASE_SPEED*({heavy:.9,motorized:1.1}[unit?.type]||1);}
+// (every unit's speed is set from this each tick, ensureUnitId: convoys move at WOD_CONVOY_SPEED_MULT, js/resources.js)
+function wodUnitBaseSpeed(unit) {return WOD_UNIT_BASE_SPEED*({heavy:.9,motorized:1.1,convoy:WOD_CONVOY_SPEED_MULT}[unit?.type]||1);}
 const WOD_UNIT_SPAWN_FX_DUR = 2.0;
 const WOD_OVERHEAD_POP_DUR = 0.55;
 const WOD_COMBAT_FX_CAP = 80;
@@ -929,8 +936,17 @@ const WOD_SPAWN_FX_CANVAS_SIZE = 112;
 const WOD_CITY_CAPTURE_EVAL_INTERVAL = 0.2;
 let wodFxCache = null;
 const WOD_VETERAN_XP_THRESHOLD = 100;
-const WOD_VETERAN_STAT_MULT = 1.1;
-const WOD_UNIT_RANKS = [{xp:0,name:'Regular'},{xp:25,name:'Trained'},{xp:50,name:'Seasoned'},{xp:100,name:'Veteran'}];
+// Experience ranks. Every rank past Regular adds damage (since 2026-12-09; until then only Veteran did, +10%).
+const WOD_UNIT_RANKS = [{xp:0,name:'Regular',damage:1,bonus:''},{xp:25,name:'Trained',damage:1.03,bonus:'+3% damage'},
+    {xp:50,name:'Seasoned',damage:1.06,bonus:'+6% damage'},{xp:100,name:'Veteran',damage:1.1,bonus:'+10% damage'}];
+/** Rank 0-3 of a unit (an index into WOD_UNIT_RANKS) without building an object: the damage step asks for every shot. */
+function wodUnitRankLevel(unit) {
+    if(!unit || unit.type === 'convoy') return 0;
+    const xp = Math.max(0, Number(unit.xp) || 0), effective = unit.veteran ? Math.max(WOD_VETERAN_XP_THRESHOLD, xp) : xp;
+    let level = 0;
+    for(let i = 1; i < WOD_UNIT_RANKS.length; i++) if(effective >= WOD_UNIT_RANKS[i].xp) level = i;
+    return level;
+}
 function wodUnitExperience(unit) {
     const xp=Math.max(0,Number(unit?.xp)||0),effective=unit?.veteran?Math.max(100,xp):xp;
     let level=0;for(let i=1;i<WOD_UNIT_RANKS.length;i++)if(effective>=WOD_UNIT_RANKS[i].xp)level=i;

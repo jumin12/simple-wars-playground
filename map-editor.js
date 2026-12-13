@@ -359,6 +359,7 @@
     const col = document.getElementById("editorEconomyColor");
     const cash = document.getElementById("editorEconomyCash");
     const mp = document.getElementById("editorEconomyMp");
+    const lumber = document.getElementById("editorEconomyLumber");
     if (col) col.value = editorNormalizeColorForPicker(factionPalette()[slot]);
     let moneyVal;
     let mpVal;
@@ -373,6 +374,8 @@
     }
     if (cash) cash.value = String(Math.max(0, Math.round(Number(moneyVal) || 0)));
     if (mp) mp.value = String(Math.max(0, Math.round(Number(mpVal) || 0)));
+    const startLumber = WOD.gameData.startLumberByOwner || {};
+    if (lumber) lumber.value = String(startLumber[slot] != null ? startLumber[slot] : WOD_LUMBER_START);
   }
 
   function pushFactionEconomyNumbersToGame() {
@@ -384,6 +387,12 @@
     const mp = document.getElementById("editorEconomyMp");
     const money = Math.max(0, parseInt(cash && cash.value, 10) || 0);
     const mpx = Math.max(0, parseInt(mp && mp.value, 10) || 0);
+    const lumberEl = document.getElementById("editorEconomyLumber");
+    const lumberVal = Math.max(0, parseInt(lumberEl && lumberEl.value, 10) || 0);
+    // (only a figure other than the usual start is written into the map)
+    const startLumber = Object.assign({}, WOD.gameData.startLumberByOwner || {});
+    if (lumberEl && lumberVal !== WOD_LUMBER_START) startLumber[slot] = lumberVal; else delete startLumber[slot];
+    WOD.gameData.startLumberByOwner = Object.keys(startLumber).length ? startLumber : null;
     if (slot === 1) {
       WOD.gameData.money = money;
       WOD.gameData.manpower = mpx;
@@ -413,7 +422,7 @@
   }
 
   function toolIsClickPlace(tool) {
-    return tool === "unit" || tool === "city" || tool === "factory" || tool === "harbor" || tool === "fort" || tool === "hospital";
+    return tool === "unit" || tool === "city" || tool === "factory" || tool === "harbor" || tool === "fort" || tool === "hospital" || tool === "deposit";
   }
 
   function queueEditorSnapshot() {
@@ -433,8 +442,9 @@
     const host = document.getElementById("editorFactionChart");
     if (!host || !state.open || !window.WOD || typeof WOD.getEditorFactionEconomy !== "function") return;
     let html =
-      `<table class="editor-faction-chart"><thead><tr><th>Faction</th><th>Lnd</th><th>$ /s</th>` +
-      `<th title="Manpower income from towns">Mp+/s</th><th title="Army manpower (excl. convoys)">Troops</th>` +
+      `<table class="editor-faction-chart"><thead><tr><th>Faction</th><th title="Land tiles held">Land</th><th title="Money income per second">Money</th>` +
+      `<th title="Manpower income from towns, per second">Manpower</th><th title="Army manpower (excl. convoys)">Troops</th>` +
+      `<th title="Resource sites on this side's land. With none placed, every side gets three when the match starts.">Sites</th>` +
       `</tr></thead><tbody>`;
     for (let slot = 1; slot <= state.maxFactionSlots; slot++) {
       const st = WOD.getEditorFactionEconomy(slot);
@@ -443,7 +453,7 @@
       const inc = (+st.income).toFixed(2);
       const mpInc = (+st.manpowerIncome).toFixed(2);
       html += `<tr><td><span class="efc-dot" style="background:${fc}"></span>${nm}</td><td>${st.territoryHexes}</td><td>${inc}</td>` +
-        `<td>${mpInc}</td><td>${Math.round(st.troopManpower)}</td></tr>`;
+        `<td>${mpInc}</td><td>${Math.round(st.troopManpower)}</td><td>${st.sitesAuthored ? st.sites : "3"}</td></tr>`;
     }
     html += "</tbody></table>";
     host.innerHTML = html;
@@ -590,6 +600,8 @@
     };
     if (cash) cash.addEventListener("change", onFundsChange);
     if (mpIn) mpIn.addEventListener("change", onFundsChange);
+    const lumberIn = document.getElementById("editorEconomyLumber");
+    if (lumberIn) lumberIn.addEventListener("change", onFundsChange);
   }
 
   function hexesForBrush(centerHex) {
@@ -701,7 +713,7 @@
       shake: 0,
     };
     if(WOD.specialistStats?.(type))return {...base,...WOD.specialistStats(type)};
-    if(type==="transport"||type==="supply")return {...base,hp:50,maxHp:50,speed:22,damage:4,range:50,attackCooldown:2,manpower:500,maxManpower:500,tanks:0,maxTanks:0,radius:16};
+    if(type==="transport"||type==="supply")return {...base,hp:50,maxHp:50,speed:22,damage:2,range:50,attackCooldown:2,manpower:500,maxManpower:500,tanks:0,maxTanks:0,radius:16};
     if (type === "light") {
       return { ...base, hp: 100, maxHp: 100, speed: 15, damage: 8, range: 50, manpower: 1000, maxManpower: 1000, tanks: 0, maxTanks: 0, radius: 12 };
     }
@@ -709,9 +721,9 @@
       return { ...base, hp: 100, maxHp: 100, speed: 15, damage: 8, range: 50, manpower: 1000, maxManpower: 1000, tanks: 0, maxTanks: 0, radius: 12 };
     }
     if (type === "heavy") {
-      return { ...base, hp: 300, maxHp: 300, speed: 10, damage: 18, range: 60, manpower: 5000, maxManpower: 5000, tanks: 500, maxTanks: 500, radius: 16 };
+      return { ...base, hp: 300, maxHp: 300, speed: 10, damage: 18, range: 50, manpower: 5000, maxManpower: 5000, tanks: 500, maxTanks: 500, radius: 16 };
     }
-    return { ...base, hp: 300, maxHp: 300, speed: 25, damage: 14, range: 80, manpower: 1000, maxManpower: 1000, tanks: 0, maxTanks: 0, radius: 20 };
+    return { ...base, hp: 400, maxHp: 400, speed: 25, damage: 18, range: 80, manpower: 2000, maxManpower: 2000, tanks: 0, maxTanks: 0, radius: 20 };
   }
 
   function renderUnitChipCanvas(chip, type, owner) {
@@ -974,6 +986,8 @@
     const t = evt.trigger.type || "timer";
     if (t === "troops_killed") return "Kill " + (evt.trigger.count || "?") + " troops";
     if (t === "time_survived") return "Survive " + (evt.trigger.seconds ?? "?") + "s";
+    if (t === "sites_built") return "Resource buildings: " + (evt.trigger.count || "?");
+    if (t === "convoys_captured") return "Convoys captured: " + (evt.trigger.count || "?");
     return "After " + (evt.trigger.seconds ?? "?") + "s";
   }
 
@@ -1143,11 +1157,18 @@
     const type = readMissionTriggerType(r);
     const secRow = r.querySelector("#editorMissionTrigSecondsRow");
     const killRow = r.querySelector("#editorMissionTrigKillsRow");
+    const econRow = r.querySelector("#editorMissionTrigEconRow");
+    const econ = type === "sites_built" || type === "convoys_captured";
     const hint = r.querySelector("#editorMissionTrigHint");
-    if (secRow) secRow.style.display = type === "troops_killed" ? "none" : "";
+    if (secRow) secRow.style.display = type === "troops_killed" || econ ? "none" : "";
     if (killRow) killRow.style.display = type === "troops_killed" ? "" : "none";
+    if (econRow) econRow.style.display = econ ? "" : "none";
+    const econLabel = r.querySelector("#editorMissionTrigEconLabel");
+    if (econLabel) econLabel.textContent = type === "convoys_captured" ? "Convoys" : "Buildings";
     if (hint) {
       if (type === "troops_killed") hint.textContent = "Fires when the player has eliminated this many enemy troops since the match began.";
+      else if (type === "sites_built") hint.textContent = "Fires when the player has this many mines, lumber camps and farms built and working.";
+      else if (type === "convoys_captured") hint.textContent = "Fires when the player has captured this many enemy convoys since the match began.";
       else if (type === "time_survived") hint.textContent = "Fires after this many in-game seconds only if the player still has units or cities.";
       else hint.textContent = "Fires once this many in-game seconds have passed, whether or not the player is still alive.";
     }
@@ -1184,6 +1205,9 @@
     evt.trigger = { type: trigType };
     if (trigType === "troops_killed") {
       evt.trigger.count = Math.max(1, parseInt(killEl && killEl.value, 10) || 100);
+    } else if (trigType === "sites_built" || trigType === "convoys_captured") {
+      const econEl = root.querySelector("#editorMissionTrigEconCount");
+      evt.trigger.count = Math.max(1, Math.min(99, parseInt(econEl && econEl.value, 10) || 1));
     } else {
       const seconds=parseFloat(secEl&&secEl.value);
       evt.trigger.seconds=Number.isFinite(seconds)?Math.max(0,seconds):60;
@@ -1193,7 +1217,28 @@
     evt.popup.title = titleEl ? String(titleEl.value || "").slice(0, 80) : "";
     evt.popup.body = bodyEl ? String(bodyEl.value || "").slice(0, 1200) : "";
     evt.once = onceEl ? !!onceEl.checked : true;
+    // supplies for one side when the event fires
+    const num = sel => Math.max(0, Math.min(1000000, parseInt((root.querySelector(sel) || {}).value, 10) || 0));
+    const grant = { owner: Math.max(1, parseInt((root.querySelector("#editorMissionGrantOwner") || {}).value, 10) || 1),
+      money: num("#editorMissionGrantMoney"), manpower: num("#editorMissionGrantMp"), lumber: num("#editorMissionGrantLumber") };
+    if (grant.money || grant.manpower || grant.lumber) evt.grant = grant; else delete evt.grant;
     return evt;
+  }
+
+  function fillMissionGrantForm(evt) {
+    const root = document.getElementById("mapEditorApp");
+    if (!root) return;
+    const g = (evt && evt.grant) || {};
+    const owner = root.querySelector("#editorMissionGrantOwner");
+    if (owner) {
+      const opts = [];
+      for (let o = 1; o <= state.maxFactionSlots; o++) opts.push(`<option value="${o}"${(g.owner || 1) === o ? " selected" : ""}>Faction ${o}</option>`);
+      owner.innerHTML = opts.join("");
+    }
+    for (const [sel, v] of [["#editorMissionGrantMoney", g.money], ["#editorMissionGrantMp", g.manpower], ["#editorMissionGrantLumber", g.lumber]]) {
+      const el = root.querySelector(sel);
+      if (el) el.value = String(v || 0);
+    }
   }
 
   function renderMissionReinforcementRows(evt) {
@@ -1390,12 +1435,15 @@
     setMissionTriggerType(root, trig.type || "timer");
     if (secEl) secEl.value = trig.seconds != null ? trig.seconds : 120;
     if (killEl) killEl.value = trig.count != null ? trig.count : 500;
+    const econEl = root.querySelector("#editorMissionTrigEconCount");
+    if (econEl) econEl.value = trig.count != null && (trig.type === "sites_built" || trig.type === "convoys_captured") ? trig.count : (trig.type === "convoys_captured" ? 3 : 1);
     const pop = evt.popup || {};
     if (styleEl) styleEl.value = pop.style || "briefing";
     if (titleEl) titleEl.value = pop.title || "";
     if (bodyEl) bodyEl.value = pop.body || "";
     if (onceEl) onceEl.checked = evt.once !== false;
     syncMissionTriggerFieldVisibility(root);
+    fillMissionGrantForm(evt);
     renderMissionReinforcementRows(evt);
     renderMissionPathOrderRows(evt);
     clearMissionMapPick();
@@ -1527,7 +1575,8 @@
       scheduleEditorRender();
       editorPushSnapshot();
     };
-    ["#editorMissionEvtName", "#editorMissionTrigSeconds", "#editorMissionTrigKills", "#editorMissionPopupStyle", "#editorMissionPopupTitle", "#editorMissionPopupBody"].forEach(sel => {
+    ["#editorMissionEvtName", "#editorMissionTrigSeconds", "#editorMissionTrigKills", "#editorMissionTrigEconCount", "#editorMissionPopupStyle", "#editorMissionPopupTitle", "#editorMissionPopupBody",
+      "#editorMissionGrantOwner", "#editorMissionGrantMoney", "#editorMissionGrantMp", "#editorMissionGrantLumber"].forEach(sel => {
       const el = app.querySelector(sel);
       if (el) el.addEventListener("change", commitEvt);
     });
@@ -2205,6 +2254,8 @@
         #mapEditorApp.visible {
           grid-template-columns:1fr;
           grid-template-rows:auto auto minmax(200px,32vh) minmax(280px,1fr) minmax(200px,30vh);
+          /* (on a short screen the stacked editor is taller than the window: it scrolls, the map keeps its own gestures) */
+          overflow-y:auto; overscroll-behavior:contain;
         }
         .editor-gen-wrap { grid-row: 2; }
         .editor-panel { max-height:none; border-right:none;border-bottom:1px solid rgba(201,162,39,.25); }
@@ -2228,7 +2279,7 @@
     app.innerHTML = `
       <header class="editor-toolbar">
         <h1>Map editor</h1>
-        <p class="editor-toolbar-hint editor-toolbar-hint-desktop">Paint terrain and ownership. <strong>Left-drag</strong> paints terrain. <strong>Click</strong> places a town, factory, harbor, or one unit. Use <strong>Select</strong> then <strong>Move</strong> to reposition. <strong>Mouse wheel</strong> zooms. <strong>Middle-click drag</strong> pans the view. Drag unit chips from the palette onto the map (ships need water).</p>
+        <p class="editor-toolbar-hint editor-toolbar-hint-desktop">Paint terrain and ownership. <strong>Left-drag</strong> paints terrain. <strong>Click</strong> places a town, factory, admiralty, or one unit. Use <strong>Select</strong> then <strong>Move</strong> to reposition. <strong>Mouse wheel</strong> zooms. <strong>Middle-click drag</strong> pans the view. Drag unit chips from the palette onto the map (ships need water).</p>
         <p class="editor-toolbar-hint editor-toolbar-hint-touch">Tap a unit in the palette, then tap the map to place it — ships need water. Use <strong>Select</strong> then <strong>Move</strong> to reposition. <strong>Two fingers</strong> on the canvas pan and pinch-zoom.</p>
         <button type="button" class="editor-btn editor-btn-main" id="editorExitBtn">← Main menu</button>
       </header>
@@ -2245,7 +2296,7 @@
         </div>
         <div id="editorGenPanelGenerate" class="editor-gen-panel" data-gen-panel="generate">
           <div class="editor-gen-shape">
-            <p class="editor-gen-hint">Territory and units apply when cities are on. Use <strong>Random gen</strong> in the left panel to run with these settings.</p>
+            <p class="editor-gen-hint">Territory and units are only generated with cities. Use <strong>Random map</strong> in the left panel to run with these settings.</p>
             <div class="editor-shape-btns">
             <button type="button" class="editor-seg-btn active" data-ed-shape="island">Island</button>
             <button type="button" class="editor-seg-btn" data-ed-shape="rectangle">Rectangle</button>
@@ -2258,9 +2309,9 @@
             </div>
           </div>
 
-          <label class="editor-gen-tgl"><input type="checkbox" id="editorGenCities" checked /> Cities during gen</label>
-          <label class="editor-gen-tgl"><input type="checkbox" id="editorGenTerritory" checked /> Territory during gen</label>
-          <label class="editor-gen-tgl"><input type="checkbox" id="editorGenUnits" checked /> Units during gen</label>
+          <label class="editor-gen-tgl"><input type="checkbox" id="editorGenCities" checked /> Generate cities</label>
+          <label class="editor-gen-tgl"><input type="checkbox" id="editorGenTerritory" checked /> Generate territory</label>
+          <label class="editor-gen-tgl"><input type="checkbox" id="editorGenUnits" checked /> Generate units</label>
         </div>
         <div id="editorGenPanelFiles" class="editor-gen-panel" data-gen-panel="files" style="display:none">
           <button type="button" class="editor-btn" id="editorExportJson">Export map JSON</button>
@@ -2278,7 +2329,7 @@
           <div class="editor-row"><label>Time period</label><select id="editorMapPeriod"><option value="modern" selected>Modern (NATO)</option><option value="napoleonic">Napoleonic</option><option value="medieval">Medieval</option><option value="ancient">Ancient</option></select></div>
           <div class="editor-grid-2">
             <button type="button" class="editor-btn" id="editorBlank">New blank</button>
-            <button type="button" class="editor-btn" id="editorRandom">Random gen</button>
+            <button type="button" class="editor-btn" id="editorRandom">Random map</button>
             <button type="button" class="editor-btn" id="editorSave">Save to library…</button>
             <button type="button" class="editor-btn" id="editorBrowseLib">Browse library…</button>
             <button type="button" class="editor-btn" id="editorPublish" title="Share this map with every player in Community maps">Export to community…</button>
@@ -2288,7 +2339,7 @@
           <h3>Terrain paint</h3>
           <div class="editor-row"><label>Brush type</label><select id="editorTerrain"></select></div>
           <div id="editorPalette" class="palette-grid"></div>
-          <p class="editor-hint">Quick-pick swatches switch to Paint terrain. Brush scales 1–5: single hex, then each ring preset adds one full hex ring. Use the slider or numbered circles.</p>
+          <p class="editor-hint">Picking a swatch switches to Paint terrain. Brush size goes from 1 to 5: a single hex, then one more ring of hexes per step. Use the slider or the numbered circles.</p>
           <div class="editor-row editor-brush-row">
             <label for="editorBrushSize">Brush scale</label>
             <div class="editor-brush-inner">
@@ -2328,8 +2379,17 @@
               </select>
             </div>
             <button type="button" class="editor-btn" data-tool="factory">Add factory</button>
-            <button type="button" class="editor-btn" data-tool="harbor">Add harbor</button>
+            <button type="button" class="editor-btn" data-tool="harbor" title="A town with an admiralty gets a dock on its coast when the battle starts, where there is room for one">Add admiralty</button>
             <button type="button" class="editor-btn" data-tool="fort">Place fort</button><button type="button" class="editor-btn" data-tool="hospital">Place hospital</button>
+            <div class="editor-tool-inline">
+              <button type="button" class="editor-btn" data-tool="deposit" title="Place none and every side gets an ore deposit, timber and farmland of its own when the match starts.">Place deposit</button>
+              <select id="editorDepositKind" class="editor-territory-owner-select" aria-label="Deposit to place">
+                <option value="ore">Ore deposit (mine)</option>
+                <option value="wood">Timber (lumber camp)</option>
+                <option value="grain">Farmland (farm)</option>
+                <option value="remove">Remove deposit</option>
+              </select>
+            </div>
             <button type="button" class="editor-btn" data-tool="erase">Erase terrain</button>
           </div>
         </section>
@@ -2342,12 +2402,12 @@
             </div>
           </div>
           <button type="button" class="editor-btn" id="editorAddFaction" style="width:100%;margin-top:4px">+ Add AI faction slot</button>
-          <p class="editor-hint">Towns and “Click unit” use this faction. Territory paint uses the player dropdown beside <strong>Paint territory</strong>. Drag chips below — owner matches Active faction.</p>
+          <p class="editor-hint">Towns and placed units use this faction. Territory paint uses the faction dropdown beside <strong>Paint territory</strong>. Chips you drag from below belong to the Active faction.</p>
           <div id="editorUnitPalette" class="editor-unit-palette"></div>
         </section>
         <section class="editor-card">
           <h3>View layers</h3>
-          <p class="editor-hint" style="margin-top:0">Same toggles as in-game HUD (Terrain = full color vs white-map; roads appear with Cities).</p>
+          <p class="editor-hint" style="margin-top:0">The same switches as in battle. Terrain swaps full color for the plain map; roads show with Cities.</p>
           <div class="editor-grid-2">
             <button type="button" class="editor-btn active" data-gl="terrain" title="Full-color terrain vs simplified map">Terrain</button>
             <button type="button" class="editor-btn active" data-gl="diplomacy">Diplomacy</button>
@@ -2387,7 +2447,7 @@
         </section>
         <section class="editor-card">
           <h3>Faction start (saved map)</h3>
-          <p class="editor-hint" style="margin-top:0">Starting $ and manpower for each slot when playing this exported map.</p>
+          <p class="editor-hint" style="margin-top:0">Starting $, manpower and lumber for each slot when playing this exported map.</p>
           <div class="editor-row"><label>Faction slot</label>
             <select id="editorEconomyFaction" class="editor-economy-faction-select" aria-label="Faction economy slot"></select>
           </div>
@@ -2400,7 +2460,10 @@
           <div class="editor-row"><label title="Faction 1 = human manpower pool">Manpower</label>
             <input type="number" id="editorEconomyMp" min="0" step="500" />
           </div>
-          <p id="editorEconomySlotHint" class="editor-economy-hint">Faction 1 mirrors in-game player resources; AI use the per-slot pools.</p>
+          <div class="editor-row"><label title="Lumber pays for buildings, with money">Lumber</label>
+            <input type="number" id="editorEconomyLumber" min="0" step="50" />
+          </div>
+          <p id="editorEconomySlotHint" class="editor-economy-hint">Faction 1 is the human player; each AI faction uses its own slot's values.</p>
         </section>
         <section class="editor-card">
           <h3>Balance preview</h3>
@@ -2450,11 +2513,14 @@
                 <button type="button" class="editor-mission-trig-btn active" data-trig-type="timer">After time passes</button>
                 <button type="button" class="editor-mission-trig-btn" data-trig-type="time_survived">Survive for time</button>
                 <button type="button" class="editor-mission-trig-btn" data-trig-type="troops_killed">Enemy kills reached</button>
+                <button type="button" class="editor-mission-trig-btn" data-trig-type="sites_built">Resource buildings built</button>
+                <button type="button" class="editor-mission-trig-btn" data-trig-type="convoys_captured">Convoys captured</button>
               </div>
             </div>
             <p id="editorMissionTrigHint" class="editor-mission-trig-hint">Fires once this many in-game seconds have passed, whether or not the player is still alive.</p>
             <div class="editor-row" id="editorMissionTrigSecondsRow"><label>Seconds</label><input type="number" id="editorMissionTrigSeconds" min="0" step="1" value="120" /></div>
             <div class="editor-row" id="editorMissionTrigKillsRow" style="display:none"><label>Kill count</label><input type="number" id="editorMissionTrigKills" min="1" step="50" value="500" /></div>
+            <div class="editor-row" id="editorMissionTrigEconRow" style="display:none"><label id="editorMissionTrigEconLabel">Buildings</label><input type="number" id="editorMissionTrigEconCount" min="1" max="99" step="1" value="1" /></div>
             <h4 class="editor-mission-subhead">Popup message</h4>
             <div class="editor-row"><label>Style</label>
               <select id="editorMissionPopupStyle">
@@ -2466,6 +2532,12 @@
             <div class="editor-row"><label>Title</label><input type="text" id="editorMissionPopupTitle" maxlength="80" /></div>
             <div class="editor-row editor-mission-body-row"><label>Body</label><textarea id="editorMissionPopupBody" rows="4" maxlength="1200" placeholder="Message shown to the player…"></textarea></div>
             <label class="editor-gen-tgl"><input type="checkbox" id="editorMissionOnce" checked /> Fire once per match</label>
+            <h4 class="editor-mission-subhead">Supplies</h4>
+            <p class="editor-hint editor-mission-map-hint">When this event fires, give one side money, manpower or lumber. Leave them at 0 to give nothing.</p>
+            <div class="editor-row"><label>Faction</label><select id="editorMissionGrantOwner" aria-label="Faction that gets the supplies"></select></div>
+            <div class="editor-row"><label>$</label><input type="number" id="editorMissionGrantMoney" min="0" step="250" value="0" /></div>
+            <div class="editor-row"><label>Manpower</label><input type="number" id="editorMissionGrantMp" min="0" step="250" value="0" /></div>
+            <div class="editor-row"><label>Lumber</label><input type="number" id="editorMissionGrantLumber" min="0" step="50" value="0" /></div>
             <h4 class="editor-mission-subhead">Enemy reinforcements</h4>
             <p class="editor-hint editor-mission-map-hint">For <strong>Map coords</strong> spawns, drag <strong>Drag spawn</strong> onto the map or use <strong>Pick on map</strong>.</p>
             <div id="editorMissionReinfList"></div>
@@ -2529,6 +2601,17 @@
         syncTerritoryOwnerUi();
       });
     });
+    const depositSel = app.querySelector("#editorDepositKind");
+    if (depositSel) {
+      depositSel.value = state.depositKind || "ore";
+      depositSel.addEventListener("change", () => {
+        const v = depositSel.value;
+        state.depositKind = v === "wood" || v === "grain" || v === "remove" ? v : "ore";
+        state.tool = "deposit";
+        app.querySelectorAll("[data-tool]").forEach(b => b.classList.toggle("active", b.dataset.tool === "deposit"));
+        syncTerritoryOwnerUi();
+      });
+    }
     const placeUnitSel = app.querySelector("#editorPlaceUnitType");
     if (placeUnitSel) {
       placeUnitSel.value = state.placeUnitType;
@@ -3299,7 +3382,10 @@
         if (WOD.gameData.forts && WOD.gameData.forts.length)
           fortIdx = WOD.gameData.forts.findIndex(f => f.q === h.q && f.r === h.r);
         const hospitalIdx=(WOD.gameData.hospitals||[]).findIndex(f=>f.q===h.q&&f.r===h.r);
-        if (h.type === "grass" && !h.cityId && fortIdx < 0 && hospitalIdx < 0) continue;
+        const siteIdx=(WOD.gameData.resourceSites||[]).findIndex(s=>s.q===h.q&&s.r===h.r);
+        if (h.type === "grass" && !h.cityId && fortIdx < 0 && hospitalIdx < 0 && siteIdx < 0) continue;
+        // (a deposit goes with whatever is erased under it)
+        if (siteIdx >= 0) { WOD.gameData.resourceSites.splice(siteIdx, 1); WOD.gameData._resourceSitesAuthored = WOD.gameData.resourceSites.length > 0; }
         if(hospitalIdx>=0)WOD.gameData.hospitals.splice(hospitalIdx,1);
         h.type = "grass";
         h.baseColor = WOD.getTerrainColor("grass");
@@ -3360,6 +3446,28 @@
         queueEditorPatch([hex], { owners: true });
       }
       if (typeof WOD.placeFortAtHex === "function") WOD.placeFortAtHex(hex, uo, { editor: true, suppressNotes: true });
+      return true;
+    }
+    // Deposits: the ones placed here are the map's; with none, every side gets three of its own at the start.
+    if (state.tool === "deposit") {
+      const kind = state.depositKind || "ore";
+      const list = WOD.gameData.resourceSites || (WOD.gameData.resourceSites = []);
+      const at = list.findIndex(s => s.q === hex.q && s.r === hex.r);
+      if (kind === "remove") {
+        if (at < 0) return false;
+        list.splice(at, 1);
+      } else {
+        if (typeof wodResourceSiteCellOk !== "function" || !wodResourceSiteCellOk(hex)) {
+          if (typeof window.showNotification === "function") window.showNotification("Deposits go on open land: not on water, mountains, towns, forts, hospitals or bridges.");
+          return false;
+        }
+        if (at >= 0 && list[at].kind === kind) return false;
+        const site = wodMakeResourceSite(kind, hex, hex.owner > 0 ? hex.owner : 0);
+        if (at >= 0) list[at] = site; else list.push(site);
+      }
+      WOD.gameData._resourceSitesAuthored = list.length > 0;
+      touchEditorMutation();
+      scheduleEditorRender();
       return true;
     }
     return false;
@@ -3678,6 +3786,9 @@
     if(L.structures!==false)for(const hospital of WOD.gameData.hospitals||[]){
       const p=toCanvas(hospital.x,hospital.y);ctx.save();ctx.translate(p.x,p.y);ctx.scale(p.scale,p.scale);WOD.wodDrawHospital(ctx,{...hospital,x:0,y:0});ctx.restore();
     }
+    if(L.structures!==false&&typeof wodDrawResourceSite==="function")for(const site of WOD.gameData.resourceSites||[]){
+      const p=toCanvas(site.x,site.y);ctx.save();ctx.translate(p.x,p.y);ctx.scale(p.scale,p.scale);wodDrawResourceSite(ctx,{...site,x:0,y:0,built:0});ctx.restore();
+    }
     if (state.editorMarquee) {
       const mm = state.editorMarquee;
       const ax = Math.min(mm.ax, mm.bx);
@@ -3831,7 +3942,7 @@
             <select id="selOwnerFaction" class="editor-sel-faction">${factionOwnerSelectHtml(refOwner)}</select>
           </div>
         </div>
-        <p class="editor-hint" style="margin:8px 0 0;font-size:12px">Change faction applies to every selected regiment. Drag-move is unavailable until you leave a single selection.</p>
+        <p class="editor-hint" style="margin:8px 0 0;font-size:12px">Change faction applies to every selected regiment. To drag-move, select a single unit.</p>
         <button type="button" class="editor-btn" id="bulkApplyFaction" style="width:100%;margin-top:12px">Apply faction to all</button>
         <button type="button" class="editor-btn" id="bulkDeleteUnits" style="width:100%;margin-top:8px">Delete selected units</button>`;
       wireSelectionFactionControls();
@@ -3863,7 +3974,7 @@
         <div class="editor-row"><label>Income bonus</label><input id="selIncome" type="number" value="${obj.incomeBonus || 0}"></div>
         <div class="editor-row"><label>MP bonus</label><input id="selMp" type="number" value="${obj.manpowerBonus || 0}"></div>
         <div class="editor-row"><label>Factory</label><input id="selFactory" type="checkbox" ${obj.hasFactory ? "checked" : ""}></div>
-        <div class="editor-row"><label>Harbor</label><input id="selHarbor" type="checkbox" ${obj.hasHarbor ? "checked" : ""}></div>
+        <div class="editor-row"><label>Admiralty</label><input id="selHarbor" type="checkbox" ${obj.hasHarbor ? "checked" : ""}></div>
         <button type="button" class="editor-btn" id="applySelection" style="width:100%;margin-top:8px">Apply town</button>`;
       wireSelectionFactionControls();
       document.getElementById("applySelection").onclick = () => {
@@ -3887,11 +3998,10 @@
         <div class="editor-row"><label>HP</label><input id="selHp" type="number" value="${obj.hp || 100}"></div>
         <div class="editor-row"><label>Speed</label><input id="selSpeed" type="number" value="${obj.speed || 10}"></div>
         <div class="editor-row"><label>Damage</label><input id="selDamage" type="number" value="${obj.damage || 10}"></div>
-        <div class="editor-row"><label>Range</label><input id="selRange" type="number" value="${obj.range || 50}"></div>
         <div class="editor-row"><label>Manpower</label><input id="selManpower" type="number" value="${obj.manpower || 1000}"></div>
         <div class="editor-row"><label>Tanks</label><input id="selTanks" type="number" value="${obj.tanks || 0}"></div>
         <div class="editor-row"><label>Color override</label><input id="selColor" type="color" value="${obj.colorOverride || "#2ecc71"}"></div>
-        <p class="editor-hint">Owner 1 uses your unit skin; other owners use the AI skin (same as in-game shop).</p>
+        <p class="editor-hint">Owner 1 uses your unit skin; other owners use the AI skin, as set in the Shop.</p>
         <button type="button" class="editor-btn" id="applySelection" style="width:100%;margin-top:8px">Apply unit</button>`;
       document.getElementById("selType").value = obj.type || "light";
       wireSelectionFactionControls();
@@ -3905,7 +4015,7 @@
         obj.maxHp = Math.max(obj.maxHp || obj.hp, obj.hp);
         obj.speed = parseFloat(document.getElementById("selSpeed").value) || obj.speed;
         obj.damage = parseFloat(document.getElementById("selDamage").value) || obj.damage;
-        obj.range = parseFloat(document.getElementById("selRange").value) || obj.range;
+        obj.range = obj.type === "ship" ? 80 : 50; // ranges are fixed by type (wodUnitWeaponRange in js/game.js)
         obj.manpower = parseInt(document.getElementById("selManpower").value, 10) || obj.manpower;
         obj.maxManpower = Math.max(obj.maxManpower || obj.manpower, obj.manpower);
         obj.tanks = parseInt(document.getElementById("selTanks").value, 10) || 0;

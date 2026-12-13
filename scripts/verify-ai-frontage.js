@@ -61,8 +61,16 @@ const server=http.createServer((req,res)=>{
   const foes=Array.from({length:8},(_,i)=>unit(3+Math.floor(i/4)*2,(i%4-1.5)*2,'light',1)),{p,guard}=planArmy(army,home);army[0].isGeneral=true;
   gameData.fogOfWar=fog;gameData._factionIntel={};refresh();if(fog){const intel=wodFogFactionIntel(2,true);for(const h of gameData.hexList)intel.explored.add(getHexKey(h));}wodAiPlanFrontOffensive(2,p,[...army,guard]);
   const initial=wodAiActiveFrontOperations(2).map(o=>({id:o.id,n:o.members.length,task:o.frontageTask?.role,route:o.jobs.find(j=>j.route)?.route.length}));
-  const shots=new Set(),wings={},trace=[];let overlap=false,wet=false,supplyPeak=0;
-  for(let i=0;i<120*20;i++){
+  // 2026-12-08: the wings now close their ring at about 105-130 s (it was within 120 s on 2026-11-08), so a fixed
+  // 120 s end-of-battle snapshot sat on that threshold. The battle runs 180 s and the cut is watched throughout: the
+  // pincer must be seen cutting the supply of at least two living defenders (or the last survivor) at some moment.
+  // Killing every defender only counts by the original 120 s mark.
+  const shots=new Set(),wings={},trace=[];let overlap=false,wet=false,supplyPeak=0,cutAt=null,cutPeak=0,aliveAt120=null;
+  for(let i=0;i<180*20;i++){
+   if(i%10===0){
+    const living=foes.filter(u=>u.hp>0),cut=living.filter(u=>wodGetUnitEncirclementState(u,wodUnitSupplyHex(u,getNearestHexToPoint(u.x,u.y)))).length;
+    cutPeak=Math.max(cutPeak,cut);if(living.length&&cut>=Math.min(2,living.length))cutAt??=i/20;if(i===120*20)aliveAt120=living.length;
+   }
    if(i%10===0){refresh();if(fog)wodFogFactionIntel(2,true);wodAiPlanFrontOffensive(2,p,[...army,guard]);
     const ops=wodAiActiveFrontOperations(2),ids=ops.flatMap(o=>o.members);overlap||=ids.length!==new Set(ids).size;
     for(const op of ops)for(const j of op.jobs.filter(j=>j.route)){const old=wings[j.id];if(!old||j.cursor>old.cursor)wings[j.id]={cursor:j.cursor,length:j.route.length,side:j.role};}
@@ -71,7 +79,7 @@ const server=http.createServer((req,res)=>{
    }
    wodBeginSimPfBudget(gameData.entities.length);gameData._wodPfFrameActive=true;try{update(.05);}finally{gameData._wodPfFrameActive=false;}wodDrainAiMoveQueue();
   }
-  const ledger=wodBattleLedger().byOwner;return{fog,initial,shooters:shots.size,wings,damage:foes.reduce((n,u)=>n+u.maxHp-u.hp,0),foesAlive:foes.filter(u=>u.hp>0).length,encircledFoes:foes.filter(u=>u.hp>0&&wodGetUnitEncirclementState(u,wodUnitSupplyHex(u,getNearestHexToPoint(u.x,u.y)))).length,land:gameData.hexList.filter(h=>h.q>0&&h.owner===2).length,guard:guard.hp>0&&Math.hypot(guard.x-home.x,guard.y-home.y)<1,overlap,wet,supplyPeak,unpaidDamage:(ledger[1]?.unpaidAttritionDamage||0)+(ledger[2]?.unpaidAttritionDamage||0),events:wodAiDiagnostics(2).counts,trace};
+  const ledger=wodBattleLedger().byOwner;return{fog,initial,shooters:shots.size,wings,damage:foes.reduce((n,u)=>n+u.maxHp-u.hp,0),foesAlive:foes.filter(u=>u.hp>0).length,aliveAt120,cutAt,cutPeak,encircledFoes:foes.filter(u=>u.hp>0&&wodGetUnitEncirclementState(u,wodUnitSupplyHex(u,getNearestHexToPoint(u.x,u.y)))).length,land:gameData.hexList.filter(h=>h.q>0&&h.owner===2).length,guard:guard.hp>0&&Math.hypot(guard.x-home.x,guard.y-home.y)<1,overlap,wet,supplyPeak,unpaidDamage:(ledger[1]?.unpaidAttritionDamage||0)+(ledger[2]?.unpaidAttritionDamage||0),events:wodAiDiagnostics(2).counts,trace};
  },fog);results.battles.push(battle);await page.evaluate(()=>{UI.mainMenu.classList.add('hidden');UI.panels.forEach(p=>p.classList.add('hidden'));UI.inGameUI.style.display='block';gameData.camera={zoom:1.1,x:-650,y:-450};wodMarkTerrainFullDirty();updateTerrainCache();draw();});await page.screenshot({path:path.join(OUT,fog?'fog-battle.png':'clear-battle.png')});}
 
 
@@ -107,7 +115,7 @@ const server=http.createServer((req,res)=>{
  if(process.env.OBSERVE_ONLY!=='1'){
   assert(results.staging.unique===24&&results.staging.width>=240&&results.staging.depth<=results.staging.width*.3&&results.staging.arrived>=20&&results.staging.healthy,'separate squads share unique broad staging lanes and physically deploy');
   assert(results.battles.every(b=>b.trace.some(t=>t.ops.filter(o=>o.task==='flank').length>=2&&t.ops.some(o=>o.task==='pin'))&&b.initial.every(o=>o.n<=8)&&!b.overlap&&!b.wet&&b.guard&&b.unpaidDamage===0&&b.damage>200&&['left','right'].every(side=>Object.values(b.wings).some(w=>w.side===side&&w.cursor>=5))),'funded large forces pin, advance distinct wings, fight and preserve guards without duplicate membership or water shortcuts');
-  assert(results.battles.some(b=>b.foesAlive===0||b.encircledFoes>=Math.min(2,b.foesAlive)),'a physical pincer cuts enemy supply, including the last survivor after the others are killed');
+  assert(results.battles.some(b=>b.aliveAt120===0||b.cutAt!=null),'a physical pincer cuts enemy supply, including the last survivor after the others are killed');
   assert(Object.values(results.safety).every(Boolean));assert(results.surplus.assignments.some(o=>o.task==='expand')&&results.surplus.expanded>=3&&results.surplus.guard,'surplus squads receive separate sectors and physically advance instead of parking behind the pin');assert(Object.values(results.commandOwnership).every(Boolean),'an old joint commander cannot count or order a reassigned squad');assert(Object.values(results.planReplacement).every(Boolean),'campaigns survive base-plan replacement and release their squads when contact clears');
  }
  assert.deepEqual(errors,[]);

@@ -486,7 +486,7 @@ function wodAiNavalWave(owner,goal,candidates,committed=[],pending=[]) {
     let intents=gameData._aiNavalIntents;
     if(intents?.hexes!==gameData.hexes)intents=gameData._aiNavalIntents={hexes:gameData.hexes,owners:{}};
     const now=wodAiOperationTime(),intent=intents.owners[owner];
-    const funding=pending.some(j=>['harbor','transport','supply'].includes(j.mode));
+    const funding=pending.some(j=>['harbor','dock','transport','supply'].includes(j.mode));
     if(intent?.goal===goal.id&&funding)intent.until=now+180000;
     const reserved=intent?.goal===goal.id&&intent.until>now?ordinary.filter(u=>intent.troops.includes(u.uid)):[];
     for(const u of reserved)fixed.add(u);
@@ -515,7 +515,7 @@ function wodAiMarineArmy(owner,cities) {
 function wodAiExpeditionDemand(owner,cities,army,pending=[]) {
     const now=wodAiOperationTime(),hr=gameData.hexRadius||20;
     let cache=gameData._aiExpeditionBudget;if(cache?.hexes!==gameData.hexes)cache=gameData._aiExpeditionBudget={hexes:gameData.hexes,owners:{}};
-    const stamp=Math.floor(now/1500)+':'+army.length+':'+pending.length+':'+cities.map(c=>c.id+Number(c.hasHarbor)+Number(c.hasFactory)).join(',');
+    const stamp=Math.floor(now/1500)+':'+army.length+':'+pending.length+':'+cities.map(c=>c.id+Number(c.hasHarbor)+Number(c.hasFactory)).join(',')+':'+(gameData.docks||[]).length;
     const prior=cache.owners[owner];if(prior?.stamp===stamp)return prior;
     const profile=wodAiCommander(owner),known=wodAiThreats(owner),ownRegions=cities.map(c=>wodTransportLandingRegion({type:'light',owner},c)).filter(Boolean);
     const coastalObjectives=wodAiNavalAssaultTargets(owner);
@@ -527,12 +527,12 @@ function wodAiExpeditionDemand(owner,cities,army,pending=[]) {
         Math.min(...cities.map(c=>Math.hypot(c.x-a.x,c.y-a.y)))-Math.min(...cities.map(c=>Math.hypot(c.x-b.x,c.y-b.y))));
     const goal=oldGoal||targets[0],region=goal&&wodTransportLandingRegion({type:'light',owner},goal);
     const source=cities.slice().sort((a,b)=>Number(cityHasWaterNeighbor(b)&&wodAiHarborUseful(b,owner))-Number(cityHasWaterNeighbor(a)&&wodAiHarborUseful(a,owner))||
-        Number(!!b.hasHarbor)-Number(!!a.hasHarbor)||(goal?Math.hypot(a.x-goal.x,a.y-goal.y)-Math.hypot(b.x-goal.x,b.y-goal.y):0))[0];
+        Number(wodTownHasYard(b,owner))-Number(wodTownHasYard(a,owner))||(goal?Math.hypot(a.x-goal.x,a.y-goal.y)-Math.hypot(b.x-goal.x,b.y-goal.y):0))[0];
     const embarkation=old?.rendezvous||army.find(u=>u.type==='transport'&&(u.cargo||u.pickupUid))||
         (source&&cityHasWaterNeighbor(source)?source:null)||army.find(u=>u.type==='transport')||army.find(u=>u.type==='marine')||source;
     const sea=wodAiSeaRegionFrom(owner,embarkation,goal||source),sourceRegion=source&&wodTransportLandingRegion({type:'light',owner},source);
     const localNaval=army.filter(u=>!wodIsNavalUnit(u)||sea?.has(getHexKey(getNearestHexToPoint(u.x,u.y))));
-    const localPending=pending.filter(j=>!wodIsNavalType(j.mode)||cities.some(c=>c.q===j.cq&&c.r===j.cr&&wodAiCityOnSea(c,sea)));
+    const localPending=pending.filter(j=>!wodIsNavalType(j.mode)||cities.some(c=>c.q===j.cq&&c.r===j.cr&&wodAiCityOnSea(c,sea))||(gameData.docks||[]).some(d=>d.q===j.cq&&d.r===j.cr&&wodAiDockOnSea(d,sea)));
     const localMarine=u=>sourceRegion?.has(getHexKey(getNearestHexToPoint(u.x,u.y)))||region?.has(getHexKey(getNearestHexToPoint(u.x,u.y)))||sea?.has(getHexKey(getNearestHexToPoint(u.x,u.y)));
     const passengers=army.filter(u=>u.type==='transport'&&u.cargo).map(t=>t.cargo);
     const ready=[...army,...passengers].filter(u=>(isLandArmyUnit(u)||u.type==='marine')&&u.hp>u.maxHp*.6&&!u._medicalRecovering&&!u.retreating&&!u.moraleBroken&&!u._navalEvacuating);
@@ -558,7 +558,7 @@ function wodAiExpeditionDemand(owner,cities,army,pending=[]) {
         protectedSupply+=clusters.length;
     }
     const seas=wodAiSeaThreats(owner).filter(u=>sea?.has(getHexKey(getNearestHexToPoint(u.x,u.y)))&&(!goal||Math.hypot(u.x-goal.x,u.y-goal.y)<hr*30));
-    const seaPower=seas.reduce((n,u)=>n+wodAiUnitCombatPower(u),0),shipPower=wodAiUnitCombatPower({type:'ship',owner,hp:300,damage:14,attackCooldown:2.4,morale:100,x:goal?.x||0,y:goal?.y||0},{type:'water'});
+    const seaPower=seas.reduce((n,u)=>n+wodAiUnitCombatPower(u),0),shipPower=wodAiUnitCombatPower({type:'ship',owner,hp:WOD_SHIP_HP,damage:WOD_SHIP_DAMAGE,attackCooldown:2.4,morale:100,x:goal?.x||0,y:goal?.y||0},{type:'water'});
     const coastThreats=defenders.filter(e=>getHexesInRadius(getNearestHexToPoint(e.x,e.y).q,getNearestHexToPoint(e.x,e.y).r,5)
         .some(p=>{const h=gameData.hexes[p.q+','+p.r];return wodIsOpenWaterHex(h)&&Math.hypot(h.x-e.x,h.y-e.y)<80+hr;}));
     const canBombard=coastThreats.length>0,ourPower=wave.reduce((n,u)=>n+wodAiUnitCombatPower(u),0);
@@ -1085,13 +1085,14 @@ function wodAiChooseNavalMission(owner, transports, candidates, targets, supplyS
         goal=remainingTown;captured=false;old.progressAt=now;
         wodAiRecord(owner,'naval-followthrough',{job:old.id,goal:goal.id});
     }
-    if(old&&captured&&cargo.length){
+    // (a passenger that cannot get ashore holds the fleet on a captured shore for 25 seconds at most, then rides on to the next target)
+    if(old&&captured&&cargo.length&&now-(old.handoffAt??now)<25000){
         old.handoffAt??=now;
         old.phase='handoff';old.reason='finish-disembarking';old.canEmbark=false;old.canSail=true;old.checkedAt=now;
         for(const t of fleet.filter(t=>t.cargo)){t._aiFleetId=old.id;t.ferryGoal={x:goal.x,y:goal.y};if(!t.unloadHexKey||!t.target)wodOrderUnloadTransport(t,t.ferryGoal);}
         return old;
     }
-    if(old&&captured&&!cargo.length){
+    if(old&&captured&&(!cargo.length||now-old.handoffAt>=25000)){
         old.phase='complete';old.canSail=false;old.canEmbark=false;
         wodAiRecord(owner,'naval-complete',{job:old.id,goal:goal.id});
         for(const u of gameData.entities.filter(u=>u.owner===owner)){
@@ -1109,7 +1110,7 @@ function wodAiChooseNavalMission(owner, transports, candidates, targets, supplyS
     // physical ownership and sea connection determine whether it is still live.
     const stillHostile=goal&&(unfinishedTown||actualGoal&&wodIsHostileOwner(actualGoal.owner,owner)||unexplored&&landed.some(u=>oldRegion.has(getHexKey(getNearestHexToPoint(u.x,u.y)))));
     const movement=old&&wodAiNavalMovementProgress(owner,old),budget=gameData._aiEconomyPlans?.[owner]?.reservation;
-    const funding=old&&now-old.at<600000&&((gameData.constructionJobs||[]).some(j=>j.owner===owner&&['harbor','transport','supply','ship','marine'].includes(j.mode))||
+    const funding=old&&now-old.at<600000&&((gameData.constructionJobs||[]).some(j=>j.owner===owner&&['harbor','dock','transport','supply','ship','marine'].includes(j.mode))||
         budget&&['transport','supply','ship','marine'].includes(budget.type)&&now-(budget.progressAt??budget.since)*1000<30000);
     const lastProgress=Math.max(old?.progressAt??old?.at??now,movement?.at??0);
     const stalled=old&&old.phase==='prepare'&&old.reason!=='embark'&&now-lastProgress>45000&&!funding;
@@ -1172,7 +1173,7 @@ function wodAiChooseNavalMission(owner, transports, candidates, targets, supplyS
     const seaDoubt=wodOpsTune(owner).picket===0?seaEnemies.length:seaEnemies.reduce((n,e)=>n+(e._intelConfidence??1),0)>=.5;
     // Escorts that cannot come are not waited for: with no harbour of ours on this sea no warship can be built, and
     // after two minutes of waiting the crossing goes ahead at the risk it carries.
-    const canBuildEscorts=gameData.cities.some(c=>c.owner===owner&&c.hasHarbor&&wodAiCityOnSea(c,sea));
+    const canBuildEscorts=wodOwnerHasAdmiralty(owner)&&wodOwnerDocks(owner).some(d=>wodAiDockOnSea(d,sea));
     // (the wait is counted from the first time this mission had to wait for escorts, and kept for its whole life)
     const escortSince=continuing?old.escortWaitSince??null:null,escortWait=escortSince!=null?now-escortSince:0;
     const giveUpEscort=wodOpsTune(owner).escortWait!==0&&(!canBuildEscorts||escortWait>120000);

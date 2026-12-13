@@ -4,11 +4,15 @@
 // another; over 400 days none ever asks for something locked (an era not owned, a mission not unlocked, a store mission or
 // campaign stage not bought), and once one is unlocked it turns up.
 // Doing: a won battle that meets a quest completes it once (its gold paid once), keeps the best score of the day (faster,
-// more enemy regiments destroyed, fewer lost: higher), and a surrender, a loss or the tutorial never counts; a "win on
+// more enemy units destroyed, fewer lost: higher), and a surrender, a loss or the tutorial never counts; a "win on
 // several difficulties" quest counts each one. The state survives a reload.
 // Leaderboard: scores go to the relay, the menu banner on the left shows the day's top score and the top five with your
 // place, Full leaderboard lists them all; the relay keeps three quests a day per player and refuses a score for another
-// day. Play opens the battle a quest needs, set up for it. The banner fits a phone screen too.
+// day. How scores work opens the rules, and the banner names the day's prize. When a day ends while the relay is off, its
+// restart pays the day's top player 100 gold (handed to their game when it signs in), once, and nobody else.
+// The week: the banner lists Monday to Sunday with each day's winner (today's leader "so far") and who leads the week,
+// and last week's champion (seeded here, so a Monday run gives no second prize) is congratulated above it.
+// Play opens the battle a quest needs, set up for it. The banner fits a phone screen too.
 // Usage: node scripts/verify-daily-quests.js
 const H = require('./lib/harness');
 const http = require('http'), fs = require('fs'), path = require('path'), assert = require('assert/strict'), { fork } = require('child_process');
@@ -16,8 +20,9 @@ const ROOT = path.resolve(__dirname, '..'), OUT = path.join(ROOT, 'output/daily-
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const dataDir = fs.mkdtempSync(path.join(OUT, 'relay-')); let relay, relayPort, relayLog = '';
 const harness = path.join(OUT, 'relay.cjs'); fs.writeFileSync(harness, `require(${JSON.stringify(path.join(ROOT, 'server/index.js'))});`);
-async function startRelay() {
-    const probe = http.createServer(); await new Promise(r => probe.listen(0, '127.0.0.1', r)); relayPort = probe.address().port; await new Promise(r => probe.close(r));
+async function startRelay(port) {
+    if(port) relayPort = port;
+    else { const probe = http.createServer(); await new Promise(r => probe.listen(0, '127.0.0.1', r)); relayPort = probe.address().port; await new Promise(r => probe.close(r)); }
     relay = fork(harness, [], { cwd: ROOT, env: { ...process.env, PORT: String(relayPort), DATABASE_URL: '', STEAM_PURCHASES_ENABLED: '0', WOD_MIN_MATCH_SECONDS: '0', WOD_DATA_DIR: dataDir }, stdio: ['ignore', 'pipe', 'pipe', 'ipc'] });
     relay.stdout.on('data', b => relayLog += b); relay.stderr.on('data', b => relayLog += b);
     for(let i = 0; i < 100; i++) { try { if((await fetch('http://127.0.0.1:' + relayPort + '/health')).ok) { await sleep(300); return; } } catch(_) {} await sleep(50); }
@@ -100,6 +105,7 @@ const server = H.createStaticServer({ rewrite: (p, b) => p === '/index.html' ? H
             return { quests: [...box.querySelectorAll('.wod-quest')].map(li => ({ text: li.querySelector('.wod-quest-text').textContent, done: li.classList.contains('wod-quest--done') })),
                 top: (box.querySelector('.wod-quests-top strong') || {}).textContent, topName: (box.querySelector('.wod-quests-top-name') || {}).textContent,
                 rows: [...box.querySelectorAll('.wod-quests-rows li')].map(li => li.textContent), me: (box.querySelector('.wod-quests-me') || {}).textContent,
+                week: [...box.querySelectorAll('.wod-quests-week li')].map(li => li.className + ': ' + li.textContent), champ: (box.querySelector('.wod-quests-champ') || {}).textContent || '',
                 left: r.left < 40 && r.right <= menu.left, inView: r.bottom <= innerHeight + 1, total: wodProgress.dailyQuests.quests.reduce((n, q) => n + (wodProgress.dailyQuests.best[q.id] || 0), 0) };
         });
         await A.page.screenshot({ path: path.join(OUT, 'menu-banner.png') });
@@ -107,13 +113,48 @@ const server = H.createStaticServer({ rewrite: (p, b) => p === '/index.html' ? H
         res.full = await A.page.evaluate(() => [...document.querySelectorAll('#wodQuestBoardDlg .wod-quests-rows li')].map(li => li.textContent));
         await A.page.screenshot({ path: path.join(OUT, 'full-board.png') });
         await A.page.evaluate(() => document.querySelector('#wodQuestBoardDlg [data-quest-close]').click());
+        // ---- How scores work: the rules in a popup; the prize under the leaderboard's heading
+        await A.page.evaluate(() => document.querySelector('#wodQuests [data-quest-help]').click()); await sleep(400);
+        await A.page.screenshot({ path: path.join(OUT, 'how-scores-work.png') });
+        res.help = await A.page.evaluate(() => {
+            const dlg = document.getElementById('wodQuestHelpDlg'), shown = !!dlg && !dlg.classList.contains('hidden') && dlg.getBoundingClientRect().height > 0;
+            const rules = dlg ? [...dlg.querySelectorAll('.wod-quests-rules li')].map(li => li.textContent) : [];
+            if(dlg) dlg.querySelector('[data-quest-close]').click();
+            return { shown, rules, closed: !!dlg && dlg.classList.contains('hidden'), prize: (document.querySelector('#wodQuests .wod-quests-prize:not(.wod-quests-week-prize)') || {}).textContent || '',
+                weekPrize: (document.querySelector('#wodQuests .wod-quests-week-prize') || {}).textContent || '',
+                fullPrize: (document.querySelector('#wodQuestBoardDlg .wod-quests-prize') || {}).textContent || '', fullRules: document.querySelectorAll('#wodQuestBoardDlg .wod-quests-rules li').length };
+        });
         // ---- the relay: three quests a day, today only
         res.relay = await A.page.evaluate(async () => { const d = wodQuestDay();
             WodMultiplayer.sendQuestScore(d, 'q1_extra_one', 9000); WodMultiplayer.sendQuestScore('2001-01-01', 'q1_normal_normal', 40000);
             await new Promise(r => setTimeout(r, 1200)); return { mine: wodQuestBoard.me && wodQuestBoard.me.quests, total: wodQuestBoard.me && wodQuestBoard.me.total }; });
+        // ---- the day ends while the relay is off: its restart pays the day's top player (Quest Ada) 100 gold when their game signs in
+        await A.context.addInitScript(() => window.addEventListener('wod-mp-QuestPrize', ev => { (window.__questPrizes = window.__questPrizes || []).push(ev.detail); window.__questPrize = ev.detail; setTimeout(() => { window.__questPrizeToast = (document.querySelector('.wod-toast-note') || {}).textContent || ''; }, 0); }));
+        res.goldBefore = await A.page.evaluate(() => gameData.gold);
+        await sleep(2500); const stopped = new Promise(r => relay.once('exit', r)); relay.kill(); await stopped;
+        const dataFile = path.join(dataDir, 'player-profiles.json'), saved = JSON.parse(fs.readFileSync(dataFile, 'utf8'));
+        const today = new Date().toISOString().slice(0, 10), yesterday = new Date(Date.now() - 864e5).toISOString().slice(0, 10);
+        for(const p of Object.values(saved.profiles)) if(p.dailyQuest && p.dailyQuest.day === today) p.dailyQuest.day = yesterday;
+        // (last week's champion: Quest Bo, paid. On a Monday this also keeps the relay from giving Quest Ada the week just ended)
+        const dow = (new Date(today + 'T00:00:00Z').getUTCDay() + 6) % 7, lastMonday = new Date(Date.parse(today + 'T00:00:00Z') - (dow + 7) * 864e5).toISOString().slice(0, 10);
+        const bo = Object.values(saved.profiles).find(p => p.profile.mpDisplayName === 'Quest Bo');
+        bo.questPrizes = [{ day: lastMonday, gold: 100, paid: true, at: Date.now() - 864e5, week: true, wins: 3 }];
+        res.monday = dow === 0; res.lastMonday = lastMonday;
+        fs.writeFileSync(dataFile, JSON.stringify(saved));
+        await startRelay(relayPort);
         // ---- kept over a reload; Play opens the battle set up
         await A.page.reload(); await A.page.waitForFunction(() => typeof wodProgress === 'object' && gameState === 'MENU' && wodQuestsToday() && !window._wodBootBusy && !window._wodMenuBootstrapBusy, null, { timeout: 90000 });
         res.reload = await A.page.evaluate(() => ({ done: Object.keys(wodProgress.dailyQuests.done).sort(), ids: wodProgress.dailyQuests.quests.map(q => q.id) }));
+        await A.page.waitForFunction(() => window.__questPrize, null, { timeout: 30000 }).catch(() => {}); await sleep(500);
+        await A.page.waitForFunction(() => wodQuestBoard.week && wodQuestBoard.week.champion && document.querySelector('#wodQuests .wod-quests-champ'), null, { timeout: 30000 }).catch(() => {});
+        res.week = await A.page.evaluate(() => { const box = document.getElementById('wodQuests');
+            return { rows: [...box.querySelectorAll('.wod-quests-week li')].map(li => li.className + ': ' + li.textContent), champ: (box.querySelector('.wod-quests-champ') || {}).textContent || '',
+                lead: (box.querySelector('.wod-quests-week-lead') || {}).textContent || '', inView: box.getBoundingClientRect().bottom <= innerHeight + 1,
+                mine: (() => { const el = document.createElement('div'); el.innerHTML = wodQuestsWeekHtml({ days: wodQuestBoard.week.days, champion: { name: 'Quest Ada', wins: 1, gold: 100, me: true }, leader: { name: 'Quest Ada', wins: 2, me: true } }); return el.textContent; })() }; });
+        await A.page.screenshot({ path: path.join(OUT, 'menu-week.png') });
+        res.prize = await A.page.evaluate(() => ({ all: window.__questPrizes || [], detail: window.__questPrize || null, toast: window.__questPrizeToast || '', gold: gameData.gold }));
+        res.prizeSaved = Object.values(JSON.parse(fs.readFileSync(dataFile, 'utf8')).profiles).filter(p => (p.questPrizes || []).length).map(p => ({ name: p.profile.mpDisplayName, prizes: p.questPrizes.map(o => [o.day, o.gold, o.paid]) }));
+        res.yesterday = yesterday;
         res.play = await A.page.evaluate(async () => {
             const s = wodProgress.dailyQuests; s.quests[2] = { id: 'q3_large_hard', key: 'large_hard', tier: 3, gold: 150 };
             try { wodDismissChangelogPopup(); } catch(_) {}
@@ -148,6 +189,19 @@ const server = H.createStaticServer({ rewrite: (p, b) => p === '/index.html' ? H
     assert.ok(res.full.length === 2, 'Full leaderboard lists everyone who scored today');
     assert.ok(res.relay.mine && Object.keys(res.relay.mine).length === 3 && !('q1_extra_one' in res.relay.mine) && res.relay.total === b.total, 'the relay keeps three quests a day and no score for another day: ' + JSON.stringify(res.relay));
     assert.deepEqual(res.reload.done, ['q1_normal_normal', 'q2_kills_12', 'q3_every_diff_easy'], 'kept over a reload');
+    assert.ok(res.help.shown && res.help.closed && res.help.rules.length === 9 && /enemy unit you destroy adds 50/.test(res.help.rules.join(' ')) && /wins 100 gold/.test(res.help.rules[7]) && /Monday to Sunday.*most days wins another 100 gold/.test(res.help.rules[8]), 'How scores work opens the rules in a popup: ' + JSON.stringify(res.help));
+    assert.ok(/when the day ends wins 100 gold/.test(res.help.prize) && /Most days on top by Sunday wins 100 gold/.test(res.help.weekPrize) && /wins 100 gold/.test(res.help.fullPrize) && res.help.fullRules === 9, 'the banner and the full leaderboard name the day\'s prize, and the full leaderboard lists the rules: ' + JSON.stringify(res.help));
+    const wk = res.banner.week, todayRow = wk.find(r => /^today/.test(r));
+    assert.ok(wk.length === 7 && todayRow && /Quest Ada/.test(todayRow) && /so far/.test(todayRow) && /^today me/.test(todayRow) && !res.banner.champ, 'the banner lists the week, today\'s leader so far, and no champion before any week has ended: ' + JSON.stringify(res.banner));
+    const yRow = res.week.rows.find(r => /^done/.test(r) && /Quest Ada/.test(r));
+    assert.ok(res.week.rows.length === 7 && /Congratulations to Quest Bo!/.test(res.week.champ) && /top score on 3 days\. They won 100 gold/.test(res.week.champ) && res.week.inView, 'last week\'s champion is congratulated above the week: ' + JSON.stringify(res.week));
+    if(res.monday) assert.ok(!yRow && !res.week.lead, 'on a Monday the week starts empty: ' + JSON.stringify(res.week));
+    else assert.ok(yRow && /me/.test(yRow) && res.week.lead === 'You lead with 1 day', 'yesterday\'s winner is on the week, leading it: ' + JSON.stringify(res.week));
+    assert.ok(/Congratulations, you are last week's champion!/.test(res.week.mine) && /top score on 1 day and won 100 gold/.test(res.week.mine) && /You lead with 2 days/.test(res.week.mine), 'the champion\'s own banner: ' + res.week.mine);
+    assert.ok(res.prize.all.length === 1 && !res.prize.all[0].week, 'only the day\'s prize is paid, the week was won already: ' + JSON.stringify(res.prize.all));
+    assert.ok(res.prize.detail && res.prize.detail.gold === 100 && res.prize.detail.count === 1 && res.prize.gold === res.goldBefore + 100, 'the day\'s top player is paid 100 gold when their game signs in: ' + JSON.stringify([res.goldBefore, res.prize]));
+    assert.ok(/top of the daily quest leaderboard\. You won 100 gold/.test(res.prize.toast), 'and told so: ' + res.prize.toast);
+    assert.deepEqual(res.prizeSaved, [{ name: 'Quest Ada', prizes: [[res.yesterday, 100, true]] }, { name: 'Quest Bo', prizes: [[res.lastMonday, 100, true]] }], 'only the top player wins, once, and the relay keeps it as paid (and last week\'s champion)');
     assert.deepEqual(res.play, { panel: true, diff: 'hard', size: '80', ai: '3' }, 'Play opens the battle set up for the quest');
     assert.ok(res.phone.fits && res.phone.page && res.phone.below, 'on a phone the banner sits under the menu and fits: ' + JSON.stringify(res.phone));
     assert.equal(errors.length, 0, errors.join('\n'));

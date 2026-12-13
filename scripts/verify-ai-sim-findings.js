@@ -25,7 +25,10 @@ results.missionOwnership=await page.evaluate(()=>{
  let stayed=0;
  for(let i=0;i<30;i++){gameData._aiEconomyClock=i*.5;const t={id:'screen-'+i,kind:i%2?'territory':'corridor',coverageRequired:true,predictive:true,closureSeconds:90,withdrawSeconds:15,atRisk:4,holdHex:h(-3),contactPoint:h(0),members:[u.uid]};
  gameData._aiDefenseByOwner[2]={hexes:gameData.hexes,jobs:[t],unitJob:{[u.uid]:t.id}};if(wodAiGetUnitTaskJob(u)?.frontOperation===op)stayed++;}
- const counter={id:'town-emergency',kind:'counter',city:gameData.cities.find(c=>c.owner===2),holdHex:h(-24),members:[u.uid]};gameData._aiDefenseByOwner[2]={hexes:gameData.hexes,jobs:[counter],unitJob:{[u.uid]:counter.id}};
+ // 2026-12-08: a town counter only recalls a committed offensive within 26 hex radii (wodAiFrontCritical, js/ai/fronts.js:
+ // "not authority to recall an unrelated offensive from the other side of the country"). Home at q=-24 sits ~29 radii
+ // from the front, so the emergency is staged at a town ~14 radii behind the front instead.
+ const depot=town(-12,0,2,'Depot'),counter={id:'town-emergency',kind:'counter',city:depot,holdHex:h(-12),members:[u.uid]};gameData._aiDefenseByOwner[2]={hexes:gameData.hexes,jobs:[counter],unitJob:{[u.uid]:counter.id}};
  const emergency=wodAiGetUnitTaskJob(u)===counter;delete gameData._aiDefenseByOwner[2];const resumes=wodAiGetUnitTaskJob(u)?.frontOperation===op;
  return{stayed,emergency,resumes,distantCut:wodAiCorridorUrgent({predictive:true,closureSeconds:90,withdrawSeconds:20,atRisk:6}),imminentCut:wodAiCorridorUrgent({predictive:true,closureSeconds:12,withdrawSeconds:20,atRisk:6})};
 });
@@ -33,6 +36,8 @@ assert.equal(results.missionOwnership.stayed,30);assert(results.missionOwnership
 results.procurement=await page.evaluate(()=>{
  world();for(const x of gameData.hexList)if(x.r<-8){x.type='water';x.owner=0;}
  const port=town(-20,-8,2,'Port');port.hasHarbor=true;const enemy=town(20,-8,1,'EnemyPort');enemy.hasHarbor=true;
+ // 2026-12-08: ships train only at docks now (js/trade.js); give each admiralty town its dock as the game does on its first trade step.
+ wodEnsureDocksFromHarbors();
  const home=town(-20,8,2,'Home'),army=Array.from({length:12},(_,i)=>unit(-12-Math.floor(i/6)*2,i%6-3));refresh();
  gameData.aiMoneyByOwner[2]=9000;gameData.aiManpowerByOwner[2]=12000;
  const plan={lastBuilding:-90,lastFort:-90,desired:{light:12,ship:1}},demand={desired:{light:12,ship:1},types:['ship','light'],missing:[],atRisk:false,reinforcements:[],expedition:{goal:enemy,preferred:['ship'],desired:{ship:1}}};gameData._aiEconomyPlans={2:plan};
@@ -40,7 +45,7 @@ results.procurement=await page.evaluate(()=>{
  const queued=wodApplyBuildAtCityForOwner(port,'light',2);gameData._aiEconomyClock=61;
  const duringBusy=wodAiProcurementReserve(2,[port,home],army,gameData.constructionJobs,demand,plan,100);
  const patient=unit(-20,8);patient.hp=50;patient.manpower=500;patient._medicalRecovering=true;refresh();
- gameData.aiManpowerByOwner[2]=9500;const before=patient.hp,mpBefore=wodPlayerMpPool(2),income=getOwnerManpowerIncome(2);
+ gameData.aiManpowerByOwner[2]=getUnitCost('ship').manpower-500; /* (just under the ship the reservation protects; 9,500 while a ship took 10,000) */const before=patient.hp,mpBefore=wodPlayerMpPool(2),income=getOwnerManpowerIncome(2);
  for(let i=0;i<40;i++){gameData._wodSimTick=(gameData._wodSimTick||0)+1;gameData.aiManpowerByOwner[2]+=income*.05;updateUnitHealing(patient,.05);}
  const growing=wodPlayerMpPool(2)>mpBefore,healed=patient.hp>before;
  wodUpdateConstruction(20);gameData.aiMoneyByOwner[2]=9000;gameData.aiManpowerByOwner[2]=12000;

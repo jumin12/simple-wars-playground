@@ -1018,9 +1018,9 @@ function wodRetreatGoRoundHeadway(unit) {
 function wodSteerAroundFriendlyUnits(unit,nx,ny,dt=1/60) {
     const sx=nx-unit.x,sy=ny-unit.y,step=Math.hypot(sx,sy);if(step<.00001)return null;
     const speed=step/Math.max(.001,dt),friends=[],blockers=[],queued=new Set();let hostile=false;
-    // An unarmed boat (a transport or supply ship) has no fight to stay in: it steers round an enemy vessel as it does
-    // round a comrade. Two enemy landing craft that met bow to bow used to stop there for good, each waiting on the other.
-    const unarmedBoat=wodIsNavalUnit(unit)&&!(unit.damage>0);
+    // A transport or supply ship (only a very weak gun) has no fight to stay in: it steers round an enemy vessel as it
+    // does round a comrade. Two enemy landing craft that met bow to bow used to stop there for good, each waiting on the other.
+    const unarmedBoat=wodIsNavalUnit(unit)&&(wodIsSmallBoat(unit)||!(unit.damage>0));
     const clock=gameData._aiEconomyClock||0;
     // (the unit's own position and size, read once: nothing below moves it)
     const ux=unit.x,uy=unit.y,ur=unit.radius||12;
@@ -2737,7 +2737,8 @@ function findPathAroundTerrain(unit, targetHex, startHexOpt, skipBridgeCompose, 
     if(!wodPathTileWalkable(unit, startHex, pathAllowWater) || !wodPathTileWalkable(unit, targetHex, pathAllowWater)) return [];
     if(wodHexKeysEqual(startHex, targetHex)) return [startHex];
     let pfKey = null;
-    if(!skipBridgeCompose) {
+    // (a convoy road is planned once, on the land as it is now: never from the cache, which does not know who holds what)
+    if(!skipBridgeCompose && !unit.convoyPlan) {
         pfKey = (gameData._wodPfVer | 0) + '|' + getHexKey(startHex) + '>' + getHexKey(targetHex) + '|' +
             pathMode + '|' + (unit.type || '') + '|' + (wodOrderIntoWater(unit, targetHex) ? 1 : 0);
         if(gameData._wodPfCache) {
@@ -2781,7 +2782,8 @@ function findPathAroundTerrain(unit, targetHex, startHexOpt, skipBridgeCompose, 
 
     function runPathAst(forbidWater) {
         let useOpenWater = !forbidWater && !wodUnitPrefersLandOnlyPath(unit);
-        let convoyHexExtraCost = (unit.type === 'convoy') ? buildConvoyFrontlineAvoidanceCost(unit) : null;
+        // (a convoy road being planned takes the quickest way, front lines and enemy troops or not: js/resources.js)
+        let convoyHexExtraCost = (unit.type === 'convoy' && (!unit.convoyPlan || unit.convoyPlan === 'safe')) ? buildConvoyFrontlineAvoidanceCost(unit) : null;
         let pathSeaConvoy = unit.type === 'convoy' && unit.convoySeaRoute;
         let pathMarine = unit.type === 'marine';
         // (WOD_OPS.T.deckPrice=0 turns it off) For the computer's troops a bridge link that boards a deck from land costs its
@@ -4566,7 +4568,7 @@ function wodNearestHostileLandHex(fromHex, owner, maxR) {
     }
     return best;
 }
-/** Transports and supply ships carry no guns and do not fight: one within reach of an enemy warship's guns runs for safer
+/** Transports and supply ships carry only a very weak gun (none until 2026-12-09) and keep out of fights: one within reach of an enemy warship's guns runs for safer
  *  water (findNavalRetreatPoint, away from the nearest threats, two to five cells at a time, looked at again each second
  *  while the danger lasts). The computer's vessels run whatever their orders, unless a transport is putting troops ashore
  *  within two cells of its landing; a player's vessel with an order keeps to it. Enemy troops on shore with the vessel in
@@ -4579,8 +4581,8 @@ function wodVesselEvade(unit) {
     const cell=(gameData.hexRadius||20)*1.35,ordered=!!(unit.target||unit.orderTarget),human=wodMpIsHumanOwner(unit.owner);
     let ship=false,shore=false;
     forEachNearbyUnit(gameData.unitSpatialGrid,unit.x,unit.y,cell*10,e=>{
-        if(e===unit||e.hp<=0||!(e.damage>0)||e.boardTransportUid||!wodIsHostileOwner(e.owner,unit.owner)||!wodOwnerCanSee(unit.owner,e))return;
-        if(Math.hypot(e.x-unit.x,e.y-unit.y)>(e.range||50)*wodGeneralStatMultiplier(e)+cell*1.5)return;
+        if(e===unit||e.hp<=0||!(e.damage>0)||wodIsSmallBoat(e)||e.boardTransportUid||!wodIsHostileOwner(e.owner,unit.owner)||!wodOwnerCanSee(unit.owner,e))return;
+        if(Math.hypot(e.x-unit.x,e.y-unit.y)>(e.range||50)+cell*1.5)return;
         if(e.type==='ship')ship=true;else shore=true;
     });
     const landing=!!unit.cargo&&!!unit.orderTarget&&Math.hypot(unit.orderTarget.x-unit.x,unit.orderTarget.y-unit.y)<cell*2;
@@ -4662,7 +4664,7 @@ function wodFindSafeRetreatPath(unit,goal) {
     if(!start)return [];
     const enemies=gameData.entities.filter(e=>e!==unit&&e.hp>0&&e.damage>0&&!e.boardTransportUid&&wodIsHostileOwner(e.owner,unit.owner)&&wodOwnerCanSee(unit.owner,e)&&
         Math.hypot(e.x-unit.x,e.y-unit.y)<Math.hypot(goal.x-unit.x,goal.y-unit.y)+hr*10)
-        .map(e=>({x:e.x,y:e.y,range:(e.range||50)*wodGeneralStatMultiplier(e),body:(e.radius||12)+(unit.radius||12)+2,power:Math.max(.25,(e.damage||1)/(e.attackCooldown||2)/4)}));
+        .map(e=>({x:e.x,y:e.y,range:(e.range||50),body:(e.radius||12)+(unit.radius||12)+2,power:Math.max(.25,(e.damage||1)/(e.attackCooldown||2)/4)}));
     if(!enemies.length)return null;
     const waterStart=wodUnitStandingOnOpenWater(unit)||unit.type==='marine'&&isWaterHex(start),allowWater=waterStart||unit.type==='marine';
     const points=new Map(),risk=new Map(),key=getHexKey;
@@ -4704,7 +4706,7 @@ function wodFindEmergencyRetreatPoint(unit,minCells=2) {
     const point=h=>h===start?unit:isBridgeHex(h)?wodBridgeDeckPointForHex(h,bridgeAtHex(h),null,null):h;
     const safeLeg=(a,b)=>!threats.some(e=>{
         const dx=b.x-a.x,dy=b.y-a.y,t=Math.max(0,Math.min(1,((e.x-a.x)*dx+(e.y-a.y)*dy)/(dx*dx+dy*dy||1)));
-        const danger=(e.range||50)*wodGeneralStatMultiplier(e)+hr*2;
+        const danger=(e.range||50)+hr*2;
         return Math.hypot(a.x+dx*t-e.x,a.y+dy*t-e.y)<Math.min(Math.hypot(unit.x-e.x,unit.y-e.y),danger)-hr*.25;
     });
     const queue=[{h:start,steps:0}],seen=new Set([getHexKey(start)]),limit=waterStart?14:4;
@@ -4729,7 +4731,7 @@ function wodFindEmergencyRetreatPoint(unit,minCells=2) {
             // Every leg must escape actual visible troops. A political
             // frontier behind the unit must not send it into the enemy
             // standing at the other bridge exit.
-            if(threats.some(e=>Math.hypot(n.x-e.x,n.y-e.y)<Math.min(Math.hypot(unit.x-e.x,unit.y-e.y),(e.range||50)*wodGeneralStatMultiplier(e)+hr*2)-hr*.35))continue;
+            if(threats.some(e=>Math.hypot(n.x-e.x,n.y-e.y)<Math.min(Math.hypot(unit.x-e.x,unit.y-e.y),(e.range||50)+hr*2)-hr*.35))continue;
             if(!safeLeg(spot,point(n)))continue;
             const wet=isWaterHex(n)&&!isBridgeHex(n);
             if(wet?!waterStart||!isWaterHex(h):!isBridgeHex(n)&&!wodIsFriendlyOwner(n.owner,unit.owner)&&

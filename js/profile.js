@@ -72,6 +72,8 @@ function wodProfileNameClose(name) {
     dlg.setAttribute('aria-hidden', 'true');
     const r = dlg._resolve; dlg._resolve = null; dlg._busy = false;
     wodProfileSyncMenuChip();
+    // (a new player chose their name: a step the admin's play stats follow, js/play-stats.js)
+    if(dlg._mode === 'first' && name && r && typeof wodPlayStat === 'function') wodPlayStat('named');
     if(r) r(name || null);
 }
 /** Keeps the name: online the relay checks it is free first; offline it is kept and checked when the game connects. */
@@ -117,7 +119,7 @@ async function wodProfileNameSubmit() {
     const fld = dlg.querySelector('#wodWelcomeNameFld'), msg = dlg.querySelector('#wodWelcomeNameMsg'), ok = dlg.querySelector('#wodWelcomeNameOk');
     const name = String(fld.value || '').replace(/[\u0000-\u001f\u007f\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff]/g, '').replace(/\s+/g, ' ').trim();
     if(name.length < 3) { msg.textContent = 'Use at least three letters.'; fld.focus(); return; }
-    if(name.length > 24) { msg.textContent = 'Use at most 24 letters.'; fld.focus(); return; }
+    if(name.length > 24) { msg.textContent = 'Use at most 24 characters.'; fld.focus(); return; }
     if(/^commander \w+$/i.test(name) && name !== wodProfileName()) { msg.textContent = 'Pick a name of your own.'; fld.focus(); return; }
     if((dlg._mode === 'rename' || dlg._mode === 'returning') && name === wodProfileName()) { wodProfileMarkNameConfirmed(); wodProfileNameClose(name); return; }
     dlg._busy = true; ok.disabled = true; msg.textContent = 'Checking the name…';
@@ -358,7 +360,7 @@ function wodProfileRender(p) {
         void wodReplayHas(b.dataset.replayId).then(has => {
             b.disabled = !has || gameState !== 'MENU';
             if(!has) b.title = 'This replay is no longer on this device.';
-            else if(gameState !== 'MENU') b.title = 'Replays play from the main menu.';
+            else if(gameState !== 'MENU') b.title = 'Open replays from the main menu.';
         });
     }
 }

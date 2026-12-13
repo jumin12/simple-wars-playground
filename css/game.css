@@ -118,7 +118,7 @@ body, html {
 #mainMenu .wod-changelog,
 #mainMenu .wod-changelog-popup,
 #mainMenu .wod-quests,
-#mainMenu #wodQuestBoardDlg {
+#mainMenu .wod-quest-dlg {
     pointer-events: auto;
 }
 #mainMenu .main-menu-land-wrap {
@@ -280,7 +280,33 @@ body, html {
     color: #cfd9e2; font: 600 12px "Segoe UI", Arial, sans-serif; cursor: pointer;
 }
 .wod-quests-actions button:hover { border-color: #f4c84a; color: #fff3cf; }
-#wodQuestBoardDlg.hidden { display: none; }
+.wod-quest-dlg.hidden { display: none; }
+/* (the day's prize for the top player, under the leaderboard's heading) */
+.wod-quests-prize { margin: 0 0 6px; font-size: 12px; color: #f5d779; line-height: 1.35; }
+.wod-quests-rules { margin: 0; padding: 0 0 0 18px; display: flex; flex-direction: column; gap: 6px; font-size: 14px; line-height: 1.45; color: #cfd9e2; }
+.wod-quests-rules li.prize { color: #f5d779; }
+/* (the week: last week's champion, kept all week, and each day's winner Monday to Sunday) */
+.wod-quests-champ { display: flex; align-items: flex-start; gap: 8px; margin: 0 0 8px; padding: 7px 9px; border-radius: 8px; background: linear-gradient(135deg, rgba(244, 200, 74, 0.2), rgba(244, 200, 74, 0.06)); border: 1px solid rgba(244, 200, 74, 0.45); }
+.wod-quests-champ-icon { font-size: 18px; line-height: 1.2; }
+.wod-quests-champ p { margin: 0; font-size: 12px; line-height: 1.4; color: #e8dcb5; min-width: 0; overflow-wrap: anywhere; }
+.wod-quests-champ strong { display: block; color: #fff3cf; font-size: 13px; }
+.wod-quests-week-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.wod-quests-week-head h3 { margin: 0 0 4px; }
+.wod-quests-week-lead { font-size: 11.5px; color: #f5d779; font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+.wod-quests-week { list-style: none; margin: 0 0 10px; padding: 0; display: flex; flex-direction: column; gap: 1px; }
+.wod-quests-week li { display: grid; grid-template-columns: 40px 1fr auto; gap: 8px; align-items: center; padding: 2px 6px; border-radius: 6px; font-size: 12px; color: #cfd9e2; min-height: 18px; }
+.wod-quests-week .day { color: #8fa3b5; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wod-quests-week .who { display: flex; align-items: baseline; min-width: 0; }
+.wod-quests-week .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wod-quests-week .name.none { color: #6f8293; }
+.wod-quests-week .score { font-variant-numeric: tabular-nums; font-weight: 700; }
+.wod-quests-week li.today { background: rgba(255, 255, 255, 0.05); }
+.wod-quests-week li.today .day { color: #f5d779; }
+.wod-quests-week li.later { opacity: 0.45; }
+.wod-quests-week li.me { background: rgba(244, 200, 74, 0.12); color: #fff3cf; }
+.wod-quests-week-now { margin-left: 6px; font-size: 10.5px; color: #9fb2c2; font-weight: 600; white-space: nowrap; flex-shrink: 0; }
+.wod-quests-rules-head { margin: 14px 0 6px; font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; color: #8fa3b5; }
+.wod-quest-board-full > .wod-quests-prize { font-size: 13px; margin-bottom: 8px; }
 .wod-quest-board-full { padding: 4px 16px 16px; overflow: auto; }
 @media (min-width: 1100px) and (min-height: 680px) {
     #mainMenu .wod-quests {
@@ -288,11 +314,32 @@ body, html {
         top: max(16px, env(safe-area-inset-top, 0px));
         left: max(16px, env(safe-area-inset-left, 0px));
         width: min(320px, calc((100vw - 520px) / 2));
-        max-height: calc(100vh - 32px);
+        /* (clear of the language button in the bottom-left corner: 16px + its 32px + a gap) */
+        max-height: calc(100vh - 16px - 66px);
         margin-top: 0;
         display: flex;
     }
     #mainMenu .wod-quests-body { width: 100%; overflow: auto; }
+}
+@media (min-width: 1100px) and (min-height: 680px) and (max-height: 900px) {
+    /* (a laptop screen: the quests, the week and today's top three fit without scrolling at 1366x768) */
+    #mainMenu .wod-quest { padding: 6px 9px; row-gap: 2px; }
+    #mainMenu .wod-quests-body { gap: 6px; padding: 10px 12px; }
+    #mainMenu .wod-quests-board { padding-top: 6px; }
+    #mainMenu .wod-quests-champ { padding: 5px 8px; margin-bottom: 6px; }
+    #mainMenu .wod-quests-week { margin-bottom: 6px; }
+    #mainMenu .wod-quests-week li { min-height: 0; padding: 1px 6px; font-size: 11.5px; }
+    #mainMenu .wod-quests-board .wod-quests-prize { margin-bottom: 4px; }
+    #mainMenu .wod-quests-board .wod-quests-top { display: none; }
+    #mainMenu .wod-quests-board .wod-quests-rows li:nth-child(n+4) { display: none; }
+    #mainMenu .wod-quests-actions { margin-top: 6px; }
+}
+@media (min-width: 1100px) and (min-height: 680px) and (max-height: 760px) {
+    /* (1280x720: today's top two) */
+    #mainMenu .wod-quests-board .wod-quests-rows li:nth-child(n+3) { display: none; }
+    #mainMenu .wod-quests-week li { padding: 0 6px; line-height: 1.3; }
+    #mainMenu .wod-quests-champ p { line-height: 1.3; }
+    #mainMenu .wod-quest-text { line-height: 1.25; }
 }
 
 .wod-changelog-popup {
@@ -1273,13 +1320,15 @@ body, html {
 .wod-hud-compact-rate.negative { color: #e74c3c; }
 .wod-hud-compact-rate.positive { color: #2ecc71; }
 .top-bar .wod-stats-btn,
-.top-bar .wod-cities-btn {
+.top-bar .wod-cities-btn,
+.top-bar .wod-trade-btn {
     flex-shrink: 0;
     min-width: 64px;
 }
 
 /* Civ5-style city list */
-#citiesMenu {
+#citiesMenu,
+#tradeMenu {
     z-index: 36;
     background: radial-gradient(circle at 50% 18%, rgba(28, 42, 56, 0.94), rgba(6, 10, 16, 0.96));
     justify-content: center;
@@ -1516,7 +1565,8 @@ body, html {
     font-weight: 700;
 }
 @media (max-width: 720px), ((hover: none) and (pointer: coarse)) {
-    #citiesMenu {
+    #citiesMenu,
+    #tradeMenu {
         padding: 0;
         align-items: stretch;
         justify-content: flex-end;
@@ -2246,7 +2296,8 @@ body, html {
         font-size: 12px;
     }
     #inGameUI .top-bar .wod-stats-btn,
-    #inGameUI .top-bar .wod-cities-btn {
+    #inGameUI .top-bar .wod-cities-btn,
+    #inGameUI .top-bar .wod-trade-btn {
         border-radius: 10px;
         background: linear-gradient(180deg, #17324c, #102338);
         border: 1px solid rgba(217, 169, 76, 0.45);
@@ -2256,13 +2307,15 @@ body, html {
         gap: 6px;
     }
     #inGameUI .top-bar .wod-stats-btn .wod-pc-prod-ico,
-    #inGameUI .top-bar .wod-cities-btn .wod-pc-prod-ico {
+    #inGameUI .top-bar .wod-cities-btn .wod-pc-prod-ico,
+    #inGameUI .top-bar .wod-trade-btn .wod-pc-prod-ico {
         width: 14px;
         height: 14px;
         display: inline-flex;
     }
     #inGameUI .top-bar .wod-stats-btn .wod-pc-prod-ico svg,
-    #inGameUI .top-bar .wod-cities-btn .wod-pc-prod-ico svg {
+    #inGameUI .top-bar .wod-cities-btn .wod-pc-prod-ico svg,
+    #inGameUI .top-bar .wod-trade-btn .wod-pc-prod-ico svg {
         width: 14px;
         height: 14px;
         stroke: currentColor;
@@ -3706,6 +3759,60 @@ body, html {
 
 .info-record-item--wide {
     grid-column: 1 / -1;
+}
+
+/* Attack target row: name on the left, Clear target button on the right. */
+.info-record-item--target {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: 10px;
+    row-gap: 2px;
+    align-items: center;
+}
+
+.info-record-item--target > span,
+.info-record-item--target > strong {
+    grid-column: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.info-record-clear {
+    appearance: none;
+    -webkit-appearance: none;
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    min-height: 30px;
+    padding: 5px 11px;
+    border-radius: 8px;
+    border: 1px solid rgba(212, 175, 55, 0.55);
+    background: rgba(16, 31, 47, 0.96);
+    color: #e7bd61;
+    font: inherit;
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    white-space: nowrap;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.info-record-clear:hover {
+    background: rgba(30, 52, 74, 0.98);
+    border-color: rgba(231, 189, 97, 0.85);
+    color: #f3d27f;
+}
+
+.info-record-clear:active {
+    transform: translateY(1px);
+}
+
+.info-record-clear:focus-visible {
+    outline: 2px solid #e7bd61;
+    outline-offset: 2px;
 }
 
 .info-identity {
@@ -6395,27 +6502,135 @@ html, body, * {
 #escMenu:not(.hidden) {
     z-index: 80;
 }
-.wod-toast-note {
+/* Alerts (js/ui.js showNotification): thin coloured banners stacked at the top centre. Red for trouble, green for good
+   news, blue for information, gold for market news. A banner with a place on the map (.is-link) can be clicked. */
+.wod-toast-stack {
     position: absolute;
     top: 100px;
     left: 50%;
     transform: translateX(-50%);
     width: max-content;
-    max-width: min(620px, calc(100vw - 28px));
-    box-sizing: border-box;
-    text-align: center;
-    background-color: rgba(180, 55, 42, 0.96);
-    color: white;
-    padding: 10px 20px;
-    border-radius: 5px;
-    font-weight: bold;
+    max-width: min(640px, calc(100vw - 28px));
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
     z-index: 70;
     pointer-events: none;
 }
-.wod-toast-note[data-tone="success"] { background: #205642f5; border: 1px solid #6ac69b; }
-.wod-toast-note[data-tone="info"] { background: #183747f5; border: 1px solid #79a7bc; }
-#escMenu:not(.hidden) ~ .wod-toast-note,
-body.wod-esc-open .wod-toast-note,
+.wod-toast-note {
+    box-sizing: border-box;
+    max-width: 100%;
+    text-align: center;
+    background: rgba(160, 46, 36, 0.96);
+    border: 1px solid #e58a7c;
+    color: #fff;
+    padding: 8px 18px;
+    border-radius: 6px;
+    font-weight: 700;
+    font-size: 0.95rem;
+    line-height: 1.35;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.32);
+    pointer-events: none;
+    animation: wodToastIn 0.18s ease-out;
+}
+.wod-toast-note[data-tone="success"] { background: rgba(28, 86, 62, 0.96); border-color: #6ac69b; }
+.wod-toast-note[data-tone="info"] { background: rgba(24, 55, 71, 0.96); border-color: #79a7bc; }
+.wod-toast-note[data-tone="notice"] { background: rgba(98, 72, 14, 0.96); border-color: #e3b94f; }
+.wod-toast-note .wod-toast-title { font-weight: 800; }
+.wod-toast-note .wod-toast-body { font-weight: 500; }
+.wod-toast-note.is-link { pointer-events: auto; cursor: pointer; }
+.wod-toast-note.is-link:hover { filter: brightness(1.12); }
+.wod-toast-go {
+    width: 14px;
+    height: 14px;
+    margin: 0 7px -2px 0;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    opacity: 0.9;
+}
+@keyframes wodToastIn { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+/* While you pick where a unit is trained: what to click, and the "Keep training there" switch (js/production.js).
+   Placed by the script where it covers nothing; this top is only for when nothing leaves room. --wod-top-banner-top is
+   just under the top bar, measured in js/ui.js wodSyncTopBannerTop. */
+.wod-train-pick {
+    position: fixed;
+    top: var(--wod-top-banner-top, 96px);
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 66;
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 6px 16px;
+    width: max-content;
+    max-width: min(720px, calc(100vw - 16px));
+    box-sizing: border-box;
+    padding: 7px 16px;
+    border-radius: 6px;
+    background: rgba(24, 55, 71, 0.96);
+    border: 1px solid #79a7bc;
+    color: #fff;
+    font-weight: 700;
+    font-size: 0.92rem;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.32);
+}
+.wod-train-pick[hidden] { display: none; }
+.wod-train-pick-switch { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; font-weight: 600; color: #dcecf5; white-space: nowrap; }
+.wod-train-pick-switch input { position: absolute; opacity: 0; width: 1px; height: 1px; pointer-events: none; }
+.wod-switch {
+    position: relative;
+    flex: 0 0 30px;
+    width: 30px;
+    height: 17px;
+    border-radius: 9px;
+    background: #34414d;
+    box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.45);
+    transition: background-color 0.15s;
+}
+.wod-switch::after {
+    content: '';
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 13px;
+    height: 13px;
+    border-radius: 50%;
+    background: #aab6c0;
+    transition: transform 0.15s, background-color 0.15s;
+}
+.wod-train-pick-switch input:checked + .wod-switch { background: #27ae60; }
+.wod-train-pick-switch input:checked + .wod-switch::after { transform: translateX(13px); background: #fff; }
+.wod-train-pick-switch input:focus-visible + .wod-switch { outline: 2px solid #f1c40f; outline-offset: 2px; }
+/* A town's or dock's card: the unit it keeps training, with Stop. */
+.info-repeat {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin: 0 0 6px;
+    padding: 5px 6px 5px 10px;
+    border-radius: 6px;
+    border: 1px solid rgba(241, 196, 15, 0.55);
+    background: rgba(241, 196, 15, 0.1);
+    color: #f6e7a8;
+    font-size: 12px;
+    font-weight: 700;
+}
+.info-repeat .cities-build-btn { flex: 0 0 auto; padding: 3px 12px; }
+/* In a match (js/ui.js wodBannerShow) one banner at a time, placed by the script where it covers no part of the
+   interface, and every banner can be clicked. */
+.wod-toast-stack.is-match { position: fixed; transform: none; }
+.wod-toast-stack[hidden] { display: none !important; }
+.wod-toast-stack.is-match .wod-toast-note { pointer-events: auto; cursor: pointer; }
+.wod-toast-stack.is-match .wod-toast-note:hover { filter: brightness(1.12); }
+#escMenu:not(.hidden) ~ .wod-toast-stack,
+body.wod-esc-open .wod-toast-stack,
 body.wod-esc-open #wodEndCountdownBanner,
 body.wod-esc-open #wodDeployBanner {
     display: none !important;
@@ -7803,14 +8018,17 @@ body.wod-esc-open #wodDeployBanner {
 .wod-camp-actions .menu-btn { flex: 1; margin: 0; padding: 8px 6px; font-size: 0.78rem; }
 .wod-camp-danger { border-color: rgba(231, 76, 60, 0.5) !important; }
 
+/* The countdown and deployment banners sit just under the top bar (or a phone's status strip), measured in js/ui.js
+   wodSyncTopBannerTop: a fixed top put them over the bar, whose height changes with the screen. */
 #wodEndCountdownBanner {
     position: fixed;
-    top: max(52px, env(safe-area-inset-top, 0px) + 48px);
+    top: var(--wod-top-banner-top, max(52px, env(safe-area-inset-top, 0px) + 48px));
     left: 50%;
     transform: translateX(-50%);
     z-index: 60;
-    padding: 10px 22px;
-    border-radius: 10px;
+    padding: 8px 20px;
+    border-radius: 6px;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.32);
     background: rgba(20, 34, 24, 0.92);
     border: 1px solid rgba(46, 204, 113, 0.7);
     color: #7ee2a8;
@@ -7832,7 +8050,7 @@ body.wod-esc-open #wodDeployBanner {
 }
 #wodDeployBanner {
     position: fixed;
-    top: max(52px, env(safe-area-inset-top, 0px) + 48px);
+    top: var(--wod-top-banner-top, max(52px, env(safe-area-inset-top, 0px) + 48px));
     left: 50%;
     transform: translateX(-50%);
     z-index: 65;
@@ -7842,19 +8060,19 @@ body.wod-esc-open #wodDeployBanner {
     justify-content: center;
     gap: 12px 16px;
     max-width: min(720px, calc(100vw - 16px));
-    padding: 12px 16px 12px 18px;
-    border-radius: 12px;
-    background: rgba(18, 28, 42, 0.94);
-    border: 1px solid rgba(100, 170, 255, 0.55);
+    padding: 8px 12px 8px 18px;
+    border-radius: 6px;
+    background: rgba(24, 55, 71, 0.96);
+    border: 1px solid #79a7bc;
     color: #d7e8ff;
-    box-shadow: 0 8px 28px rgba(0, 0, 0, 0.35);
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.32);
     pointer-events: auto;
     box-sizing: border-box;
 }
 @media (max-height: 700px) {
     #wodEndCountdownBanner,
     #wodDeployBanner {
-        top: max(44px, env(safe-area-inset-top, 0px) + 40px);
+        top: var(--wod-top-banner-top, max(44px, env(safe-area-inset-top, 0px) + 40px));
     }
     .wod-hud-top {
         padding: 8px 14px;
@@ -7923,9 +8141,6 @@ body.wod-esc-open #wodDeployBanner {
 .wod-mission-row-badge.done {
     background: rgba(46, 204, 113, 0.16);
     color: #7ee2a8;
-}
-.shop-map-card.shop-mission-spent {
-    opacity: 0.72;
 }
 .wod-mission-source-tabs {
     justify-content: flex-start;
@@ -11078,6 +11293,18 @@ body.wod-esc-open #wodDeployBanner {
 /* One section per era (js/shop.js renderShopMapsTab): a full-width heading above that era's missions. */
 #shopMapOptions .shop-mission-era { grid-column:1 / -1;display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 14px;margin:14px 0 -4px;padding:0 2px 8px;border-bottom:1px solid rgba(212,175,55,.35); }
 #shopMapOptions .shop-mission-era:first-child { margin-top:0; }
+/* (Campaigns and Battles: the two parts of the tab, each with its era sections) */
+/* Shop → Missions sub-tabs: Campaigns | Battles */
+.shop-mission-subtabs { display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px; }
+.shop-subtab { display:inline-flex;align-items:center;gap:8px;padding:9px 20px;font:inherit;font-size:.95rem;font-weight:700;color:#bdc3c7;cursor:pointer;border-radius:999px;border:1px solid rgba(212,175,55,.4);background:rgba(12,20,32,.75); }
+.shop-subtab:hover { color:#ecf0f1;border-color:rgba(212,175,55,.65); }
+.shop-subtab.active { color:#1b1406;border-color:#f1d47a;background:linear-gradient(180deg,#f7e39a,#d4af37); }
+.shop-subtab-count { min-width:22px;padding:1px 7px;border-radius:999px;font-size:.78rem;text-align:center;background:rgba(255,255,255,.12); }
+.shop-subtab-count:empty { display:none; }
+.shop-subtab.active .shop-subtab-count { background:rgba(27,20,6,.18); }
+#shopMapOptions .shop-mission-group { grid-column:1 / -1;margin:0 0 -8px;padding:10px 14px;border:1px solid rgba(212,175,55,.35);border-radius:10px;background:linear-gradient(90deg,rgba(212,175,55,.12),rgba(212,175,55,.02)); }
+#shopMapOptions .shop-mission-group-note { margin:0;color:#c5d5df;font-size:13px;line-height:1.45; }
+#shopMapOptions .shop-mission-group + .shop-mission-era { margin-top:6px; }
 #shopMapOptions .shop-mission-era-name { font-size:19px;font-weight:700;color:#f3d77e;letter-spacing:.02em; }
 #shopMapOptions .shop-mission-era-note { flex:1 1 220px;color:#b9cad6;font-size:13px;line-height:1.4; }
 #shopMapOptions .shop-mission-era-get { padding:6px 12px;font-size:13px;min-height:0; }
@@ -11104,10 +11331,6 @@ body.wod-esc-open #wodDeployBanner {
 }
 .shop-codex-card.shop-visual-locked {
     filter: grayscale(0.35);
-}
-.shop-codex-card.shop-mission-spent,
-.wod-mission-codex-card.spent {
-    opacity: 0.7;
 }
 .wod-mission-codex-card.active {
     border-color: #2ecc71;
@@ -12459,3 +12682,842 @@ html.wod-rtl body p, html.wod-rtl body li, html.wod-rtl body span, html.wod-rtl 
 html.wod-rtl body h2, html.wod-rtl body h3, html.wod-rtl body h4, html.wod-rtl body div, html.wod-rtl body td, html.wod-rtl body th, html.wod-rtl body option { unicode-bidi: plaintext; }
 /* (a date written in Arabic keeps its own order beside the English update notes) */
 html.wod-rtl body time[datetime] { direction: rtl; unicode-bidi: isolate; }
+
+/* Lumber, the third resource (js/resources.js): a pile of logs in its own colors, a little wider than the $ sign. */
+#inGameUI .wod-m-resource-mark--lumber,
+#inGameUI .wod-hud-compact-group .wod-m-resource-mark--lumber { color: #d39a5b; display: inline-flex; align-items: center; }
+#inGameUI .wod-m-resource-mark--lumber svg { width: 1.2em; height: 1.2em; display: block; }
+/* Map key rows for ore, timber and farmland: their round sign, and plain sentence case. */
+.terrain-key-row--site { text-transform: none; }
+.terrain-key-row--site::first-letter { text-transform: uppercase; }
+.terrain-swatch--site { border: 0; border-radius: 50%; box-shadow: none; }
+
+/* Trade panel (js/trade.js) */
+.trade-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; margin: 4px 0 10px; }
+.trade-kpi { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; border-radius: 8px; background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(212, 175, 39, 0.25); }
+.trade-kpi-label { font-size: 0.72rem; color: #bdc3c7; }
+.trade-kpi-value { font-size: 1.05rem; font-weight: 800; color: #ecf0f1; font-variant-numeric: tabular-nums; }
+.trade-kpi.is-bad .trade-kpi-value, .trade-bad { color: #e74c3c; font-weight: 800; }
+.trade-tools { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 6px; }
+.trade-h { margin: 12px 0 6px; font-size: 0.9rem; color: #f1c40f; letter-spacing: 0.02em; }
+.trade-table-wrap { overflow-x: auto; max-width: 100%; }
+#tradeMenu .cities-chart { display: table; width: 100%; }
+.trade-table td { vertical-align: middle; }
+.trade-row-bad td { background: rgba(231, 76, 60, 0.08); }
+.trade-hint-cell { color: #f39c12; font-style: italic; }
+.trade-table .cities-actions { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+/* Settings, Accessibility: interface size (js/ui.js wireUiScaleSelect shows the setting in the Steam game, the note in a browser). */
+.wod-ui-scale-row[hidden], .wod-ui-scale-browser[hidden] { display: none !important; }
+#settingsPanel p.wod-ui-scale-help, #settingsSection p.wod-ui-scale-help { margin: 6px 0 0; max-width: 520px; color: #9fb0bd; font-size: 13px; line-height: 1.4; text-align: left; }
+#settingsSection .wod-ui-scale-row.setup-row { display: flex; align-items: center; gap: 10px; }
+#settingsSection .wod-settings-access { text-align: left; max-width: 560px; margin-left: auto !important; margin-right: auto !important; }
+/* Exchange: one row for each resource you can get, with a button for each way to pay (js/trade.js WOD_TRADE_EXCHANGE). */
+#tradeMenu p.trade-exchange-note { margin: 0 0 6px; color: #b9c7d2; font-size: 13px; line-height: 1.4; }
+.trade-exchange td:first-child { white-space: nowrap; color: #f0d59c; }
+.trade-exchange .cities-build-btn { width: 100%; white-space: nowrap; font-variant-numeric: tabular-nums; }
+/* market news (js/trade.js wodMarketNow): the line above the table, and prices that moved */
+#tradeMenu p.trade-market { margin: 0 0 8px; padding: 7px 12px; border-radius: 6px; border: 1px solid #e3b94f; background: rgba(98, 72, 14, 0.55); color: #f6e7c1; font-size: 13px; line-height: 1.4; }
+#tradeMenu p.trade-market strong { color: #ffd76a; }
+.trade-market-left { white-space: nowrap; color: #e8d39a; font-variant-numeric: tabular-nums; }
+.trade-exchange .cities-build-btn.is-dearer { box-shadow: inset 0 0 0 1px #e58a7c; color: #ffc2b8; }
+.trade-exchange .cities-build-btn.is-cheaper { box-shadow: inset 0 0 0 1px #6ac69b; color: #b8f0d2; }
+.wod-dock-card { position: absolute; right: 14px; top: 150px; z-index: 30; min-width: 260px; max-width: min(380px, 94vw);
+    padding: 10px 12px; border-radius: 10px; background: linear-gradient(180deg, #1a2a38 0%, #101820 100%); border: 1px solid rgba(212, 175, 39, 0.55);
+    color: #ecf0f1; font-size: 0.8rem; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5); pointer-events: auto; }
+.wod-dock-card[hidden] { display: none; }
+.wod-dock-card-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.wod-dock-card-x { background: none; border: none; color: #ecf0f1; font-size: 1.2rem; cursor: pointer; padding: 0 4px; }
+.wod-dock-card-sub { margin: 4px 0 8px; color: #bdc3c7; }
+.wod-dock-card-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.wod-dock-card-btns .build-btn { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left; }
+.wod-dock-card-btns .build-btn[aria-disabled="true"] { opacity: 0.5; }
+.wod-dock-card-trade { margin-top: 8px; width: 100%; }
+@media (max-width: 720px), ((hover: none) and (pointer: coarse)) {
+    .wod-dock-card { right: auto; top: auto; left: 50%; bottom: 150px; transform: translateX(-50%); }
+}
+
+/* Desktop widths under 1600 px: the Stats, Cities and Trade buttons show their icons only, so the money, manpower and
+   lumber chips keep their room. (Each button keeps its name for screen readers and as its tooltip.) */
+@media (min-width: 901px) and (max-width: 1599px) {
+    #inGameUI .top-bar .wod-stats-btn,
+    #inGameUI .top-bar .wod-cities-btn,
+    #inGameUI .top-bar .wod-trade-btn {
+        font-size: 0;
+        min-width: 0;
+        padding: 8px 11px;
+        gap: 0;
+    }
+    #inGameUI .top-bar .wod-stats-btn .wod-pc-prod-ico,
+    #inGameUI .top-bar .wod-cities-btn .wod-pc-prod-ico,
+    #inGameUI .top-bar .wod-trade-btn .wod-pc-prod-ico,
+    #inGameUI .top-bar .wod-stats-btn .wod-pc-prod-ico svg,
+    #inGameUI .top-bar .wod-cities-btn .wod-pc-prod-ico svg,
+    #inGameUI .top-bar .wod-trade-btn .wod-pc-prod-ico svg {
+        width: 18px;
+        height: 18px;
+    }
+}
+
+/* ---------- Trade apart from income per second (2026-12-08) ----------
+   Under each per-second rate in the top bar: what convoys brought in over the last minute. */
+.wod-hud-trade {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 1px 4px;
+    white-space: nowrap;
+    line-height: 1.1;
+    font-variant-numeric: tabular-nums;
+}
+.wod-hud-trade-lbl {
+    font-size: 9px;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: #c9a55a;
+}
+.wod-hud-trade-val {
+    font-size: 11px;
+    font-weight: 800;
+    color: #ecc86a;
+}
+.wod-hud-trade.is-zero .wod-hud-trade-val,
+.wod-hud-trade.is-zero .wod-hud-trade-lbl {
+    color: #8d9aa3;
+}
+#inGameUI .wod-m-resource-trade {
+    margin-top: 2px;
+}
+#inGameUI .wod-m-resource-trade .wod-hud-trade-lbl {
+    font-size: 7px;
+}
+#inGameUI .wod-m-resource-trade .wod-hud-trade-val {
+    font-size: 9px;
+}
+.wod-hud-tip-head {
+    margin: 9px 0 2px;
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: #c9a55a;
+}
+.wod-hud-tip-title + .wod-hud-tip-head {
+    margin-top: 0;
+}
+.wod-hud-tip-note {
+    margin: 0 0 3px;
+    font-size: 10px;
+    font-weight: 500;
+    line-height: 1.4;
+    color: #a9b8c2;
+}
+.wod-hud-tip-row--trade span:last-child {
+    color: #ecc86a;
+}
+#wodFxTip.wod-hud-tip-panel {
+    min-width: 230px;
+}
+
+/* ---------- Buildings and Units menus (2026-12-08) ----------
+   The same cards at every size: name, cost, then build time and where. Columns come from wodBalanceProductionGrids
+   (js/production.js), which keeps the rows even. The left edge says where a card is built. */
+#inGameUI .wod-prod-grid .unit-recruit-tile {
+    min-width: 0;
+    min-height: 0;
+}
+#inGameUI .wod-prod-grid .unit-recruit-tile > .build-btn.build-btn {
+    --prod-edge: #d9a94c;
+    width: 100%;
+    height: 100%;
+    min-height: 66px;
+    max-width: none;
+    margin: 0;
+    flex: none;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: stretch;
+    gap: 3px;
+    padding: 8px 10px 8px 12px !important;
+    text-align: left;
+    white-space: normal;
+    line-height: 1.25;
+    border-radius: 9px;
+    border: 1px solid rgba(127, 154, 174, 0.42);
+    border-left: 3px solid var(--prod-edge);
+    background: linear-gradient(160deg, #21394c, #142636);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 2px 6px rgba(0, 0, 0, 0.25);
+    color: #ecf0f1;
+    transform: none;
+}
+#inGameUI .wod-prod-grid .unit-recruit-tile > .build-btn.build-btn[data-prod-kind="site"] { --prod-edge: #7fbe55; }
+#inGameUI .wod-prod-grid .unit-recruit-tile > .build-btn.build-btn[data-prod-kind="field"] { --prod-edge: #6fa8dc; }
+#inGameUI .wod-prod-grid .unit-recruit-tile > .build-btn.build-btn[data-prod-kind="dock"] { --prod-edge: #4fc1c9; }
+#inGameUI .wod-prod-grid .unit-recruit-tile > .build-btn.build-btn[data-prod-kind="factory"] { --prod-edge: #e0894f; }
+#inGameUI .wod-prod-grid .unit-recruit-tile > .build-btn.build-btn:hover:not(:disabled) {
+    background: linear-gradient(160deg, #2b4a62, #1a3246);
+    border-color: rgba(217, 169, 76, 0.7);
+    border-left-color: var(--prod-edge);
+    transform: translateY(-1px);
+}
+#inGameUI .wod-prod-grid .unit-recruit-tile > .build-btn.build-btn:disabled {
+    opacity: 0.5;
+    transform: none;
+}
+#inGameUI .wod-prod-grid .build-btn .production-name {
+    padding-right: 26px;
+    font: 650 13px/1.25 "Segoe UI", Arial, sans-serif;
+    color: #f2f5f7;
+    overflow-wrap: break-word;
+}
+#inGameUI .wod-prod-grid .build-btn .production-cost {
+    padding-right: 20px;
+    font: 650 12px/1.25 "Segoe UI", Arial, sans-serif;
+    color: #f0d59c;
+}
+#inGameUI .wod-prod-grid .build-btn.is-short .production-cost {
+    color: #ff8f80;
+}
+#inGameUI .wod-prod-grid .build-btn .production-meta {
+    font: 400 11px/1.25 "Segoe UI", Arial, sans-serif;
+    color: #a9bfcc;
+}
+#inGameUI .wod-prod-grid .unit-recruit-info {
+    top: 6px;
+    right: 6px;
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    font-size: 13px;
+    line-height: 22px;
+}
+@media (pointer: coarse) {
+    #inGameUI .wod-prod-grid .unit-recruit-info {
+        top: 4px;
+        right: 4px;
+        width: 34px;
+        height: 34px;
+        font-size: 15px;
+        line-height: 32px;
+    }
+    #inGameUI .wod-prod-grid .build-btn .production-name {
+        padding-right: 36px;
+    }
+}
+@media (min-width: 901px) {
+    #inGameUI .wod-pc-prod-pane-wrap {
+        padding: 10px 14px 12px;
+        max-height: min(330px, 44vh);
+    }
+    .wod-pc-prod-slide {
+        max-height: min(342px, 46vh, 46dvh);
+    }
+    #inGameUI .wod-pc-prod-pane.wod-prod-grid.active {
+        display: grid;
+        grid-template-columns: repeat(var(--prod-cols, 5), minmax(0, 1fr));
+        /* (rows as tall as their cards: auto rows shrink to nothing when the pane is short) */
+        grid-auto-rows: max-content;
+        gap: 8px;
+        max-width: calc(var(--prod-cols, 5) * 250px);
+        margin: 0 auto;
+    }
+    #inGameUI:has(.wod-pc-prod-root:not(.wod-pc-collapsed)) .info-card {
+        bottom: calc(var(--wod-pc-prod-h, min(276px, 33vh)) + var(--wod-pc-dock-h));
+    }
+}
+@media (min-width: 901px) and (max-height: 700px) {
+    .wod-pc-prod-slide {
+        max-height: min(300px, 40dvh);
+    }
+    #inGameUI .wod-pc-prod-pane-wrap {
+        max-height: min(290px, 39vh);
+    }
+}
+@media (max-width: 900px), (hover: none) and (pointer: coarse) {
+    #inGameUI[data-mtab] .wod-m-sheet .bottom-bar.wod-prod-grid {
+        display: grid !important;
+        grid-template-columns: repeat(var(--prod-cols, 2), minmax(0, 1fr));
+        grid-auto-rows: max-content;
+        gap: 8px;
+        align-content: start;
+        flex-direction: initial;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+    }
+    #inGameUI[data-mtab] .wod-m-sheet .wod-prod-grid .unit-recruit-tile > .build-btn.build-btn {
+        min-height: 66px;
+        font-size: 12px;
+    }
+    /* (the sheet's subtitle is hidden here, so its title sits as a plain heading instead of an empty framed box) */
+    #inGameUI[data-mtab="build"] .wod-m-sheet--build .wod-m-sheet-banner,
+    #inGameUI[data-mtab="units"] .wod-m-sheet--units .wod-m-sheet-banner {
+        min-height: 0;
+        height: auto;
+        padding: 2px 4px 0;
+        margin: 0 0 8px;
+        border: none;
+        background: none;
+        box-shadow: none;
+    }
+}
+@media (max-width: 900px), (pointer: coarse) {
+    /* (the info button reaches down to the cost line, which can run to two lines on a narrow card) */
+    #inGameUI .wod-prod-grid .build-btn .production-cost {
+        padding-right: 26px;
+    }
+}
+
+/* ---------- Top bar on narrow desktop windows (2026-12-08) ----------
+   The money, manpower and lumber boxes plus the trade line need room. Between 901 and 1279px wide the boxes
+   and buttons get tighter. The objective drops its rule below 1200px and shows only its icon below 1100px;
+   syncHudObjectiveDisplay (js/game.js) puts the rule in its tooltip. */
+@media (min-width: 901px) and (max-width: 1279px) {
+    #inGameUI .wod-hud-top {
+        padding: 8px 10px;
+        gap: 10px;
+    }
+    #inGameUI .wod-hud-compact {
+        gap: 8px;
+        min-width: 0;
+    }
+    #inGameUI .wod-hud-compact-group {
+        min-width: 0;
+        min-height: 46px;
+        padding: 6px 10px;
+        gap: 7px;
+    }
+    #inGameUI .wod-hud-compact-group .wod-m-resource-mark {
+        font-size: 19px;
+    }
+    #inGameUI .wod-hud-compact-total {
+        font-size: 15px;
+    }
+    #inGameUI .wod-hud-compact-rate {
+        font-size: 11px;
+    }
+    #inGameUI .wod-hud-compact-values .wod-hud-trade {
+        font-size: 9.5px;
+    }
+    #inGameUI .top-bar {
+        gap: 6px;
+    }
+    #inGameUI .top-bar .wod-stats-btn,
+    #inGameUI .top-bar .wod-cities-btn,
+    #inGameUI .top-bar .wod-trade-btn {
+        min-width: 38px;
+        width: 38px;
+    }
+    #inGameUI .wod-hud-objective {
+        flex: 0 1 auto;
+        min-width: 0;
+        max-width: 200px;
+    }
+    #inGameUI .wod-hud-objective .wod-m-objective-copy {
+        min-width: 0;
+    }
+    #inGameUI .wod-hud-objective-rule {
+        display: block;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+}
+@media (min-width: 901px) and (max-width: 1199px) {
+    #inGameUI .wod-hud-objective-rule,
+    #inGameUI .wod-hud-objective-label {
+        display: none;
+    }
+    #inGameUI .wod-hud-objective {
+        max-width: 150px;
+    }
+}
+@media (min-width: 901px) and (max-width: 1099px) {
+    #inGameUI #hudObjectiveDesktop > .wod-m-objective-copy {
+        display: none !important;
+    }
+    #inGameUI .wod-hud-objective {
+        padding-right: 10px;
+        cursor: help;
+    }
+    #inGameUI .wod-hud-compact {
+        gap: 6px;
+    }
+    #inGameUI .wod-hud-compact-group {
+        padding: 6px 8px;
+        gap: 6px;
+    }
+    #inGameUI .wod-hud-compact-values .wod-hud-trade-lbl {
+        letter-spacing: 0.02em;
+    }
+    #inGameUI .speed-btn {
+        min-width: 32px;
+    }
+    #inGameUI .top-actions .build-btn {
+        padding: 8px 10px;
+    }
+}
+/* (phone held sideways: money, manpower and lumber sit in one row now that each box has a trade line, and the
+   Buildings and Units sheets lose a few pixels of title gap so two rows of cards fit without scrolling) */
+@media (max-width:932px) and (max-height:520px) and (orientation:landscape) {
+    #inGameUI .wod-m-status {
+        grid-template-columns: minmax(300px, 372px) minmax(120px, 1fr) auto;
+    }
+    #inGameUI .wod-m-kpis {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    #inGameUI .wod-m-resource-card {
+        gap: 6px;
+        padding: 3px 6px;
+    }
+    #inGameUI[data-mtab="build"] .wod-m-sheet--build .wod-m-sheet-banner,
+    #inGameUI[data-mtab="units"] .wod-m-sheet--units .wod-m-sheet-banner {
+        margin-bottom: 4px;
+    }
+}
+/* (longer languages: when the boxes still run out of room, each box may narrow and its Trade label moves above its
+   number instead of the boxes running under the Stats, Cities and Trade buttons) */
+@media (min-width: 901px) {
+    #inGameUI .wod-hud-compact {
+        flex: 0 1 auto;
+        min-width: 0;
+    }
+    #inGameUI .wod-hud-compact-group {
+        flex: 0 1 auto;
+    }
+    #inGameUI .wod-hud-compact-values {
+        min-width: 0;
+    }
+    #inGameUI .wod-hud-compact-values .wod-hud-trade {
+        flex-wrap: wrap;
+        column-gap: 4px;
+        row-gap: 1px;
+    }
+}
+/* ---- Screen sizes (v17.8): fixes found by scripts/probe-screen-sizes.js ---- */
+/* Portrait phones and tablets: the three resources share one row of the top bar. */
+@media (max-width: 900px) and (orientation: portrait) {
+    #inGameUI .wod-m-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    #inGameUI .wod-m-resource-card .wod-m-kpi-val { line-height: 1.2; }
+}
+/* Portrait tablets: room for bigger numbers, objective text and buttons. */
+@media (min-width: 601px) and (max-width: 900px) and (orientation: portrait) {
+    #inGameUI .wod-m-status { grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr) auto; }
+    #inGameUI .wod-m-resource-card { padding: 6px 8px; }
+    #inGameUI .wod-m-resource-mark { font-size: 22px; }
+    #inGameUI .wod-m-resource-mark--mp { font-size: 10px; }
+    #inGameUI .wod-m-resource-card .wod-m-kpi-val { font-size: 15px; }
+    #inGameUI .wod-m-resource-rate { font-size: 10px; line-height: 1.2; }
+    #inGameUI .wod-m-objective-label { font-size: 8px; }
+    #inGameUI .wod-m-objective-mode { font-size: 13px; }
+    #inGameUI .wod-m-objective-rule { font-size: 11px; }
+    #inGameUI .wod-m-meta-chip, #inGameUI .wod-m-menu-btn { font-size: 12px; }
+}
+/* Portrait phones: resources across the top, then the objective beside Pause and Menu. */
+@media (max-width: 600px) and (orientation: portrait) {
+    #inGameUI { --wod-m-sheet-y: calc(env(safe-area-inset-top, 0px) + 126px); }
+    #inGameUI .wod-m-kpis { grid-column: 1 / -1; grid-row: 1; }
+    #inGameUI .wod-m-objective-hud { grid-column: 1; grid-row: 2; }
+    #inGameUI .wod-m-header-actions { grid-column: 2; grid-row: 2; }
+    #inGameUI .wod-m-objective-lines { flex-direction: column; align-items: flex-start; gap: 1px; }
+    #inGameUI .wod-m-objective-rule { -webkit-line-clamp: 2; line-clamp: 2; }
+}
+/* Sideways phones: a wider unit card whose name wraps instead of running under the stats, and Buildings and Units
+   sheets tall enough for two full rows of cards (the groups bar steps aside, js/input.js wodPositionCommandHud). */
+@media (max-height: 520px) and (orientation: landscape) and (max-width: 932px) {
+    #inGameUI { --wod-info-card-max-w: min(360px, calc(46vw - 12px)); }
+    #inGameUI .info-card.info-card--mobile-orders .info-identity { flex: 1 1 0; min-width: 0; margin-bottom: 0; }
+    #inGameUI .info-card.info-card--mobile-orders .info-name-block { flex: 1 1 auto; min-width: 0; }
+    #inGameUI .info-card.info-card--mobile-orders .info-name-row h3 { white-space: normal; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 1.15; }
+    #inGameUI .info-card.info-card--mobile-orders .info-name-block p,
+    #inGameUI .info-card.info-card--mobile-orders .info-name-block .info-status-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    #inGameUI .info-card.info-card--mobile-orders .info-kpi-row { flex: 0 0 auto; grid-template-columns: repeat(3, 54px); }
+    #inGameUI[data-mtab=units] .wod-m-sheet--units, #inGameUI[data-mtab=build] .wod-m-sheet--build { max-height: calc(100dvh - var(--wod-m-sheet-y) - var(--wod-m-dock-gap) - 8px); }
+}
+/* Touch screens: a bigger disband button beside the unit's name. */
+@media (hover: none) and (pointer: coarse) {
+    #inGameUI .info-card .info-disband-btn { flex-basis: 32px; width: 32px; height: 32px; }
+}
+/* Game Setup: roster cards keep a readable width, and short windows put the map beside the options instead of
+   squeezing the preview. */
+@media (min-width: 821px) {
+    #setupPanel .wod-roster { grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); }
+}
+@media (max-height: 700px) and (min-width: 821px) {
+    #setupPanel .wod-setup-body { grid-template-areas: "map opts"; grid-template-rows: auto; align-items: start; overflow-y: auto; }
+    #setupPanel .wod-setup-col--map { display: flex; grid-area: map; overflow: visible; }
+    #setupPanel .wod-setup-col--opts { overflow: visible; }
+    #setupPanel .wod-setup-mapview { flex: none; }
+    #setupPanel .wod-preview-shell { flex: none; min-height: 0; height: clamp(150px, 40vh, 300px); }
+}
+/* Main menu in a window under 900px tall: the buttons go in two columns so all of them fit without scrolling. */
+@media (min-width: 933px) and (max-height: 899px) {
+    #mainMenu .main-menu-btns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 6px; }
+    #mainMenu .main-menu-btns .menu-btn { width: 100%; margin: 0; padding: 12px 14px; font-size: 17px; }
+    #mainMenu .main-menu-btns .menu-btn.wod-menu-new-player,
+    #mainMenu .main-menu-btns:has(.wod-menu-new-player) #wodQuitBtn { grid-column: 1 / -1; }
+    #mainMenu #wodQuitBtn { margin-top: 0; }
+}
+/* Sideways phones: the tabs fit inside their 52px strip. */
+@media (max-height: 520px) and (orientation: landscape) and (max-width: 932px) {
+    #inGameUI .wod-m-dock .wod-m-tab { min-height: 44px; }
+}
+/* Narrow sideways phones (under 760px): tab icons above their labels, and the unit card's three numbers on their own
+   compact row under the name. */
+@media (max-height: 520px) and (orientation: landscape) and (max-width: 759px) {
+    #inGameUI .wod-m-dock .wod-m-tab { flex-direction: column; gap: 2px; padding: 4px 3px; }
+    #inGameUI .wod-m-tab-glyph { width: 20px; height: 20px; }
+    #inGameUI .wod-m-tab-lbl { font-size: 10px; letter-spacing: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+    #inGameUI .info-card.info-card--mobile-orders .info-sheet-head { flex-wrap: wrap; row-gap: 6px; }
+    #inGameUI .info-card.info-card--mobile-orders .info-identity { flex: 1 1 100%; }
+    #inGameUI .info-card.info-card--mobile-orders .info-kpi-row { flex: 1 1 100%; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    #inGameUI .info-card.info-card--mobile-orders .info-kpi { display: flex; flex-direction: row; align-items: center; justify-content: center; gap: 6px; min-height: 30px; padding: 4px 6px; }
+}
+/* Pause menu: the open Help or Settings box shrinks to the room left under the buttons and scrolls by itself, instead
+   of running below the screen inside a panel that scrolls too. */
+#escMenu > .panel { display: flex; flex-direction: column; }
+#escMenu > .panel > h2, #escMenu .esc-actions { flex: 0 0 auto; }
+#escMenu .esc-section.visible { flex: 0 1 auto; min-height: 0; }
+/* (sideways phones: a smaller title and the five buttons in one row, so the box gets most of the height) */
+@media (max-height: 520px) and (orientation: landscape) {
+    #escMenu > .panel { padding: 12px 16px; max-height: calc(100dvh - 16px); }
+    #escMenu > .panel > h2 { font-size: 20px; margin: 0 0 8px; }
+    #escMenu .esc-actions { flex-wrap: nowrap; gap: 6px; margin-bottom: 8px; }
+    #escMenu .esc-actions .menu-btn { flex: 1 1 0; min-width: 0; margin: 0; padding: 8px 6px; font-size: 13px; min-height: 40px; }
+}
+/* Campaign setup: each label sits above its own full-width list (a touch-screen rule wrapped them into two columns
+   and the lists ran out of their box). */
+#campaignPanel .wod-camp-setup .setup-row, #campaignPanel .wod-camp-side-active .setup-row { flex-wrap: nowrap; }
+#campaignPanel .wod-camp-setup .setup-row > *, #campaignPanel .wod-camp-side-active .setup-row > * { flex: 0 0 auto; max-width: 100%; }
+/* (on touch and small screens the two footer buttons on each side share their box instead of spilling past it) */
+@media (max-width: 900px), (max-height: 500px), (hover: none) and (pointer: coarse) {
+    #campaignPanel .wod-camp-footer-left, #campaignPanel .wod-camp-footer-right { gap: 8px; max-width: min(400px, 100%); }
+    #campaignPanel .wod-camp-footer .menu-btn { flex: 1 1 auto !important; width: auto !important; min-width: 0; }
+}
+/* Trade: on a narrow phone the exchange amounts and buttons wrap instead of pushing the table past the panel. */
+@media (max-width: 420px) {
+    .trade-exchange td:first-child, .trade-exchange .cities-build-btn { white-space: normal; }
+}
+/* (each town name in a link stays on one line, and names are easier to tap on a touch screen) */
+.trade-link-row .cities-name-btn > span { display: inline-block; max-width: 100%; }
+@media (hover: none) and (pointer: coarse) {
+    .cities-name-btn { min-height: 32px; }
+}
+/* ---- Layers panel (v17.8): a titled panel like the map key, collapsed from its header, one switch per layer ---- */
+#inGameUI .layer-toggles {
+    display: flex !important;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+    width: max-content;
+    max-width: min(360px, calc(100vw - 32px));
+    padding: 8px 10px 10px;
+    box-sizing: border-box;
+    background: rgba(15, 25, 35, 0.86);
+    border: 1px solid rgba(212, 175, 55, 0.8);
+    border-radius: 8px;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+}
+#inGameUI .layer-head {
+    appearance: none;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    margin: 0;
+    padding: 0;
+    background: none;
+    border: 0;
+    color: #f1c40f;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 800;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+    text-align: left;
+    cursor: pointer;
+}
+#inGameUI .layer-head-box {
+    flex: 0 0 auto;
+    width: 26px;
+    height: 26px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 5px;
+    border: 1px solid rgba(241, 196, 15, 0.65);
+    background: rgba(30, 42, 54, 0.95);
+    font-size: 16px;
+    line-height: 1;
+}
+#inGameUI .layer-head:hover .layer-head-box,
+#inGameUI .layer-head:focus-visible .layer-head-box {
+    background: rgba(241, 196, 15, 0.2);
+}
+#inGameUI .layer-head-title {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+#inGameUI .layer-body {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px;
+    margin-top: 8px;
+}
+#inGameUI .layer-toggles.collapsed {
+    padding: 4px 6px 5px;
+}
+#inGameUI .layer-toggles.collapsed .layer-body {
+    display: none !important;
+}
+#inGameUI .layer-toggles.collapsed .layer-head-box {
+    width: 20px;
+    height: 20px;
+    font-size: 13px;
+    border-radius: 4px;
+}
+#inGameUI .layer-toggles .layer-btn {
+    display: flex !important;
+    align-items: center;
+    gap: 7px;
+    width: 100%;
+    min-width: 0;
+    min-height: 30px;
+    margin: 0;
+    padding: 4px 7px;
+    box-sizing: border-box;
+    border-radius: 6px;
+    border: 1px solid rgba(255, 255, 255, 0.07);
+    background: rgba(255, 255, 255, 0.03);
+    box-shadow: none;
+    color: #93a3b1;
+    font-size: 12.5px;
+    font-weight: 600;
+    letter-spacing: 0;
+    text-transform: none;
+    text-align: left;
+    transform: none;
+    transition: background-color 0.15s, border-color 0.15s, color 0.15s;
+}
+#inGameUI .layer-toggles .layer-btn:hover {
+    transform: none;
+    border-color: rgba(241, 196, 15, 0.55);
+    background: rgba(241, 196, 15, 0.08);
+}
+#inGameUI .layer-toggles .layer-btn.active {
+    background: rgba(46, 204, 113, 0.1);
+    border-color: rgba(46, 204, 113, 0.34);
+    color: #ecf0f1;
+    font-weight: 700;
+}
+#inGameUI .layer-toggles .layer-btn:focus-visible {
+    outline: 2px solid #f1c40f;
+    outline-offset: 1px;
+}
+#inGameUI .layer-ico {
+    flex: 0 0 16px;
+    width: 16px;
+    height: 16px;
+    color: #6f7f8d;
+}
+#inGameUI .layer-btn.active .layer-ico {
+    color: #f1c40f;
+}
+#inGameUI .layer-ico svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.4;
+    stroke-linejoin: round;
+    stroke-linecap: round;
+}
+#inGameUI .layer-name {
+    flex: 1 1 auto;
+    min-width: 0;
+    line-height: 1.15;
+    overflow-wrap: break-word;
+    hyphens: auto;
+    -webkit-hyphens: auto;
+}
+#inGameUI .layer-switch {
+    position: relative;
+    flex: 0 0 26px;
+    width: 26px;
+    height: 15px;
+    border-radius: 8px;
+    background: #34414d;
+    box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.45);
+    transition: background-color 0.15s;
+}
+#inGameUI .layer-switch::after {
+    content: '';
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 11px;
+    height: 11px;
+    border-radius: 50%;
+    background: #aab6c0;
+    transition: transform 0.15s, background-color 0.15s;
+}
+#inGameUI .layer-btn.active .layer-switch {
+    background: #27ae60;
+}
+#inGameUI .layer-btn.active .layer-switch::after {
+    transform: translateX(11px);
+    background: #fff;
+}
+/* (a touch screen gets taller rows) */
+@media (hover: none) and (pointer: coarse) {
+    #inGameUI .layer-toggles .layer-btn { min-height: 36px; }
+}
+/* Inside the phone's Map tab: Layers first (the part you tap), as tiles with room for long names, then the map key. */
+#inGameUI[data-mtab="map"] .wod-m-sheet--map .wod-m-sheet-banner { order: -2; }
+#inGameUI[data-mtab="map"] .wod-m-sheet--map .layer-toggles {
+    order: -1;
+    width: auto !important;
+    max-width: none !important;
+    gap: 0 !important;
+    padding: 12px !important;
+}
+#inGameUI[data-mtab="map"] .wod-m-sheet--map .layer-toggles.collapsed {
+    padding: 8px 12px !important;
+}
+#inGameUI[data-mtab="map"] .wod-m-sheet--map .layer-head {
+    min-height: 32px;
+    font-size: 14px;
+}
+#inGameUI[data-mtab="map"] .wod-m-sheet--map .layer-body {
+    grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
+    gap: 6px;
+    margin-top: 10px;
+}
+#inGameUI[data-mtab="map"] .wod-m-sheet--map .layer-toggles .layer-btn {
+    display: grid !important;
+    grid-template-columns: auto 1fr auto;
+    grid-template-areas: "ico . sw" "name name name";
+    align-items: center;
+    row-gap: 6px;
+    column-gap: 8px;
+    min-height: 64px;
+    padding: 8px 10px;
+    font-size: 14px;
+}
+#inGameUI[data-mtab="map"] .wod-m-sheet--map .layer-ico { grid-area: ico; flex: none; width: 18px; height: 18px; }
+#inGameUI[data-mtab="map"] .wod-m-sheet--map .layer-switch { grid-area: sw; }
+#inGameUI[data-mtab="map"] .wod-m-sheet--map .layer-name { grid-area: name; }
+/* (the map key folds away here too, and lists its colors in columns when the sheet is wide) */
+#inGameUI[data-mtab="map"] .wod-m-sheet--map #terrainKeyToggle { display: flex !important; }
+#inGameUI[data-mtab="map"] .wod-m-sheet--map #terrainKey.collapsed #terrainKeyBody { display: none !important; }
+#inGameUI[data-mtab="map"] .wod-m-sheet--map #terrainKey.collapsed { padding: 8px 12px !important; }
+#inGameUI[data-mtab="map"] .wod-m-sheet--map #terrainKey .terrain-key-header h4 { font-size: 14px; }
+#inGameUI[data-mtab="map"] .wod-m-sheet--map #terrainKeyBody { columns: 2 150px; column-gap: 16px; }
+#inGameUI[data-mtab="map"] .wod-m-sheet--map #terrainKeyBody > * { break-inside: avoid; }
+/* The tab the player has open on a phone held upright: its name was dark on the dark tab. */
+@media (max-width: 900px) and (orientation: portrait) {
+    #inGameUI .wod-m-tab.active .wod-m-tab-lbl { color: #f2d27a; }
+}
+/* (the Map sheet's title sat against its border) */
+#inGameUI[data-mtab="map"] .wod-m-sheet--map .wod-m-sheet-banner { padding: 8px 12px; }
+/* A phone held sideways: four short rows across, so the layers and the start of the map key fit without scrolling. */
+@media (max-height: 520px) and (orientation: landscape) {
+    #inGameUI[data-mtab="map"] .wod-m-sheet--map .layer-body { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+    #inGameUI[data-mtab="map"] .wod-m-sheet--map .layer-toggles .layer-btn {
+        display: flex !important;
+        min-height: 44px;
+        padding: 5px 9px;
+        font-size: 13px;
+    }
+    #inGameUI[data-mtab="map"] .wod-m-sheet--map .layer-toggles .layer-ico { width: 16px; height: 16px; }
+    #inGameUI[data-mtab="map"] .wod-m-sheet--map #terrainKeyBody { columns: 3 150px; }
+}
+/* ---- Screen sizes (v17.8): pages and popups found by the wider probe (scripts/probe-screen-sizes.js) ---- */
+/* Shop missions picker: the name, date line and Owned badge each get their own line. */
+.shop-map-card .shop-map-meta { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+.shop-map-card .shop-option-desc { margin-top: 0; }
+/* Campaign briefing and mission messages: only the text scrolls, the button row stays below it, and the panel fits the screen. */
+#wodMissionPopupOverlay.overlay { justify-content: safe center; }
+#wodMissionPopupPanel {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    max-height: min(640px, calc(100dvh - 24px));
+    box-sizing: border-box;
+}
+#wodMissionPopupPanel > * { flex: 0 0 auto; }
+#wodMissionPopupPanel .wod-mission-popup-body {
+    flex: 0 1 auto;
+    min-height: 3em;
+    margin-bottom: 0;
+    padding-right: 4px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+}
+#wodMissionPopupPanel .wod-mission-popup-actions {
+    position: static;
+    margin: 0;
+    padding: 14px 0 0;
+    background: none;
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+#wodMissionPopupPanel .wod-mission-popup-actions::before { content: none; }
+@media (max-height: 520px) and (orientation: landscape) {
+    #wodMissionPopupPanel { width: min(640px, 94vw); padding: 12px 18px; }
+    #wodMissionPopupPanel .wod-mission-popup-title { margin-bottom: 8px; font-size: 1.2rem; }
+}
+/* Dock card: never taller than the room between the top bar and the bars at the bottom (it scrolls), and a bigger close button. */
+.wod-dock-card { box-sizing: border-box; max-height: calc(100dvh - 230px); overflow-y: auto; }
+@media (max-width: 720px), ((hover: none) and (pointer: coarse)) {
+    .wod-dock-card { max-height: calc(100dvh - 290px); }
+    .wod-dock-card-x { min-width: 36px; min-height: 36px; }
+}
+@media (max-height: 520px) and (orientation: landscape) {
+    .wod-dock-card { top: 70px; bottom: auto; max-height: calc(100dvh - 132px); }
+}
+/* Invite a friend to a seat: the friends are buttons, which drew their names in the browser's black. */
+button.mp-friend-row { color: #ecf0f1; font: inherit; }
+button.mp-friend-row:hover, button.mp-friend-row:focus-visible { border-color: rgba(241, 196, 15, 0.6); background: rgba(241, 196, 15, 0.08); outline: none; }
+/* Saved games opened from the pause menu: on a phone or tablet it opened behind the pause menu. */
+body:has(#savesPanel.wod-saves-ingame:not(.hidden)) #escMenu { visibility: hidden; }
+/* Game lobby: in a narrow seats column (wider screens than a phone) the Kick button shows only its icon and the Player
+   or AI chip is left out (the line under the name says the same), so names and clan badges have room. A name or clan
+   that still does not fit takes a second line instead of being cut short. */
+#mpGameLobbyScreen .mp-gl-col--players { container-type: inline-size; }
+@media (min-width: 521px) {
+    @container (max-width: 430px) {
+        #mpGameLobbyScreen .mp-gl-seat-text { white-space: normal; overflow-wrap: anywhere; }
+        #mpGameLobbyScreen .mp-gl-type-chip { display: none; }
+        #mpGameLobbyScreen .mp-gl-kick { font-size: 0; gap: 0; padding: 0 8px; }
+        #mpGameLobbyScreen .wod-clan-badge--seat { max-width: 100%; border-radius: 10px; }
+        #mpGameLobbyScreen .wod-clan-badge--seat .wod-clan-badge-name { white-space: normal; overflow-wrap: anywhere; }
+        #mpGameLobbyScreen .mp-gl-seat-dd .wod-dd-btn { min-width: 0; }
+        #mpGameLobbyScreen .mp-gl-seat-actions { gap: 5px; }
+    }
+}
+/* ---- Screen sizes (v17.8): Missions with nothing to list. The message box shrinks and scrolls, so Back and Saved games stay on screen on a short window ---- */
+#missionsPanel #wodMissionEmpty { flex: 0 1 auto; min-height: 0; overflow-y: auto; }
+@media (max-height: 520px) and (orientation: landscape) {
+    #missionsPanel #wodMissionEmpty { padding: 12px; }
+    #missionsPanel .panel.panel-wide { padding-top: 12px; }
+    #missionsPanel .panel.panel-wide > h2 { margin-bottom: 8px; }
+    #missionsPanel .wod-mission-source-tabs { margin-bottom: 10px; padding-bottom: 8px; }
+    #missionsPanel .wod-map-lib-sub { margin-bottom: 10px; }
+}
+/* ---- Screen sizes (v17.8): Add friend on the rankings is big enough to tap ---- */
+@media (hover: none) and (pointer: coarse) {
+    .mp-lb-add-friend { min-height: 30px; }
+}
+/* On a phone the guide's number tables fit the screen (headers wrap, tighter cells) instead of scrolling sideways. */
+@media (max-width: 600px) {
+    .help-guide-table { font-size: 13px; }
+    .help-guide-table th, .help-guide-table td { padding: 6px 7px; }
+    .help-guide-table thead th { white-space: normal; letter-spacing: 0; font-size: 11px; }
+    .help-guide-table tbody th { overflow-wrap: anywhere; }
+}
+/* ---- Screen sizes (v17.8): on a narrow phone held sideways the objective's rule may take two lines, so it is not cut short ---- */
+@media (max-width: 760px) and (max-height: 520px) and (orientation: landscape) {
+    #inGameUI .wod-m-objective-rule { -webkit-line-clamp: 2; line-height: 1.2; }
+}

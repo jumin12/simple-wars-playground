@@ -1396,7 +1396,9 @@ function drawClassicUnitShape(ctx, type, ur, uColor, unitOpt) {
             let s = ur * 0.92;
             let clw = Math.max(1.22, ur * 0.088);
             let cp = clw * 0.62;
-            ctx.fillStyle = '#f1c40f';
+            // (gold carries money, brown lumber, green recruits)
+            const cg = unitOpt && unitOpt.convoyCargo;
+            ctx.fillStyle = cg === 'lumber' ? '#c98b4f' : cg === 'manpower' ? '#7fc47a' : '#f1c40f';
             ctx.fillRect(-s * 0.5, -s * 0.5, s, s);
             ctx.strokeStyle = '#000';
             ctx.lineWidth = clw;
@@ -1573,7 +1575,7 @@ function wodEnsureUnitBodySprite(unit, radius, color) {
         faceQ = Math.round(ang / (Math.PI / 16)) & 31;
     }
     let key = (unit.isGeneral?'general:':'')+(WOD_ANCIENT_CIV_SKIN_IDS.includes(skin)?'emblem'+(globalThis.WOD_ANCIENT_CIV_ART_REVISION||0)+':':'')+((skin.startsWith('board_')||skin==='atlasUnits'||skin==='diorama3d'||WodStoreCatalog.premiumBase(skin)||WOD_RUSE_SKIN_IDS.includes(skin)||WOD_SPECIALIST_UNITS[type])?wodGetRenderPeriod()+':':'')+skin + '|' + type + '|' + (color || '') + '|' + rQ + '|' + faceQ +
-        (unit.convoySeaRoute ? '|s' : '')+(unit.cargo?'|cargo:'+unit.cargo.type:'|empty');
+        (unit.convoySeaRoute ? '|s' : '')+(unit.cargo?'|cargo:'+unit.cargo.type:'|empty')+(unit.type==='convoy'&&unit.convoyCargo&&unit.convoyCargo!=='money'?'|cg:'+unit.convoyCargo:'');
     let cache = gameData._unitSpriteCache;
     if(!cache) cache = gameData._unitSpriteCache = new Map();
     let hit = cache.get(key);

@@ -55,6 +55,15 @@ function wodAiShouldKeepCurrentOrder(unit) {
             unit._trafficYield=null;unit._aiMoveIntent=null;unit.aiOrderUntil=0;
             gameData._aiMoveQueue?.delete(unit);return false;
         }
+        // A town's guard steps aside for a passing comrade only briefly while
+        // enemies are near: its sidestep could end cells away from the town,
+        // and it stayed there while a lone raider walked in and took the town.
+        const post=job?.kind==='defend'&&job.city,at=post&&getNearestHexToPoint(unit.x,unit.y);
+        if(post&&clock>=yielding.supportCheckAfter&&(at?.q!==post.q||at?.r!==post.r)&&
+            wodAiThreats(unit.owner).some(e=>Math.hypot(e.x-post.x,e.y-post.y)<(gameData.hexRadius||20)*9)){
+            unit._trafficYield=null;unit._aiMoveIntent=null;unit.aiOrderUntil=0;
+            gameData._aiMoveQueue?.delete(unit);return false;
+        }
         if(clock>=yielding.supportCheckAfter&&wodAiIssueGroupCombatSupport(unit,job,false)){
             // Give traffic time to clear, then find a fresh firing lane.
             // A parked fighter must not reserve this soldier for 25 seconds.
@@ -263,12 +272,12 @@ function wodAiAssignWaypoints(unit, ...rest) {
 function wodAiSelectCombatTarget(unit,control) {
     if(!unit||unit.owner<=0||unit.hp<=0||wodMpIsHumanOwner(unit.owner))return false;
     const clear=()=>{if(unit._aiFireTarget&&unit.preferredTargetUid===unit._aiFireTarget){unit.preferredTargetUid=null;unit._combatProxTick=-1;}unit._aiFireTarget=null;};
-    if(unit.moraleBroken||unit.retreating||unit.boardTransportUid||!(unit.damage>0)){clear();return false;}
+    if(unit.moraleBroken||unit.retreating||unit.boardTransportUid||!(unit.damage>0)||wodIsSmallBoat(unit)){clear();return false;}
     const state=control[unit.owner]||=( {known:wodAiKnownEntities(unit.owner).filter(e=>e.hp>0&&e.type!=='convoy'&&wodIsHostileOwner(e.owner,unit.owner)),damage:new Map(),assignments:new Map()} );
     const prior=state.assignments.get(unit.uid);
     if(prior)state.damage.set(prior.uid,Math.max(0,(state.damage.get(prior.uid)||0)-prior.dps));
     state.assignments.delete(unit.uid);
-    const range=(unit.range||0)*wodGeneralStatMultiplier(unit);
+    const range=(unit.range||0);
     let best=null,bestScore=-Infinity,bestDps=0;
     const targets=state.known.filter(e=>e.hp>0&&!e.boardTransportUid&&wodIsHostileOwner(e.owner,unit.owner)&&wodOwnerCanSee(unit.owner,e)&&Math.hypot(unit.x-e.x,unit.y-e.y)<=range)
         .map(enemy=>({enemy,dps:wodAiDpsAgainst(unit,enemy,unit.owner)})).filter(t=>t.dps>0);

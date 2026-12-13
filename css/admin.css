@@ -38,10 +38,19 @@
 .adm-desc { margin: 0; color: var(--wod-text-muted); font-size: 14px; font-style: italic; overflow-wrap: anywhere; }
 .adm-sub-h { margin: 6px 0 0; font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--wod-text-muted); }
 .adm-empty { margin: 4px 0; color: var(--wod-text-muted); font-size: 14px; }
+.adm-count { margin: 2px 0 6px; color: var(--wod-text-muted); font-size: 13px; }
+.adm-more { display: block; margin: 10px auto 2px; }
 .adm-log .adm-row { padding: 8px 12px; }
 
 /* The Shop view: gold packs and every shop item (js/admin.js wodAdminShopHtml). */
 .adm-shop { display: flex; flex-direction: column; gap: 10px; }
+/* Play stats: the figures at the top */
+.adm-tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin:10px 0 4px}
+.adm-tile{display:flex;flex-direction:column;gap:2px;padding:10px 12px;border:1px solid rgba(255,255,255,.12);border-radius:8px;background:rgba(255,255,255,.04)}
+.adm-tile-n{font-size:22px;line-height:1.1;color:var(--wod-gold-bright)}
+.adm-tile-l{font-size:13px}
+.adm-tile-note{font-size:11px;color:var(--wod-text-muted)}
+.adm-table--narrow{width:auto;min-width:320px}
 .adm-table { width: 100%; border-collapse: collapse; font-size: 13px; }
 .adm-table th { text-align: left; font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--wod-text-muted); padding: 6px 8px; border-bottom: 1px solid rgba(255, 255, 255, 0.12); }
 .adm-table td { padding: 6px 8px; border-bottom: 1px solid rgba(255, 255, 255, 0.06); vertical-align: top; }
@@ -55,3 +64,10 @@
 @media (max-width: 620px) {
     .adm-table { display: block; overflow-x: auto; }
 }
+.adm-row-numbers strong { color: var(--wod-gold-bright); font-weight: 800; }
+.adm-day { margin: 14px 0 4px; padding: 12px 14px; border-radius: 10px; background: rgba(255, 255, 255, 0.03); border: 1px solid rgba(255, 255, 255, 0.07); }
+.adm-day-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 6px; }
+.adm-day-head .adm-row-meta { margin: 0; }
+.adm-day-winner { margin: 4px 0 8px; font-size: 14px; }
+.adm-day-note { color: #ffd2a8; }
+.adm-day .adm-table { margin-top: 4px; }

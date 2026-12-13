@@ -2152,7 +2152,7 @@ function wodBridgePlacementError(br, owner, skipCost=false, cost=null) {
     let probe = wodNormalizeBridgeRecord(Object.assign({}, br));
     if(!probe) return 'Invalid bridge.';
     let keys = wodBridgeFootprintHexKeys(probe);
-    if(!keys.length) return 'Bridge must cover map tiles.';
+    if(!keys.length) return 'The bridge must stay on the map.';
     let water = 0,
         blocked = 0;
     for(let ki = 0; ki < keys.length; ki++) {
@@ -2169,6 +2169,9 @@ function wodBridgePlacementError(br, owner, skipCost=false, cost=null) {
     if(wodBridgeOverlapsExisting(probe)) return 'Another bridge is in the way.';
     // Priced by the water crossed; a caller that already counted the cells passes the price.
     if(owner && !skipCost && wodPlayerTreasury(owner) < (cost != null ? cost : wodBridgeRecordCells(probe) * WOD_PRICE_BRIDGE_PER_CELL)) return 'Not enough money for a bridge.';
+    // (and lumber, per water cell: js/resources.js)
+    if(owner && !skipCost && typeof wodPlayerLumber === 'function' &&
+        wodPlayerLumber(owner) < wodBuildLumberCost('bridge', cost != null ? Math.round(cost / WOD_PRICE_BRIDGE_PER_CELL) : wodBridgeRecordCells(probe))) return 'Not enough lumber for this bridge.';
     return null;
 }
 async function wodNaturalizeBiomeBlends(seedOffset, mapShape) {
@@ -4370,6 +4373,8 @@ async function assignStartingCities() {
     wodResetEndCountdowns();
     let preserveLoadedLayout = !!(gameData.loadedCustomMap && (!gameData.mp || !gameData.mp.enabled));
     let useMapFileStartEconomy = !!(preserveLoadedLayout && gameData._mapExportHadStartEconomy);
+    // (each side's lumber from the map file, read when the match's sites are set up: wodStartLumberFor)
+    gameData._matchStartLumber = useMapFileStartEconomy ? wodNormalizeStartLumber(gameData.startLumberByOwner) : null;
     // Clear entities for procedural maps; keep authored units on loaded library / editor exports.
     if(!preserveLoadedLayout && !gameData._wodMpLaunchFromCommitted) gameData.entities = [];
     gameData._generalMap = null;
@@ -4426,8 +4431,6 @@ async function assignStartingCities() {
     if(gameData._wodProcgenBorderFirstApplied && gameData.cities && gameData.cities.length >= ownersList.length &&
         ownersList.every(o => gameData.cities.some(c => c && c.owner === o))) {
 
-        gameData.tradeTimer = 0;
-
         let locO = (!gameData.mp || !gameData.mp.enabled) ? 1 : (gameData.mp.localSlot || 1);
         for(let owner of ownersList) {
             gameData.aiMoneyByOwner[owner] = owner === locO ? 0 : (parseInt(document.getElementById('setupMoney').value) || 10000);
@@ -4438,6 +4441,8 @@ async function assignStartingCities() {
         gameData._landIncomeCacheDirty = true;
         // Keep water claimed for naval play; visible frontlines stop at the open sea.
         wodAssignAllWaterFromNearestLand(true);
+        // Balanced maps: every side's ore, timber and farmland turned from one model, like its towns (js/resources.js).
+        if(!gameData._resourceSitesAuthored) wodSymMirrorResourceSites(ownersList);
         if(!(gameData._mapGenOptions && gameData._mapGenOptions.units === false) && !gameData._wodMpLaunchFromCommitted) {
             gameData.entities = [];
             gameData._generalMap = null;
@@ -4463,7 +4468,6 @@ async function assignStartingCities() {
     if(preserveLoadedLayout) {
         wodNormalizeStartingCityEconomy(ownersList);
         wodReduceAuthoredStartingArmy(ownersList);
-        gameData.tradeTimer = 0;
         let locO = 1;
         let startMoney = parseInt(document.getElementById('setupMoney').value, 10) || 10000;
         let startMp = 5000;
@@ -4542,8 +4546,6 @@ async function assignStartingCities() {
         return out;
     }
     let ownerCenters = computeOwnerCentersFromCities();
-
-    gameData.tradeTimer = 0;
 
     let startCities = [];
     let locO = (!gameData.mp || !gameData.mp.enabled) ? 1 : (gameData.mp.localSlot || 1);
@@ -4927,6 +4929,8 @@ async function generateMap() {
     gameData.hexes = {}; gameData.hexList = [];
     gameData.cities = []; gameData.roads = []; gameData.entities = []; gameData.forts = []; gameData.bridges = [];
     gameData.hospitals = [];
+    gameData.resourceSites = []; gameData._resourceSitesAuthored = false;
+    gameData.docks = []; gameData.tradeLinks = null; gameData.tradeNodeOwners = null; gameData.tradeFailed = {}; gameData.tradeLog = []; gameData._tradeHighlight = null;
     gameData._generalMap = null;
     gameData._wodCitySplitAnglePhase = null;
 
@@ -5128,7 +5132,7 @@ async function generateMap() {
 
     if(wantTerritory && wantCities) {
         if(!procSucceeded || !gameData._startingBorderQuality?.ok)
-            throw new Error('Cannot deploy an unvalidated procedural map');
+            throw new Error('This map can\'t be played; generate a new one');
         await assignStartingCities();
     } else if(wantCities && !wantTerritory) {
         for(let hx of gameData.hexList) setHexOwner(hx, 0);

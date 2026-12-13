@@ -461,7 +461,13 @@ function createClans({ dataDir, profiles, nameOf, isOnline, pool, now = Date.now
             clan.history.unshift({ at: now(), tier, outcome: won ? 'won' : 'lost', kills, losses, opponent: other.clan ? { id: other.clan.id, name: shownName(other.clan), emblem: other.clan.emblem } : { name: 'A disbanded clan', emblem: 'p:shield' }, players: (side.players || []).map(nameOf) });
             clan.history = clan.history.slice(0, HISTORY_LEN);
             (clan.recordedWars ||= []).push(warId); clan.recordedWars = clan.recordedWars.slice(-64);
-            say(clan, (won ? 'Won' : 'Lost') + ' a ' + tier + ' war against ' + (other.clan ? shownName(other.clan) : 'a disbanded clan') + ' (' + (side.players || []).map(nameOf).join(' & ') + ').');
+            // (two whole sentences, so each language can word a win and a loss its own way)
+            // (and whole sentences for a foe that disbanded, since many languages change the words after "against")
+            const who = (side.players || []).map(nameOf).join(' & ');
+            if(other.clan) {
+                const foe = shownName(other.clan);
+                say(clan, won ? 'Won a ' + tier + ' war against ' + foe + ' (' + who + ').' : 'Lost a ' + tier + ' war against ' + foe + ' (' + who + ').');
+            } else say(clan, won ? 'Won a ' + tier + ' war against a disbanded clan (' + who + ').' : 'Lost a ' + tier + ' war against a disbanded clan (' + who + ').');
         }
         changed(a.clan, b.clan);
         return true;

@@ -1053,8 +1053,8 @@ function wodAiIssueTownDefense(unit,job) {
             const stand=getNearestHexToPoint(foe.x+Math.cos(angle)*range,foe.y+Math.sin(angle)*range);
             const points=getHexesInRadius(stand.q,stand.r,2).map(p=>gameData.hexes[p.q+','+p.r]).filter(h=>h&&!isWaterHex(h)&&canUnitEnterHex(unit,h)&&wodAiCanReach(unit,h));
             const used=state.targets||=( {} );
-            const firing=points.some(h=>Math.hypot(h.x-foe.x,h.y-foe.y)<=(unit.range||50)*wodGeneralStatMultiplier(unit)*.98);
-            const score=h=>(firing&&Math.hypot(h.x-foe.x,h.y-foe.y)>(unit.range||50)*wodGeneralStatMultiplier(unit)*.98?hr*100:0)+Math.hypot(h.x-stand.x,h.y-stand.y)+Math.abs(Math.hypot(h.x-foe.x,h.y-foe.y)-(unit.range||50)*.75)*2+
+            const firing=points.some(h=>Math.hypot(h.x-foe.x,h.y-foe.y)<=(unit.range||50)*.98);
+            const score=h=>(firing&&Math.hypot(h.x-foe.x,h.y-foe.y)>(unit.range||50)*.98?hr*100:0)+Math.hypot(h.x-stand.x,h.y-stand.y)+Math.abs(Math.hypot(h.x-foe.x,h.y-foe.y)-(unit.range||50)*.75)*2+
                 getTerrainDefenseModifier(unit,h)*hr*5+
                 Object.entries(used).filter(([id,p])=>id!==unit.uid&&Math.hypot(p.x-h.x,p.y-h.y)<(unit.radius||12)*2+8).length*hr*30;
             points.sort(wodByScore(score));target=points[0]||stand;used[unit.uid]={x:target.x,y:target.y};

@@ -126,6 +126,9 @@ const server=H.createStaticServer();
   results.town=await page.evaluate(()=>{
    fixtureReset();for(const h of gameData.hexList)h.owner=h.q<0?1:2;
    const target=fixtureTown(-9,0,1,'Entire town'),home=fixtureTown(15,0,2,'AI home');
+   // (since 2026-12-08 one town no longer pays the upkeep of fifteen units, and an unpaid army wastes away: this checks
+   // how the attack spreads over the town, so the computer is given the money)
+   gameData.aiMoneyByOwner[2]=100000;
    for(let q=-13;q<=-5;q++)for(let r=-3;r<=3;r++){const h=gameData.hexes[`${q},${r}`];h.cityId=target.id;h.type='urban';}
    delete target._urbanHexCache;
    for(let i=0;i<15;i++){const h=gameData.hexes[`${4+i%3},${-7+Math.floor(i/3)*3}`];createUnitAt(i<2?'heavy':'light',h.x,h.y,2,{startSpawn:true});}

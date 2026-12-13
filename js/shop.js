@@ -640,7 +640,7 @@ function wodNormalizeShopMissionEntry(raw) {
     if(!raw || !raw.id || !raw.file) return null;
     return Object.assign({}, raw, {
         storeMission: true,
-        packType: raw.packType || raw.pack || 'oneshot',
+        packType: raw.packType || raw.pack || 'replayable',
         kind: raw.kind || 'mission',
         price: raw.priceVersion === 2 ? raw.price : WodStoreCatalog.price(raw.price || 150), priceVersion: 2
     });
@@ -649,7 +649,7 @@ async function wodLoadShopMapCatalog() {
     if(wodShopMapCatalogLoaded) return wodShopMapCatalog;
     try {
         let res = await fetch(WOD_SHOP_MAPS_DIR + 'manifest.json', { cache: 'no-cache' });
-        if(!res.ok) throw new Error('manifest missing');
+        if(!res.ok) throw new Error('mission list missing');
         let json = await res.json();
         let fromMissions = (json.missions || []).map(wodNormalizeShopMissionEntry).filter(Boolean);
         let fromMaps = (json.maps || []).map(wodNormalizeShopMissionEntry).filter(Boolean);
@@ -711,7 +711,7 @@ function purchaseShopMap(entry) {
     if(wodOwnsShopVisual(shopId)) return true;
     if(!wodShopMissionEraOwned(entry)) {
         const era = wodShopMissionEra(entry), price = Math.max(0, entry.price | 0) || WOD_SHOP_MAP_DEFAULT_PRICE;
-        showNotification('This mission needs the ' + wodPeriodLabel(era) + ' army. Unlock it in Shop → Troop skins, then the mission costs ' + price + 'g.');
+        showNotification('This mission needs the ' + wodPeriodLabel(era) + ' army. Unlock it in Shop → Troop skins, then buy the mission for ' + price + 'g.');
         wodShopShowEraArmy(era);
         return false;
     }
@@ -787,7 +787,7 @@ async function wodApplyOwnedShopMapToSetup(entry) {
         return false;
     }
     if(!wodApplyMapExportToSetup(data)) {
-        showNotification('Mission data could not be applied.');
+        showNotification('This mission could not be loaded.');
         return false;
     }
     gameData._equippedShopMapId = entry.id;
@@ -858,7 +858,7 @@ async function wodEquipShopMap(entry) {
         return false;
     }
     if(!wodApplyMapExportToSetup(data)) {
-        showNotification('Mission data could not be applied.');
+        showNotification('This mission could not be loaded.');
         return false;
     }
     gameData._equippedShopMapId = entry.id;
@@ -870,75 +870,106 @@ async function wodEquipShopMap(entry) {
     renderShopMapsTab();
     return true;
 }
+// Shop → Missions has two sub-tabs: the campaigns (linked stages played in order) and the single battles. Only the
+// chosen one is drawn; it stays chosen while the game runs.
+const WOD_SHOP_MISSION_GROUPS = [
+    { id: 'campaigns', note: 'Linked battles played in order: win a stage to unlock the next. Your progress is saved, and stages you have unlocked stay replayable.' },
+    { id: 'battles', note: 'Single battles, each on a map of the real battlefield with the armies that fought there.' }
+];
+let wodShopMissionGroup = 'campaigns';
+function wodShopMissionGroupOf(entry) {
+    return entry && entry.stages && entry.stages.length ? 'campaigns' : 'battles';
+}
+/** Shows one sub-tab of Shop → Missions ('campaigns' or 'battles'). */
+function wodSetShopMissionGroup(id) {
+    if(!WOD_SHOP_MISSION_GROUPS.some(g => g.id === id)) return;
+    wodShopMissionGroup = id;
+    wodSyncShopMissionSubtabs();
+    return renderShopMapsTab();
+}
+function wodSyncShopMissionSubtabs() {
+    document.querySelectorAll('#shopTabMaps [data-mission-group]').forEach(btn => {
+        if(!btn._wodBound) { btn._wodBound = true; btn.addEventListener('click', () => { void wodSetShopMissionGroup(btn.dataset.missionGroup); }); }
+        const on = btn.dataset.missionGroup === wodShopMissionGroup;
+        btn.classList.toggle('active', on);
+        btn.setAttribute('aria-selected', on ? 'true' : 'false');
+        const count = btn.querySelector('.shop-subtab-count');
+        if(count) count.textContent = wodShopMapCatalog.length ? String(wodShopMapCatalog.filter(e => wodShopMissionGroupOf(e) === btn.dataset.missionGroup).length) : '';
+    });
+}
 async function renderShopMapsTab() {
     let host = document.getElementById('shopMapOptions');
     if(!host) return;
     let token = ++wodShopMapRenderToken;
     await wodLoadShopMapCatalog();
     if(token !== wodShopMapRenderToken) return;
+    wodSyncShopMissionSubtabs();
     host.innerHTML = '';
     if(!wodShopMapCatalog.length) {
         host.innerHTML = '<div class="shop-empty-state"><p><strong>Missions coming soon</strong></p></div>';
         return;
     }
-    // One section per era, the modern era (the army everyone starts with) first. A mission from an older era is bought
-    // with gold once its era's army is unlocked (wodShopMissionEraOwned).
+    // The chosen sub-tab's missions, one section per era, the modern era (the army everyone starts with) first. A mission
+    // from an older era is bought with gold once its era's army is unlocked (wodShopMissionEraOwned).
     const ordered = [];
-    for(const era of WOD_PERIOD_IDS) {
-        const entries = wodShopMapCatalog.filter(e => wodShopMissionEra(e) === era);
-        if(!entries.length) continue;
-        const armyOwned = era === 'modern' || wodIsPeriodUnlocked(era), label = wodPeriodLabel(era);
-        const head = document.createElement('div');
-        head.className = 'shop-mission-era' + (armyOwned ? '' : ' shop-mission-era-locked');
-        head.dataset.era = era;
-        head.innerHTML = '<span class="shop-mission-era-name">' + wodEscapeHtml(era === 'modern' ? 'Modern era' : label + ' era') + '</span>' +
-            '<span class="shop-mission-era-note">' + wodEscapeHtml(era === 'modern' ? 'Your starting army. Buy these missions with gold.'
-                : armyOwned ? 'You own the ' + label + ' army. Buy these missions with gold.'
-                : 'Needs the ' + label + ' army from Troop skins, then gold for each mission.') + '</span>' +
-            (armyOwned ? '' : '<button type="button" class="menu-btn shop-mission-era-get">Get the ' + wodEscapeHtml(label) + ' army</button>');
-        const get = head.querySelector('.shop-mission-era-get');
-        if(get) get.addEventListener('click', () => wodShopShowEraArmy(era));
-        ordered.push(head, ...entries);
+    for(const group of WOD_SHOP_MISSION_GROUPS.filter(g => g.id === wodShopMissionGroup)) {
+        const inGroup = wodShopMapCatalog.filter(e => wodShopMissionGroupOf(e) === group.id);
+        const top = document.createElement('div');
+        top.className = 'shop-mission-group';
+        top.dataset.group = group.id;
+        top.innerHTML = '<p class="shop-mission-group-note">' + wodEscapeHtml(group.note) + '</p>';
+        ordered.push(top);
+        for(const era of WOD_PERIOD_IDS) {
+            const entries = inGroup.filter(e => wodShopMissionEra(e) === era);
+            if(!entries.length) continue;
+            const armyOwned = era === 'modern' || wodIsPeriodUnlocked(era), label = wodPeriodLabel(era);
+            const head = document.createElement('div');
+            head.className = 'shop-mission-era' + (armyOwned ? '' : ' shop-mission-era-locked');
+            head.dataset.era = era;
+            head.dataset.group = group.id;
+            head.innerHTML = '<span class="shop-mission-era-name">' + wodEscapeHtml(era === 'modern' ? 'Modern era' : label + ' era') + '</span>' +
+                '<span class="shop-mission-era-note">' + wodEscapeHtml(era === 'modern' ? 'Your starting army. Buy these missions with gold.'
+                    : armyOwned ? 'You own the ' + label + ' army. Buy these missions with gold.'
+                    : 'Needs the ' + label + ' army from Troop skins, then gold for each mission.') + '</span>' +
+                (armyOwned ? '' : '<button type="button" class="menu-btn shop-mission-era-get">Get the ' + wodEscapeHtml(label) + ' army</button>');
+            const get = head.querySelector('.shop-mission-era-get');
+            if(get) get.addEventListener('click', () => wodShopShowEraArmy(era));
+            ordered.push(head, ...entries);
+        }
     }
     for(let entry of ordered) {
         if(entry instanceof HTMLElement) { host.appendChild(entry); continue; }
         let shopId = wodShopMapShopId(entry.id);
         let owned = wodOwnsShopVisual(shopId);
         let price = Math.max(0, entry.price | 0) || WOD_SHOP_MAP_DEFAULT_PRICE;
-        let spent = wodIsStoreMissionSpent(entry.id);
-        let oneshot = wodIsStoreMissionOneShot(entry);
         let eraLocked = !owned && !wodShopMissionEraOwned(entry);
         let card = document.createElement('button');
         card.type = 'button';
         card.dataset.missionId=entry.id;
         card.dataset.era = wodShopMissionEra(entry);
-        card.className = 'shop-codex-card shop-mission-card' + (owned ? '' : ' shop-visual-locked') + (spent ? ' shop-mission-spent' : '') + (eraLocked ? ' shop-mission-needs-army' : '');
+        card.dataset.group = wodShopMissionGroupOf(entry);
+        card.className = 'shop-codex-card shop-mission-card' + (owned ? '' : ' shop-visual-locked') + (eraLocked ? ' shop-mission-needs-army' : '');
         card.title = entry.description || entry.name || entry.id;
         let badge;
         if(eraLocked) badge = 'Needs ' + wodPeriodLabel(wodShopMissionEra(entry)) + ' army · ' + price + 'g';
         else if(!owned) badge = price + 'g';
-        else if(spent && oneshot) badge = 'Done';
         else badge = entry.stages?entry.stages.filter(s=>wodIsStoreMissionCompleted(s.id)).length+' / '+entry.stages.length+' complete':'Owned';
         card.innerHTML =
             '<span class="shop-codex-art"><canvas width="560" height="300" aria-hidden="true"></canvas></span>' +
             '<span class="shop-codex-tag">' + badge + '</span>' +
             '<span class="shop-codex-name">' + wodEscapeHtml(entry.name || entry.id) + '</span>' +
-            '<span class="shop-mission-meta">' + wodEscapeHtml([entry.date,wodPeriodLabel(entry.gamePeriod||'modern'),entry.difficulty,entry.stages?.length?entry.stages.length+'-stage campaign':oneshot?'One-shot':'Replayable'].filter(Boolean).join(' · ')) + '</span>' +
+            '<span class="shop-mission-meta">' + wodEscapeHtml([entry.date,wodPeriodLabel(entry.gamePeriod||'modern'),entry.difficulty,entry.stages?.length?entry.stages.length+'-stage campaign':'Replayable'].filter(Boolean).join(' · ')) + '</span>' +
             '<span class="shop-mission-description">' + wodEscapeHtml(entry.stages?entry.description:entry.objective||entry.description||'') + '</span>';
         card.addEventListener('click', () => {
             if(owned) {
-                showNotification(spent && oneshot
-                    ? 'Already completed — one-shot missions cannot be replayed.'
-                    : 'Open Missions → Store to play this mission.');
-                if(!spent || !oneshot) {
-                    _wodMissionListTab = 'store';
-                    showPanel('missions');
-                    void wodRefreshMissionsPanel().then(()=>{
-                        const stages=wodShopMissionStages().filter(s=>s.packId===entry.id||s.id===entry.id);
-                        const next=stages.find(s=>wodStoreMissionPlayable(s)&&!wodIsStoreMissionCompleted(s.id))||stages.find(wodStoreMissionPlayable);
-                        if(next){wodSelectMissionEntry(next);document.querySelector('#wodMissionList [data-mission-id="'+next.id+'"]')?.scrollIntoView({block:'nearest'});}
-                    });
-                }
+                showNotification('Open Missions → Store to play this mission.');
+                _wodMissionListTab = 'store';
+                showPanel('missions');
+                void wodRefreshMissionsPanel().then(()=>{
+                    const stages=wodShopMissionStages().filter(s=>s.packId===entry.id||s.id===entry.id);
+                    const next=stages.find(s=>wodStoreMissionPlayable(s)&&!wodIsStoreMissionCompleted(s.id))||stages.find(wodStoreMissionPlayable);
+                    if(next){wodSelectMissionEntry(next);document.querySelector('#wodMissionList [data-mission-id="'+next.id+'"]')?.scrollIntoView({block:'nearest'});}
+                });
                 return;
             }
             wodEquipShopMap(entry);

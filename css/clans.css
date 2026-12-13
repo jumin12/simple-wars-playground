@@ -278,3 +278,17 @@
 }
 .clan-name-taken p { margin: 0; flex: 1 1 260px; }
 .clan-name-taken-note { color: #f5b7b1; }
+/* ---- Screen sizes (v17.8): clan descriptions take up to two lines and long names wrap, instead of being cut ---- */
+.clan-list-desc { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.clan-browse-meta { white-space: normal; }
+@media (max-width: 600px) {
+    .clan-member-name { white-space: normal; overflow-wrap: anywhere; }
+}
+/* ---- Screen sizes (v17.8): on a clan's page, long member names and the clan a war was against wrap at every size ---- */
+.clan-member-name { white-space: normal; overflow-wrap: anywhere; }
+.clan-war-vs { white-space: normal; }
+.clan-war-vs .wod-clan-badge--sm { max-width: 100%; border-radius: 10px; }
+.clan-war-vs .wod-clan-badge-name { white-space: normal; overflow-wrap: anywhere; }
+@media (hover: none) and (pointer: coarse) {
+    .clan-member-name.wod-profile-namelink { padding-top: 3px; padding-bottom: 3px; }
+}

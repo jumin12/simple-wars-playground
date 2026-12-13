@@ -31,6 +31,99 @@ function wireColorBlindCheckbox() {
         if(t && t.classList && t.classList.contains('opt-color-blind-sync')) wodSetColorBlind(!!t.checked);
     });
 }
+/** Settings, Accessibility: interface size. The Steam game zooms the whole page as a browser's own zoom does (the
+ *  preload's simpleWarsDesktop.setZoom), so menus, text and the map all scale and the page lays out for the smaller
+ *  space. A web page can't set the browser's zoom, so in a browser the setting is hidden and a note says to use the
+ *  browser's own zoom. Auto (0, the default) is 100% up to a 1920 by 1080 screen and bigger on a larger one: 125% on
+ *  2560 by 1440, 200% on 3840 by 2160. */
+const WOD_UI_SCALES = [80, 90, 100, 110, 125, 150, 175, 200];
+const WOD_UI_SCALE_AUTO = 0;
+function wodUiScaleSupported() {
+    return !!(window.simpleWarsDesktop && typeof window.simpleWarsDesktop.setZoom === 'function');
+}
+function wodUiScale() {
+    const v = gameData.uiSettings && gameData.uiSettings.uiScale;
+    return WOD_UI_SCALES.includes(v) ? v : WOD_UI_SCALE_AUTO;
+}
+/** The size to zoom to: the choice, or for Auto the biggest size no larger than the screen is next to 1920 by 1080. */
+function wodUiScaleTarget() {
+    const v = wodUiScale();
+    if(v !== WOD_UI_SCALE_AUTO) return v;
+    const s = wodUiScaleWindowSize(), fit = 100 * Math.min(s.w / 1920, s.h / 1080);
+    let pct = 100;
+    for(const p of WOD_UI_SCALES) if(p > pct && p <= fit + 0.5) pct = p;
+    return pct;
+}
+/** The window's size at 100% (the page's size times its zoom). */
+function wodUiScaleWindowSize() {
+    let z = 1;
+    try { z = Number(window.simpleWarsDesktop.getZoom()) || 1; } catch(_) {}
+    return { w: window.innerWidth * z, h: window.innerHeight * z };
+}
+/** The largest size that leaves the page at least 960 by 600 (the Steam window's smallest size: below it the top bar
+ *  and the menus no longer fit). 100% is always allowed. */
+function wodUiScaleMax() {
+    const s = wodUiScaleWindowSize();
+    let max = 100;
+    for(const p of WOD_UI_SCALES) if(p > max && s.w * 100 / p >= 959.5 && s.h * 100 / p >= 599.5) max = p;
+    return max;
+}
+/** Zooms to the chosen size, or the largest that fits this window if that is smaller (the choice is kept for a bigger
+ *  screen); sizes that don't fit are grayed out in the lists. */
+function wodApplyUiScale() {
+    if(!wodUiScaleSupported()) return;
+    const max = wodUiScaleMax(), want = Math.min(wodUiScaleTarget(), max) / 100, bridge = window.simpleWarsDesktop;
+    document.querySelectorAll('.opt-ui-scale-sync').forEach(el => { for(const o of el.options) o.disabled = Number(o.value) > max; });
+    try {
+        const now = typeof bridge.getZoom === 'function' ? Number(bridge.getZoom()) : NaN;
+        if(!(Math.abs(now - want) < 0.001)) bridge.setZoom(want);
+    } catch(_) {}
+}
+function wodSetUiScale(pct) {
+    pct = Number(pct);
+    if(pct !== WOD_UI_SCALE_AUTO && !WOD_UI_SCALES.includes(pct)) return;
+    gameData.uiSettings.uiScale = pct;
+    saveUiSettings();
+    document.querySelectorAll('.opt-ui-scale-sync').forEach(el => { el.value = String(pct); });
+    wodApplyUiScale();
+}
+function wireUiScaleSelect() {
+    const supported = wodUiScaleSupported();
+    document.querySelectorAll('.opt-ui-scale-sync').forEach(el => {
+        if(!el.options.length) for(const pct of [WOD_UI_SCALE_AUTO, ...WOD_UI_SCALES]) {
+            const o = document.createElement('option');
+            o.value = String(pct);
+            o.textContent = pct === WOD_UI_SCALE_AUTO ? 'Auto (fits your screen)' : pct === 100 ? '100% (normal)' : pct + '%';
+            el.append(o);
+        }
+        el.value = String(wodUiScale());
+    });
+    document.querySelectorAll('.wod-ui-scale-row').forEach(el => { el.hidden = !supported; });
+    document.querySelectorAll('.wod-ui-scale-browser').forEach(el => { el.hidden = supported; });
+    wodApplyUiScale();
+    if(window._wodUiScaleBound) return;
+    window._wodUiScaleBound = true;
+    document.addEventListener('change', e => {
+        const t = e.target;
+        if(t && t.classList && t.classList.contains('opt-ui-scale-sync')) wodSetUiScale(t.value);
+    });
+    // (a zoom from elsewhere, such as the window's own zoom keys, goes back to the chosen size)
+    window.addEventListener('resize', () => wodApplyUiScale());
+}
+/** Settings, Privacy: share anonymous usage stats (js/play-stats.js); turned off, nothing more is sent. */
+function wireShareStatsCheckbox() {
+    document.querySelectorAll('.opt-share-stats-sync').forEach(el => { el.checked = gameData.uiSettings.shareStats !== false; });
+    if(window._wodShareStatsCheckboxBound) return;
+    window._wodShareStatsCheckboxBound = true;
+    document.addEventListener('change', e => {
+        const t = e.target;
+        if(!t || !t.classList || !t.classList.contains('opt-share-stats-sync')) return;
+        gameData.uiSettings.shareStats = !!t.checked;
+        document.querySelectorAll('.opt-share-stats-sync').forEach(el => { el.checked = !!t.checked; });
+        saveUiSettings();
+        if(typeof wodPlayStatsFlush === 'function') wodPlayStatsFlush();
+    });
+}
 function syncOrderArrowsPathfindingCheckbox() {
     let on = !!(gameData.uiSettings && gameData.uiSettings.orderArrowsUsePathfinding);
     document.querySelectorAll('.opt-order-arrows-follow-pathfinding-sync').forEach(el => { el.checked = on; });
@@ -98,20 +191,23 @@ function getLayerToggleButtonId(layer) {
     if(layer === 'cities') return 'btnLayerCities';
     if(layer === 'units') return 'btnLayerUnits';
     if(layer === 'structures') return 'btnLayerStructures';
+    if(layer === 'resources') return 'btnLayerResources';
     return 'btnLayer' + layer.charAt(0).toUpperCase() + layer.slice(1);
 }
 function syncInGameLayerToolbar() {
     if(gameData.layers && gameData.layers.structures === undefined) gameData.layers.structures = true;
-    for(let k of ['terrain', 'diplomacy', 'territory', 'cities', 'cityNames', 'structures', 'units']) {
+    if(gameData.layers && gameData.layers.resources === undefined) gameData.layers.resources = true;
+    for(let k of ['terrain', 'diplomacy', 'territory', 'cities', 'cityNames', 'structures', 'resources', 'units']) {
         let btn = document.getElementById(getLayerToggleButtonId(k));
         if(btn && gameData.layers[k] !== undefined) {
             btn.classList.toggle('active', !!gameData.layers[k]);
+            btn.setAttribute('aria-checked', gameData.layers[k] ? 'true' : 'false');
         }
     }
     let tbtn = document.getElementById('btnLayerTerrain');
     if(tbtn) {
-        if(gameData.layers.terrain) tbtn.title = 'Terrain: full color — click for white land / blue water map';
-        else tbtn.title = 'Terrain: simplified map — click for full color';
+        if(gameData.layers.terrain) tbtn.title = 'Terrain: full color. Click for a plain map with white land and blue water.';
+        else tbtn.title = 'Terrain: plain map. Click for full color.';
     }
 }
 function toggleLayer(layer) {
@@ -119,7 +215,8 @@ function toggleLayer(layer) {
         gameData.layers.terrain = !gameData.layers.terrain;
         gameData.terrainViewMode = gameData.layers.terrain ? 'natural' : 'schematic';
     } else {
-        gameData.layers[layer] = !gameData.layers[layer];
+        // (a layer a saved battle or older settings never had starts on)
+        gameData.layers[layer] = gameData.layers[layer] === undefined ? false : !gameData.layers[layer];
     }
     syncInGameLayerToolbar();
     if(layer === 'terrain' || layer === 'diplomacy' || layer === 'territory') {
@@ -129,15 +226,31 @@ function toggleLayer(layer) {
     }
     if(typeof window.refreshEditorGameplayLayerButtons === 'function') window.refreshEditorGameplayLayerButtons();
 }
+// The Layers panel opens or closes from its header and stays that way in later battles (like the map key).
+const WOD_LAYERS_COLLAPSED_KEY = 'simplewarsLayersCollapsed';
+function wodApplyLayersPanelCollapsed(collapsed) {
+    const panel = document.getElementById('wodLayers'), head = document.getElementById('wodLayersToggle');
+    if(!panel) return;
+    panel.classList.toggle('collapsed', collapsed);
+    if(head) {
+        head.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+        head.title = collapsed ? 'Show layers' : 'Collapse layers';
+        const box = head.querySelector('.layer-head-box');
+        if(box) box.textContent = collapsed ? '+' : '−';
+    }
+}
 function wodSyncDesktopLayersPanelExpanded() {
-    try {
-        if(typeof matchMedia !== 'function' || !matchMedia('(min-width: 901px)').matches) return;
-        let lt = document.querySelector('#inGameUI .layer-toggles');
-        if(lt) lt.classList.remove('collapsed');
-    } catch(_) {}
+    let collapsed = false;
+    try { collapsed = localStorage.getItem(WOD_LAYERS_COLLAPSED_KEY) === '1'; } catch(_) {}
+    wodApplyLayersPanelCollapsed(collapsed);
 }
 function toggleLayerPanel() {
-    document.querySelector('.layer-toggles').classList.toggle('collapsed');
+    const panel = document.getElementById('wodLayers');
+    if(!panel) return;
+    const collapsed = !panel.classList.contains('collapsed');
+    wodApplyLayersPanelCollapsed(collapsed);
+    try { localStorage.setItem(WOD_LAYERS_COLLAPSED_KEY, collapsed ? '1' : '0'); } catch(_) {}
+    if(typeof wodPositionCommandHud === 'function') wodPositionCommandHud();
 }
 function purchaseUnitSkin(skin) {
     if(skin==='atlasUnits'){switchShopTab('mapSkins');wodPreviewMapPack('atlas_hd');return;}
@@ -148,7 +261,7 @@ function purchaseUnitSkin(skin) {
         return;
     }
     if(skin === 'goldenChip') {
-        showNotification('Complete all achievements to unlock Sovereign chip.');
+        showNotification('Complete all achievements to unlock the Sovereign chip.');
         return;
     }
     if(skin === 'nato') {
@@ -389,95 +502,131 @@ function wodPositionFxTip(anchorRect, floater) {
     floater.style.top = Math.round(top) + 'px';
     floater.style.visibility = '';
 }
-function wodBuildEconomyBreakdownHtml(owner) {
-    let lines = [];
-    let cityTotal = 0;
-    for(let city of gameData.cities) {
-        if(city.owner !== owner) continue;
-        let inc = getCityIncome(city);
-        cityTotal += inc;
-        let bd = getCityIncomeBreakdown(city);
-        let label = city.name || 'Town';
-        let detail = 'Base ' + formatDollarRate(bd.base);
-        if(bd.factory > 0) detail += ' · Factory ' + formatDollarRate(bd.factory);
-        if(bd.harbor > 0) detail += ' · Harbor ' + formatDollarRate(bd.harbor);
-        if(bd.bonus > 0) detail += ' · Bonus ' + formatDollarRate(bd.bonus);
-        lines.push({ label, value: formatDollarRate(inc), detail, expense: false });
-    }
-    let land = getOwnerLandIncome(owner);
-    lines.push({ label: 'Land tiles', value: formatDollarRate(land), detail: 'Territory $ income.', expense: false });
-    let tradeLines = wodBuildTradeRouteLines(owner);
-    for(let tr of tradeLines) lines.push(Object.assign({ expense: false }, tr));
-    let command = getOwnerCommandIncome(owner);
-    lines.push({label:'Command income', value:formatDollarRate(command), detail:'Base funding while you control a town.', expense:false});
-    let income = cityTotal + land + command;
-    let upkeep = getOwnerExpenses(owner);
-    let upkeepByType = { light: 0, motorized:0,mountaineer:0,marine: 0, heavy: 0, ship: 0 };
-    for(let unit of gameData.entities) {
-        if(unit.owner !== owner || unit.hp <= 0 || unit.type === 'convoy') continue;
-        upkeepByType[unit.type] = (upkeepByType[unit.type] || 0) + getUnitUpkeep(unit);
-    }
-    let pf = wodPeriodFlavor(wodGetMatchPeriod());
-    if(upkeepByType.light > 0) lines.push({ label: pf.light + ' upkeep', value: formatDollarRate(-upkeepByType.light), expense: true });
-    if(upkeepByType.marine > 0) lines.push({ label: pf.marine + ' upkeep', value: formatDollarRate(-upkeepByType.marine), expense: true });
-    if(upkeepByType.heavy > 0) lines.push({ label: pf.heavy + ' upkeep', value: formatDollarRate(-upkeepByType.heavy), expense: true });
-    if(upkeepByType.ship > 0) lines.push({ label: pf.ship + ' upkeep', value: formatDollarRate(-upkeepByType.ship), expense: true });
-    if(upkeepByType.supply>0)lines.push({label:'Supply ships upkeep',value:formatDollarRate(-upkeepByType.supply),expense:true});
-    if(upkeepByType.transport>0)lines.push({label:'Transports & passengers upkeep',value:formatDollarRate(-upkeepByType.transport),expense:true});
-    let net = income - upkeep;
-    let html = '<div class="wod-hud-tip-title">$ ' + formatDollarRate(net) + '</div>';
-    for(let row of lines) {
-        html += '<div class="wod-hud-tip-row' + (row.expense ? ' wod-hud-tip-row--expense' : '') + '" title="' + wodEscapeEffectInner(row.detail) + '"><span>' + wodEscapeEffectInner(row.label) + '</span><span>' + wodEscapeEffectInner(row.value) + '</span></div>';
-    }
-    html += '<div class="wod-hud-tip-row wod-hud-tip-row--total"><span>Net $</span><span>' + wodEscapeEffectInner(formatDollarRate(net)) + '</span></div>';
+/** One row of a top-bar breakdown (money, manpower, lumber). */
+function wodHudTipRow(label, value, cls, detail) {
+    return '<div class="wod-hud-tip-row' + (cls ? ' ' + cls : '') + '"' + (detail ? ' title="' + wodEscapeEffectInner(detail) + '"' : '') + '><span>' +
+        wodEscapeEffectInner(label) + '</span><span>' + wodEscapeEffectInner(value) + '</span></div>';
+}
+function wodHudTipHead(text, note) {
+    return '<div class="wod-hud-tip-head">' + wodEscapeEffectInner(text) + '</div>' + (note ? '<div class="wod-hud-tip-note">' + wodEscapeEffectInner(note) + '</div>' : '');
+}
+/** The trade part of a breakdown: what convoys of one cargo ('money', 'manpower', 'lumber') delivered over the last
+ *  minute, each working site, the money convoys between towns and the convoys still on the road. */
+function wodHudTipTradeHtml(owner, cargo) {
+    const got = wodTradeLastMinute(owner)[cargo] || 0;
+    const value = cargo === 'money' ? '+$' + formatFullCount(got) : cargo === 'manpower' ? '+' + formatFullCount(got) + ' MP' : '+' + formatFullCount(got);
+    let html = wodHudTipHead('Trade', 'Convoys pay when they arrive, so trade is counted apart from the income per second.');
+    html += wodHudTipRow('In the last minute', value, 'wod-hud-tip-row--trade');
+    for(const l of wodSiteBreakdownLines(owner, cargo)) html += wodHudTipRow(l.label, l.value, '', l.detail);
+    if(cargo === 'money' && gameData.cities.filter(c => c.owner === owner).length >= 2)
+        html += wodHudTipRow('Convoys between towns', '$' + formatFullCount(WOD_TRADE_CONVOY_VALUE) + ' / ' + WOD_TOWN_CONVOY_SECONDS + 's', '', 'Each of your towns sends one every ' + WOD_TOWN_CONVOY_SECONDS + ' seconds to the towns it is linked to, in turn. Paid when it arrives.');
+    const road = wodConvoysOnRoadLine(owner, cargo);
+    if(road) html += wodHudTipRow(road.label, road.value, '', road.detail);
     return html;
+}
+function wodUpkeepLabel(type) {
+    const pf = wodPeriodFlavor(wodGetMatchPeriod());
+    if(type === 'light') return pf.light + ' upkeep';
+    if(type === 'marine') return pf.marine + ' upkeep';
+    if(type === 'heavy') return pf.heavy + ' upkeep';
+    if(type === 'ship') return pf.ship + ' upkeep';
+    if(type === 'supply') return 'Supply ships upkeep';
+    if(type === 'transport') return 'Transports & passengers upkeep';
+    return wodProductionLabel(type) + ' upkeep';
+}
+function wodBuildEconomyBreakdownHtml(owner) {
+    const towns = gameData.cities.filter(c => c.owner === owner);
+    let base = 0, factory = 0, bonus = 0, factories = 0;
+    for(const c of towns) {
+        const bd = getCityIncomeBreakdown(c);
+        base += bd.base; factory += bd.factory; bonus += bd.bonus;
+        if(c.hasFactory) factories++;
+    }
+    const upkeep = {};
+    for(const u of gameData.entities) {
+        if(u.owner !== owner || u.hp <= 0 || u.type === 'convoy') continue;
+        upkeep[u.type] = (upkeep[u.type] || 0) + getUnitUpkeep(u);
+    }
+    let html = '<div class="wod-hud-tip-title">Money</div>' + wodHudTipHead('Every second');
+    if(towns.length) html += wodHudTipRow(towns.length === 1 ? '1 town' : towns.length + ' towns', formatDollarRate(base));
+    if(factories) html += wodHudTipRow(factories === 1 ? '1 factory' : factories + ' factories', formatDollarRate(factory));
+    if(bonus > 0) html += wodHudTipRow('Town bonuses', formatDollarRate(bonus));
+    const tiles = wodOwnerLandTiles(owner);
+    html += wodHudTipRow(tiles === 1 ? '1 land tile' : formatFullCount(tiles) + ' land tiles', formatDollarRate(getOwnerLandIncome(owner)));
+    for(const type of ['light', 'motorized', 'mountaineer', 'marine', 'heavy', 'ship', 'transport', 'supply', ...Object.keys(upkeep)]) {
+        if(!(upkeep[type] > 0)) continue;
+        html += wodHudTipRow(wodUpkeepLabel(type), formatDollarRate(-upkeep[type]), 'wod-hud-tip-row--expense');
+        upkeep[type] = 0;
+    }
+    html += wodHudTipRow('Per second', formatDollarRate(wodHudEconomyNetPerSec()), 'wod-hud-tip-row--total');
+    return html + wodHudTipTradeHtml(owner, 'money');
 }
 function wodBuildManpowerBreakdownHtml(owner) {
-    let lines = [];
-    let growth = 0;
-    for(let city of gameData.cities) {
-        if(city.owner !== owner) continue;
-        let mp = getCityManpowerIncome(city);
-        growth += mp;
-        let bd = getCityManpowerBreakdown(city);
-        let label = city.name || 'Town';
-        let detail = 'Base ' + formatManpowerRate(bd.base);
-        if(bd.factory > 0) detail += ' · Factory ' + formatManpowerRate(bd.factory);
-        if(bd.farm > 0) detail += ' · Farm ' + formatManpowerRate(bd.farm);
-        if(bd.bonus > 0) detail += ' · Bonus ' + formatManpowerRate(bd.bonus);
-        lines.push({ label, value: formatManpowerRate(mp), detail, expense: false });
+    let base = 0, farm = 0, bonus = 0, granaries = 0, towns = 0;
+    for(const c of gameData.cities) {
+        if(c.owner !== owner) continue;
+        const bd = getCityManpowerBreakdown(c);
+        towns++; base += bd.base; farm += bd.farm; bonus += bd.bonus;
+        if(c.hasFarm) granaries++;
     }
-    let html = '<div class="wod-hud-tip-title">Manpower ' + formatManpowerRate(growth) + '</div>';
-    for(let row of lines) {
-        html += '<div class="wod-hud-tip-row" title="' + wodEscapeEffectInner(row.detail) + '"><span>' + wodEscapeEffectInner(row.label) + '</span><span>' + wodEscapeEffectInner(row.value) + '</span></div>';
-    }
-    html += '<div class="wod-hud-tip-row wod-hud-tip-row--total"><span>Reserve growth</span><span>' + wodEscapeEffectInner(formatManpowerRate(growth)) + '</span></div>';
-    html += '<div class="wod-hud-tip-row"><span>Field troops</span><span>' + wodEscapeEffectInner(formatFullCount(getOwnerTroopManpower(owner))) + '</span></div>';
-    html += '<div class="wod-hud-tip-row"><span>Armor in field</span><span>' + wodEscapeEffectInner(formatTanks(getOwnerTanks(owner))) + '</span></div>';
+    let html = '<div class="wod-hud-tip-title">Manpower</div>' + wodHudTipHead('Every second');
+    if(towns) html += wodHudTipRow(towns === 1 ? '1 town' : towns + ' towns', formatManpowerRate(base));
+    if(granaries) html += wodHudTipRow(granaries === 1 ? '1 granary' : granaries + ' granaries', formatManpowerRate(farm));
+    if(bonus > 0) html += wodHudTipRow('Town bonuses', formatManpowerRate(bonus));
+    html += wodHudTipRow('Per second', formatManpowerRate(wodHudManpowerNetPerSec()), 'wod-hud-tip-row--total');
+    html += wodHudTipTradeHtml(owner, 'manpower');
+    html += wodHudTipHead('In the field');
+    html += wodHudTipRow('Field troops', formatFullCount(getOwnerTroopManpower(owner)));
+    html += wodHudTipRow('Armor in field', formatTanks(getOwnerTanks(owner)));
     return html;
 }
+/** The money, manpower and lumber boxes at the top open a breakdown: on hover with a mouse, on tap with a finger.
+ *  It is redrawn four times a second while open, so arriving convoys and new units show at once. */
 function wodBindHudResourceTooltips() {
     if(wodBindHudResourceTooltips._bound) return;
     wodBindHudResourceTooltips._bound = true;
-    document.querySelectorAll('.wod-hud-tip-host[data-hud-tip]').forEach((host) => {
-        host.addEventListener('mouseenter', () => {
-            let kind = host.getAttribute('data-hud-tip');
-            if(!kind || gameState !== 'PLAYING') return;
-            let owner = wodLocalPlayerOwner();
-            let floater = wodEnsureFxTipEl();
-            floater.classList.add('wod-hud-tip-panel');
-            floater.innerHTML = kind === 'economy'
-                ? wodBuildEconomyBreakdownHtml(owner)
-                : wodBuildManpowerBreakdownHtml(owner);
-            wodPositionFxTip(host.getBoundingClientRect(), floater);
-        });
-        host.addEventListener('mouseleave', () => {
-            let floater = wodEnsureFxTipEl();
-            floater.hidden = true;
-            floater.classList.remove('wod-hud-tip-panel');
-            floater.textContent = '';
+    let openHost = null, openBy = '', timer = 0;
+    const floater = () => wodEnsureFxTipEl();
+    const close = () => {
+        if(timer) { clearInterval(timer); timer = 0; }
+        openHost = null; openBy = '';
+        const el = floater();
+        if(!el.classList.contains('wod-hud-tip-panel')) return;
+        el.hidden = true;
+        el.classList.remove('wod-hud-tip-panel');
+        el.textContent = '';
+        el._wodHtml = '';
+    };
+    const paint = host => {
+        const el = floater(), kind = host.getAttribute('data-hud-tip');
+        // (closed by the game, or the box went away, or another tooltip took the floater)
+        if(gameState !== 'PLAYING' || !host.isConnected || !host.getClientRects().length || !el.classList.contains('wod-hud-tip-panel')) { close(); return; }
+        const owner = wodLocalPlayerOwner();
+        const html = kind === 'economy' ? wodBuildEconomyBreakdownHtml(owner) : kind === 'lumber' ? wodBuildLumberBreakdownHtml(owner) : wodBuildManpowerBreakdownHtml(owner);
+        if(el._wodHtml !== html) { el._wodHtml = html; el.innerHTML = html; }
+        wodPositionFxTip(host.getBoundingClientRect(), el);
+    };
+    const open = (host, by) => {
+        if(gameState !== 'PLAYING' || !host.getAttribute('data-hud-tip')) return;
+        if(timer) clearInterval(timer);
+        openHost = host; openBy = by;
+        const el = floater();
+        el._effectAnchor = null;
+        el._wodHtml = '';
+        el.classList.add('wod-hud-tip-panel');
+        paint(host);
+        timer = setInterval(() => { if(openHost) paint(openHost); }, 250);
+    };
+    document.querySelectorAll('.wod-hud-tip-host[data-hud-tip]').forEach(host => {
+        host.addEventListener('pointerenter', ev => { if(ev.pointerType === 'mouse') open(host, 'hover'); });
+        host.addEventListener('pointerleave', ev => { if(ev.pointerType === 'mouse' && openHost === host && openBy === 'hover') close(); });
+        host.addEventListener('click', ev => {
+            ev.stopPropagation();
+            if(openHost === host && openBy === 'hover') { openBy = 'click'; return; }
+            if(openHost === host) close(); else open(host, 'click');
         });
     });
+    document.addEventListener('pointerdown', ev => { if(openHost && !openHost.contains(ev.target)) close(); }, true);
 }
 function getOwnerIncome(owner) {
     let total = 0;
@@ -485,12 +634,15 @@ function getOwnerIncome(owner) {
         if(city.owner !== owner) continue;
         total += getCityIncome(city);
     }
-    return Math.round((total + getOwnerLandIncome(owner) + getOwnerCommandIncome(owner)) * 1000) / 1000;
-}
-function getOwnerCommandIncome(owner) {
-    return gameData.cities.some(c => c.owner === owner) ? WOD_COMMAND_INCOME : 0;
+    // Towns, the buildings in them and land pay every second; docks stopped adding $2 a second on 2026-12-09. Mines,
+    // lumber camps, farms and trade pay by convoy, when one arrives.
+    return Math.round((total + getOwnerLandIncome(owner)) * 1000) / 1000;
 }
 function getOwnerLandIncome(owner) {
+    return Math.round(wodOwnerLandTiles(owner) * WOD_LAND_INCOME_PER_HEX * WOD_INCOME_MULT * 1000) / 1000;
+}
+/** Land tiles each side owns (kept up to date as tiles change hands, js/territory.js). */
+function wodOwnerLandTiles(owner) {
     if(!gameData._landIncomeCache || gameData._landIncomeCacheDirty) {
         let counts = {};
         for(let h of gameData.hexList) {
@@ -500,8 +652,7 @@ function getOwnerLandIncome(owner) {
         gameData._landIncomeCache = counts;
         gameData._landIncomeCacheDirty = false;
     }
-    let tiles = (gameData._landIncomeCache && gameData._landIncomeCache[owner]) || 0;
-    return Math.round(tiles * WOD_LAND_INCOME_PER_HEX * WOD_INCOME_MULT * 1000) / 1000;
+    return (gameData._landIncomeCache && gameData._landIncomeCache[owner]) || 0;
 }
 function getOwnerManpowerIncome(owner) {
     let total = 0;
@@ -511,26 +662,32 @@ function getOwnerManpowerIncome(owner) {
     }
     return total;
 }
+// A town earns 8 ($5.33 a second). Until 2026-12-08 it earned 5 ($3.33) and any side holding a town got a flat $12 a
+// second on top; that flat payment is gone and each town earns $2 more instead.
+const WOD_CITY_BASE_INCOME = 8;
+// A factory adds 12 (15 until 2026-12-06, when mines, lumber camps and farms on resource sites came in; 9 for a day,
+// which left the computer's money 3-6% behind the old economy at every mark of a 15-minute match, since its first
+// factory now waits for its sites). With 12 it keeps within 5% of the old money at 3, 6, 9, 12 and 15 minutes.
+const WOD_FACTORY_INCOME = 12, WOD_GRANARY_MANPOWER = 9;
 function getCityIncome(city) {
-    let total = 5;
-    if(city.hasFactory) total += 15;
-    if(city.hasHarbor) total += 3;
+    let total = WOD_CITY_BASE_INCOME;
+    if(city.hasFactory) total += WOD_FACTORY_INCOME;
     total += city.incomeBonus || 0;
     return Math.round(total * WOD_CITY_ECON_TICK_MULT * WOD_INCOME_MULT * 1000) / 1000;
 }
-// A town raises 15 manpower (20 until 2026-11-19), a farm 15 more; a factory adds money, not men (it added 5).
+// A town raises 15 manpower (20 until 2026-11-19), a granary 9 more (15 until 2026-12-06); a factory adds money, not men (it added 5).
 const WOD_CITY_BASE_MANPOWER = 15;
 function getCityManpowerIncome(city) {
     let total = WOD_CITY_BASE_MANPOWER;
-    if(city.hasFarm) total += 15;
+    if(city.hasFarm) total += WOD_GRANARY_MANPOWER;
     total += city.manpowerBonus || 0;
     return Math.round(total * WOD_CITY_ECON_TICK_MULT * WOD_INCOME_MULT * 1000) / 1000;
 }
 function getCityIncomeBreakdown(city) {
     let mult = WOD_CITY_ECON_TICK_MULT * WOD_INCOME_MULT;
-    let base = 5;
-    let factory = city.hasFactory ? 15 : 0;
-    let harbor = city.hasHarbor ? 3 : 0;
+    let base = WOD_CITY_BASE_INCOME;
+    let factory = city.hasFactory ? WOD_FACTORY_INCOME : 0;
+    let harbor = 0;
     let bonus = city.incomeBonus || 0;
     let round = (v) => Math.round(v * mult * 1000) / 1000;
     return {
@@ -545,7 +702,7 @@ function getCityManpowerBreakdown(city) {
     let mult = WOD_CITY_ECON_TICK_MULT * WOD_INCOME_MULT;
     let base = WOD_CITY_BASE_MANPOWER;
     let factory = 0;
-    let farm = city.hasFarm ? 15 : 0;
+    let farm = city.hasFarm ? WOD_GRANARY_MANPOWER : 0;
     let bonus = city.manpowerBonus || 0;
     let round = (v) => Math.round(v * mult * 1000) / 1000;
     return {
@@ -941,7 +1098,7 @@ function wodRenderFactionStats(complete=false) {
                 ]);
                 const economy=group('ECONOMY & RESERVES',[
                     ['Treasury',money(r.money)],['Net income',r.fog?'Unknown':formatDollarRate(r.net)],['Manpower reserve',num(r.pool)],
-                    ['Factories',r.fog?'Unknown':num(r.cities.filter(c=>c.hasFactory).length)],['Harbors',r.fog?'Unknown':num(r.cities.filter(c=>c.hasHarbor).length)],
+                    ['Factories',r.fog?'Unknown':num(r.cities.filter(c=>c.hasFactory).length)],['Admiralties',r.fog?'Unknown':num(r.cities.filter(c=>c.hasHarbor).length)],['Docks',r.fog?'Unknown':num(wodOwnerDocks(r.owner).length)],
                     ['Production orders',r.fog?'Unknown':num(r.jobs.length)]
                 ]);
                 const combat=group('COMBAT RECORD',[
@@ -971,7 +1128,7 @@ function wodRenderFactionStats(complete=false) {
 }
 function wodRefreshBattleStats() {
     const root=UI.statsMenu;if(!root||root.classList.contains('hidden'))return;
-    const r=wodFactionBattleStats(wodLocalPlayerOwner()),m=r.metrics,stat=wodStatTiles,num=wodStatNumber;
+    const r=wodFactionBattleStats(wodLocalPlayerOwner()),m=r.metrics,stat=wodStatTiles,num=wodStatNumber,tm=wodTradeLastMinute(r.owner);
     document.getElementById('wodStatsIdentity').innerHTML=`<strong style="--side:${wodFactionColor(r.owner)||'#94a3b8'}"><i></i>${wodBattleOwnerLabel(r.owner)} · Your faction</strong><span>${wodPeriodLabel(wodGetMatchPeriod())} · ${formatGameDurationForSummary(wodBattleLedger().seconds)}</span>`;
     document.getElementById('wodStatsOverview').innerHTML=stat('Land controlled',num(r.land),r.share.toFixed(1)+'% of all land')+stat('Field units',r.units.length,num(r.manpower)+' personnel')+stat('Towns',r.cities.length,r.forts.length+' forts')+stat('Net income',formatDollarRate(r.net),formatGameDurationForSummary(wodBattleLedger().seconds)+' battle time');
     for(const [id,value] of Object.entries({'ui-money':wodStatMoney(r.money),'ui-income':formatDollarRate(r.income),'ui-land-income':formatDollarRate(getOwnerLandIncome(r.owner)),'ui-expenses':formatDollarRate(-r.upkeep),'ui-manpower':num(r.pool),'ui-manpower-income':formatManpowerRate(r.mpGrowth),'ui-troops':num(r.manpower),'ui-motorized-equipment-label':wodMotorizedEquipment().label+' in service','ui-motorized-equipment':num(r.motorizedEquipment),'ui-motorized-personnel-label':wodSpecialistLabel('motorized')+' personnel','ui-motorized-personnel':num(r.motorizedPersonnel),'ui-mountaineer-personnel-label':wodSpecialistLabel('mountaineer')+' personnel','ui-mountaineer-personnel':num(r.mountaineerPersonnel),'ui-tanks':num(r.tanks),'ui-warships-label':wodProductionLabel('ship'),'ui-supply-ships-label':wodProductionLabel('supply'),'ui-ships':r.byType.ship,'ui-transports':r.byType.transport,'ui-supply-ships':r.byType.supply,
@@ -980,16 +1137,17 @@ function wodRefreshBattleStats() {
     }
     const jobs=r.jobs.filter(j=>['light','motorized','mountaineer','marine','heavy','ship','transport','supply'].includes(j.mode));
     document.getElementById('wodStatsEconomyDetail').innerHTML=
-        wodStatSection('Revenue & reserves',stat('Net cash flow',formatDollarRate(r.net))+stat('Town income',formatDollarRate(r.cities.reduce((n,c)=>n+getCityIncome(c),0)))+stat('Command income',formatDollarRate(getOwnerCommandIncome(r.owner)))+stat('Manpower growth',formatManpowerRate(r.mpGrowth))+stat('Gross revenue earned',wodStatMoney(Math.max(0,gameData._sessionIncomeAcc?.byOwner?.[r.owner]||0)))+stat('Money spent',wodStatMoney(m.moneySpent))+stat('Recruitment manpower',num(m.manpowerCommitted))+stat('Replacement loss value',wodStatMoney(getOwnerCasualtyReplacementCost(r.owner))))+
-        wodStatSection('Infrastructure & production',stat('Factories',r.cities.filter(c=>c.hasFactory).length)+stat('Harbors',r.cities.filter(c=>c.hasHarbor).length)+stat('Farms',r.cities.filter(c=>c.hasFarm).length)+stat('Forts',r.forts.length)+stat('Bridges',(gameData.bridges||[]).filter(b=>b.owner===r.owner).length)+stat('Units mobilizing',jobs.length)+stat('Structures building',r.jobs.length-jobs.length)+stat('Towns under siege',r.cities.filter(isCitySiegeBlockedForProduction).length))+
-        wodStatSection('Construction completed',['factoriesBuilt','harborsBuilt','farmsBuilt','fortsBuilt','hospitalsBuilt','bridgesBuilt'].map(k=>stat(({factoriesBuilt:'Factories',harborsBuilt:'Harbors',farmsBuilt:'Farms',fortsBuilt:'Forts',hospitalsBuilt:'Hospitals',bridgesBuilt:'Bridges'})[k],num(m[k]))).join(''))+
+        wodStatSection('Revenue & reserves',stat('Net cash flow',formatDollarRate(r.net))+stat('Town income',formatDollarRate(r.cities.reduce((n,c)=>n+getCityIncome(c),0)))+stat('Manpower growth',formatManpowerRate(r.mpGrowth))+stat('Lumber in stock',num(Math.floor(wodPlayerLumber(r.owner))))+stat('Lumber income',wodFormatLumberRate(wodOwnerCommandLumber(r.owner)))+stat('Money by convoy in the last minute','$'+num(tm.money))+stat('Manpower by convoy in the last minute',num(tm.manpower))+stat('Lumber by convoy in the last minute',num(tm.lumber))+stat('Lumber spent',num(m.lumberSpent||0))+stat('Gross revenue earned',wodStatMoney(Math.max(0,gameData._sessionIncomeAcc?.byOwner?.[r.owner]||0)))+stat('Money spent',wodStatMoney(m.moneySpent))+stat('Recruitment manpower',num(m.manpowerCommitted))+stat('Replacement loss value',wodStatMoney(getOwnerCasualtyReplacementCost(r.owner))))+
+        wodStatSection('Infrastructure & production',stat('Factories',r.cities.filter(c=>c.hasFactory).length)+stat('Admiralties',r.cities.filter(c=>c.hasHarbor).length)+stat('Docks',wodOwnerDocks(r.owner).length)+stat('Granaries',r.cities.filter(c=>c.hasFarm).length)+stat('Mines',wodOwnerSiteCount(r.owner,'mine'))+stat('Lumber camps',wodOwnerSiteCount(r.owner,'lumbercamp'))+stat('Farms',wodOwnerSiteCount(r.owner,'farmstead'))+stat('Forts',r.forts.length)+stat('Bridges',(gameData.bridges||[]).filter(b=>b.owner===r.owner).length)+stat('Units mobilizing',jobs.length)+stat('Structures building',r.jobs.length-jobs.length)+stat('Towns under siege',r.cities.filter(isCitySiegeBlockedForProduction).length))+
+        wodStatSection('Construction completed',['factoriesBuilt','harborsBuilt','farmsBuilt','fortsBuilt','hospitalsBuilt','bridgesBuilt','minesBuilt','lumberCampsBuilt','farmsteadsBuilt'].map(k=>stat(({factoriesBuilt:'Factories',harborsBuilt:'Docks',farmsBuilt:'Granaries',fortsBuilt:'Forts',hospitalsBuilt:'Hospitals',bridgesBuilt:'Bridges',minesBuilt:'Mines',lumberCampsBuilt:'Lumber camps',farmsteadsBuilt:'Farms'})[k],num(m[k]||0))).join(''))+
+        wodStatSection('Convoys',stat('Money delivered','$'+num(m.convoyMoney||0))+stat('Lumber delivered',num(m.convoyLumber||0))+stat('Manpower delivered',num(m.convoyManpower||0))+stat('On the road',gameData.entities.filter(e=>e.type==='convoy'&&e.hp>0&&e.owner===r.owner).length))+
         wodStatSection('Orders in progress',r.jobs.length?r.jobs.map(j=>stat(wodProductionLabel(j.mode),Math.ceil(j.remaining)+'s',j.rosterId?'Reserve reinforcement':'In production')).join(''):'<p class="battle-note">No production orders queued.</p>');
     const built=['light','motorized','mountaineer','marine','heavy','ship','transport','supply'].map(t=>stat(wodProductionLabel(t),num(m['unitsBuilt'+({light:'Light',motorized:'Motorized',mountaineer:'Mountaineer',marine:'Marine',heavy:'Heavy',ship:'Ship',transport:'Transport',supply:'Supply'})[t]]))).join('');
     document.getElementById('wodStatsForcesDetail').innerHTML=
         wodStatSection('Army composition',['light','motorized','mountaineer','marine','heavy','ship','transport','supply'].map(t=>stat(wodProductionLabel(t),r.byType[t])).join('')+stat('Convoys',gameData.entities.filter(u=>u.owner===r.owner&&u.type==='convoy'&&u.hp>0).length))+
         wodStatSection('Equipment & specialist personnel',stat(wodMotorizedEquipment().label+' in service',num(r.motorizedEquipment))+stat(wodSpecialistLabel('motorized')+' personnel',num(r.motorizedPersonnel))+stat(wodSpecialistLabel('mountaineer')+' personnel',num(r.mountaineerPersonnel)))+
         wodStatSection('Readiness & supply',stat('Average strength',r.readiness.toFixed(1)+'%')+stat('In combat',r.fighting)+stat('Marching',r.moving)+stat('Recovering',r.healing)+stat('Out of supply',r.cut)+stat('Embarked troops',r.embarked)+stat('Transport passengers',r.cargo)+stat('Personnel restored',num(m.personnelRestored)))+
-        wodStatSection('Units mobilized this battle',built,'Opening armies and editor placements are excluded.');
+        wodStatSection('Units mobilized this battle',built,'Starting armies and units placed in the map editor are not counted.');
     document.getElementById('wodStatsCombatDetail').innerHTML=
         wodStatSection('Combat record',stat('Units destroyed',num(m.unitsDestroyed))+stat('Units lost',num(m.unitsLost))+stat('Damage dealt',num(m.damageDealt,1))+stat('Combat damage received',num(m.combatDamageTaken,1))+stat('Other damage received',num(m.otherDamageTaken,1))+stat('Enemy armor destroyed',num(r.tankKills))+stat('Enemy vessels sunk',num(r.shipKills))+stat('Towns captured',num(m.citiesCaptured)))+
         wodStatSection('Specialist & equipment losses',stat(wodMotorizedEquipment().label+' lost',num(m['own'+wodMotorizedEquipment().kind+'Losses']))+stat('Enemy '+wodMotorizedEquipment().label.toLowerCase()+' destroyed',num(m['enemy'+wodMotorizedEquipment().kind+'Kills']))+stat(wodSpecialistLabel('motorized')+' personnel lost',num(m.ownMotorizedLosses))+stat(wodSpecialistLabel('motorized')+' personnel killed',num(m.enemyMotorizedKills))+stat(wodSpecialistLabel('mountaineer')+' lost',num(m.ownMountaineerLosses))+stat(wodSpecialistLabel('mountaineer')+' killed',num(m.enemyMountaineerKills)))+
@@ -1133,12 +1291,12 @@ function wodUnitCombatStatsMarkup(unit,preview=false) {
     const command=wodGeneralStatMultiplier(unit),morale=unit.morale??WOD_MORALE_MAX;
     const combat=unit._combatEngaged&&!unit.moraleBroken?(unit.retreating?.75:1/3):1;
     const speed=wodUnitBaseSpeed(unit)/WOD_UNIT_BASE_SPEED*getUnitSpeedMultiplier(unit)*wodFortEnemyMovementSlowdownMultiplier(unit)*combat;
-    const values=[['Attack',(unit.damage*command*wodVeteranStatMult(unit)*(preview?1:.18+.82*Math.min(1,morale/WOD_MORALE_MAX))).toFixed(1)],
-        ['Effective HP',(unit.maxHp*command).toFixed(0)],['Weapon range',(unit.range*command).toFixed(1)],['Speed',speed.toFixed(2)+'×'],
+    const values=[['Attack',(unit.damage*command*wodUnitRankDamageMult(unit)*(preview?1:.18+.82*Math.min(1,morale/WOD_MORALE_MAX))).toFixed(1)],
+        ['Effective HP',(unit.maxHp*command).toFixed(0)],['Weapon range',(unit.range||0).toFixed(1)],['Speed',speed.toFixed(2)+'×'],
         ['Morale',Math.round(morale)+' / '+Math.round(WOD_MORALE_MAX*command)],['Attack interval',(unit.attackCooldown*WOD_ATTACK_INTERVAL_MULT/command).toFixed(1)+'s']];
     let html=values.map(([label,value])=>'<div class="info-record-item"><span>'+label+'</span><strong>'+value+'</strong></div>').join('');
     if(!preview&&unit.preferredTargetUid){const e=gameData.entities.find(e=>e.uid===unit.preferredTargetUid&&e.hp>0),visible=e&&wodOwnerCanSee(unit.owner,e);
-        const label=visible?wodProductionLabel(e.type):'Outside vision';html+='<div class="info-record-item info-record-item--wide"><span>Attack target</span><strong>'+wodEscapeEffectInner(label)+'</strong>'+(unit.owner===wodLocalPlayerOwner()?'<button type="button" onclick="wodIssuePreferredTarget(null)" aria-label="Clear preferred target">Clear target</button>':'')+'</div>';
+        const label=visible?wodProductionLabel(e.type):'Outside vision';html+='<div class="info-record-item info-record-item--wide info-record-item--target"><span>Attack target</span><strong>'+wodEscapeEffectInner(label)+'</strong>'+(unit.owner===wodLocalPlayerOwner()?'<button type="button" class="info-record-clear" onclick="wodIssuePreferredTarget(null)" aria-label="Clear preferred target">Clear target</button>':'')+'</div>';
     }
     return html;
 }
@@ -1170,7 +1328,7 @@ function wodSyncUnitTerrainPage(unit) {
         const water=type==='water',blocked=naval?!water:type==='mountain'&&!wodCanClimb(unit);
         const u={...probe,inWater:water&&!marine&&!naval,amphibInWater:water&&marine};
         const h={type},attack=getTerrainAttackModifier(u,h),damage=getTerrainDefenseModifier(u,h);
-        const note=blocked?'Cannot enter':water?(naval?'Repairs within 2 town tiles or a hospital radius · No water attrition':marine?'No water attrition · Cannot heal afloat':'10s grace, then −3.5% max HP/s · Cannot heal · Supply ships do not protect swimmers'):type==='bridge'?'Completed bridges count as land':'Supply from a connected friendly town or nearby supply ship';
+        const note=blocked?'Cannot enter':water?(naval?'Heals within 2 tiles of a town or in hospital range · No water attrition':marine?'No water attrition · Cannot heal afloat':'10s grace, then −3.5% max HP/s · Cannot heal · Supply ships do not protect swimmers'):type==='bridge'?'Completed bridges count as land':'Supply from a connected friendly town or nearby supply ship';
         return '<div class="info-terrain-entry" style="border-bottom:1px solid #60778755;padding:9px 0"><strong>'+wodEscapeEffectInner(terrainLabel(type))+'</strong><div style="display:flex;flex-wrap:wrap;gap:6px 12px;margin:5px 0;color:#d9e5ec">'+(blocked?'Movement blocked':'<span>Attack '+pct(attack)+'</span><span>Damage taken '+pct(damage)+'</span><span>Speed '+(pct(getUnitSpeedMultiplier({...u,inWater:water&&!naval,amphibInWater:water&&marine},h)))+'</span>')+'</div><small style="color:#a9c1cc">'+note+'</small></div>';
     }).join('');
     const html='<p><strong>'+wodEscapeEffectInner(wodProductionLabel(unit.type))+'</strong> · This unit’s terrain modifiers. 100% is normal; lower damage taken means better cover.</p><h4>Current effects</h4><div class="info-terrain-active-effects effect-list"></div><h4>Terrain by tile</h4>'+rows;
@@ -1191,7 +1349,8 @@ function wodSyncInfoCardServiceRecord(sel) {
     els.recordKills.textContent = formatFullCount(kills);
     els.recordLosses.textContent = formatFullCount(losses);
     els.recordXp.textContent = formatFullCount(xp) + (xp<100?' / 100':'')+' XP';
-    els.recordRank.textContent = wodUnitExperience(sel).rank.name+(wodIsUnitVeteran(sel)?' (+10%)':'');
+    const rank = WOD_UNIT_RANKS[wodUnitRankLevel(sel)];
+    wodSetTextParts(els.recordRank, rank.name, ...(rank.bonus ? [' · ', rank.bonus] : []));
     let showTankKills = sel.type !== 'convoy';
     let showTankLosses = sel.type === 'heavy';
     if(els.recordTankKillsRow) {
@@ -1323,7 +1482,10 @@ function wodSyncUnitExperienceCard(unit) {
     document.getElementById('infoUnitRank').textContent=e.rank.name+' · Rank '+e.level+'/'+e.maxLevel;
     document.getElementById('infoUnitXpValue').textContent=Math.floor(e.xp).toLocaleString()+(e.next?' / '+WOD_VETERAN_XP_THRESHOLD:'')+' XP';
     const track=document.getElementById('infoUnitXpTrack');track.setAttribute('aria-valuenow',String(e.progress));track.firstElementChild.style.width=e.progress+'%';
-    document.getElementById('infoUnitXpNote').textContent=e.next?Math.max(0,Math.ceil(e.next.xp-e.xp))+' XP to '+e.next.name+' · Combat earns experience':'+10% damage · Maximum rank';
+    // (separate parts, so each one is found in a translation: the bonus, then the XP still needed or "Maximum rank")
+    const toNext=e.next?Math.max(0,Math.ceil(e.next.xp-e.xp)):0,note=document.getElementById('infoUnitXpNote');
+    if(!e.level)wodSetTextParts(note,toNext+' XP to '+e.next.name+' · Combat earns experience');
+    else wodSetTextParts(note,e.rank.bonus,' · ',e.next?toNext+' XP to '+e.next.name:'Maximum rank');
 }
 function syncInfoCardPanel() {
     wodSyncDisbandButton(gameData.selection.length===1?gameData.selection[0]:null);
@@ -1365,9 +1527,11 @@ function syncInfoCardPanel() {
             if(els.recordName) els.recordName.innerText = sel.name || "City";
             let pf = wodPeriodFlavor(wodGetMatchPeriod());
             let type = pf.cityTown;
-            if(sel.hasFactory && sel.hasHarbor) type = pf.cityPortIndustrial;
+            // (a port is a town with a dock of its owner beside it)
+            const port = sel.owner > 0 && wodTownDocks(sel, sel.owner).length > 0;
+            if(sel.hasFactory && port) type = pf.cityPortIndustrial;
             else if(sel.hasFactory) type = pf.cityIndustrial;
-            else if(sel.hasHarbor) type = pf.cityPort;
+            else if(port) type = pf.cityPort;
             els.type.innerText = type;
             let incBd = getCityIncomeBreakdown(sel);
             let mpBd = getCityManpowerBreakdown(sel);
@@ -1384,14 +1548,16 @@ function syncInfoCardPanel() {
                 cityEffects.push({ label: 'Factory', stats: formatDollarRate(incBd.factory), detail: 'Factory bonus to $ income.' });
             }
             if(sel.hasFarm) {
-                cityEffects.push({ label: 'Farm', stats: formatManpowerRate(mpBd.farm), detail: 'Farm bonus to manpower growth.' });
+                cityEffects.push({ label: 'Granary', stats: formatManpowerRate(mpBd.farm), detail: 'Granary bonus to manpower growth.' });
             }
             if(sel.hasHarbor) {
-                cityEffects.push({ label: 'Harbor', stats: formatDollarRate(incBd.harbor), detail: 'Harbor bonus to $ income.' });
+                cityEffects.push({ label: 'Admiralty', stats: 'Navy', detail: 'Your docks can train ships and marines.' });
             }
             if(incBd.bonus > 0) cityEffects.push({ label: 'Income bonus', stats: formatDollarRate(incBd.bonus), detail: 'Extra $ income.' });
             if(mpBd.bonus > 0) cityEffects.push({ label: 'Manpower bonus', stats: formatManpowerRate(mpBd.bonus), detail: 'Extra manpower growth.' });
-            wodSetInfoEffectsHtml(els, cityEffects.map(wodFmtInfoEffectMarkup).join(''));
+            const repeat = sel.owner === lo ? wodRepeatAt(sel, lo) : null;
+            wodSetInfoEffectsHtml(els, (repeat ? '<div class="info-repeat"><span class="info-repeat-text">Keeps training ' + wodEscapeHtmlLite(wodProductionLabel(repeat.mode)) +
+                '</span><button type="button" class="cities-build-btn" data-repeat-stop>Stop</button></div>' : '') + cityEffects.map(wodFmtInfoEffectMarkup).join(''));
         } else {
             els.emblem.innerText = '';
             els.emblem.dataset.unitType = sel.type || 'light';
@@ -1414,11 +1580,11 @@ function syncInfoCardPanel() {
             if(infoTanks) {
                 if(sel.type === 'heavy') {
                     let hf = wodPeriodFlavor(wodGetMatchPeriod());
-                    infoTanks.innerText = `${hf.heavyCount}: ${Math.round(sel.tanks || 0)} / ${sel.maxTanks || 500}`;
+                    wodSetTextParts(infoTanks, hf.heavyCount, `: ${Math.round(sel.tanks || 0)} / ${sel.maxTanks || 500}`);
                     infoTanks.style.display = '';
                     infoTanks.setAttribute('aria-hidden', 'false');
                 } else if(sel.type==='motorized'){
-                    const gear=wodMotorizedEquipment(sel);infoTanks.innerText=gear.label+': '+Math.round(gear.count)+' / '+gear.capacity;
+                    const gear=wodMotorizedEquipment(sel);wodSetTextParts(infoTanks,gear.label,': '+Math.round(gear.count)+' / '+gear.capacity);
                     infoTanks.style.display='';infoTanks.setAttribute('aria-hidden','false');
                 } else {
                     infoTanks.innerText = '';
@@ -1533,7 +1699,7 @@ function syncInfoCardPanelThrottled() {
             + '|' + (s.convoySeaRoute ? 1 : 0) + '|' + ((s.encircledFlash || 0) > 0 ? 1 : 0)
             + '|' + ((s.healingFlash || 0) > 0 ? 1 : 0) + '|' + (s.type === 'heavy' ? Math.floor((s.tanks || 0) / 3) : '')
             + '|xp:' + Math.floor(s.xp || 0) + '|k:' + Math.floor((s.kills || 0) / 5) + '|l:' + Math.floor((s.losses || 0) / 5)
-            + '|v:' + (wodIsUnitVeteran(s) ? 1 : 0) + '|pg:' + _infoCardPageIndex;
+            + '|v:' + wodUnitRankLevel(s) + '|pg:' + _infoCardPageIndex + (s.id ? '|rep:' + (wodRepeatAt(s, s.owner)?.mode || '') : '');
         if(!s.id && s.hp !== undefined) {
             let hx = getNearestHexToPoint(s.x, s.y);
             sig += '|h:' + (hx ? `${hx.q},${hx.r},${hx.type}` : 'none') + '|w:' + (s.inWater ? 1 : 0) + '|a:' + (s.amphibInWater ? 1 : 0);
@@ -1550,31 +1716,373 @@ function syncInfoCardPanelThrottled() {
     _infoCardUiThrottle.t = now;
     syncInfoCardPanel();
 }
-let wodToastTimer=0;
-function showNotification(msg,tone='warning') {
-    if(wodEscMenuOpen() || wodMissionPopupOpen() || !msg) return;
-    // (not over the end-of-battle summary: an order's "Marching" toast sat across its gold card)
-    if(gameState==='PLAYING'&&document.getElementById('campaignSummaryOverlay')?.classList.contains('hidden')===false) return;
-    // Repeated errors used to stack directly on top of one another.
-    let el=document.querySelector('.wod-toast-note');
-    if(!el){el=document.createElement('div');el.className='wod-toast-note';document.body.appendChild(el);}
-    el.dataset.tone=tone;el.setAttribute('role',tone==='warning'?'alert':'status');el.textContent=msg;
-    wodPlaceToastNote(el);
-    clearTimeout(wodToastTimer);wodToastTimer=setTimeout(()=>el.remove(),3500);
+// Alerts are thin coloured banners: red for trouble, green for good news, blue for information and gold for market
+// news. In a match (2026-12-10, user: "only one shown at a time, at a minimum for 3 seconds each"):
+//  - one banner at a time, each on screen for at least 3 seconds (WOD_BANNER_MIN_MS), the others waiting their turn. A
+//    quick note about what you just did (no title, place or onClick, or opts.quick) goes next in line and a newer quick
+//    note takes its turn, so repeated errors never pile up; a report waits in the order it came, up to six, and the
+//    same report again keeps its turn with the latest place. opts.now shows a note at once, the banner it pushes aside
+//    coming back next (the disband "click again" note is only good for 3 seconds);
+//  - every banner can be clicked: one with a place (opts.at, anything with x and y on the map) centres the camera there
+//    and rings the spot for a moment, opts.onClick runs instead when given, and a note with neither just closes.
+//    Hovering a banner holds its time;
+//  - it is placed where it covers no part of the interface (wodBannerSpot) and waits, hidden, while a menu is open over
+//    the match (the pause menu and what it opens, Stats, Cities, Trade, a briefing, a phone's sheets: wodBannerHeld) or
+//    while the interface leaves no room for it. Its time only runs while it can be seen.
+// Outside a match (main menu, shop, lobby) a note shows at once at the top centre and the next one replaces it.
+const WOD_BANNER_MIN_MS=3000,WOD_BANNER_REPORTS_MAX=6,WOD_BANNER_QUICK_WAIT_MS=8000,WOD_BANNER_GAP=6;
+const wodBanners={cur:null,queue:[],timer:0,last:0,checkedAt:0,mark:null};
+function wodToastStack() {
+    let s=document.getElementById('wodToastStack');
+    if(!s){s=document.createElement('div');s.id='wodToastStack';s.className='wod-toast-stack';document.body.appendChild(s);}
+    return s;
 }
-// A toast sits at the top centre of the screen, below whatever is already there: the map's layer buttons, the deployment
-// banner (and its Begin battle button), an end-of-battle countdown. It used to sit on top of them, covering their labels.
-function wodPlaceToastNote(el) {
-    el.style.top='';
-    const t=el.getBoundingClientRect();let top=t.top;
-    for(const sel of ['#inGameUI .layer-toggles','#wodDeployBanner','#wodEndCountdownBanner']) {
-        const e=document.querySelector(sel);if(!e||e.classList.contains('hidden'))continue;
-        const r=e.getBoundingClientRect();
-        if(r.width<2||r.height<2||r.top>window.innerHeight*.35||r.left>=t.right||r.right<=t.left||r.bottom<=top)continue;
-        top=r.bottom+8;
+/** The countdown, deployment and train-where bars (css/game.css) sit WOD_BANNER_GAP under the top bar, like the alert
+ *  banners. The bar's height changes with the screen and interface size, and a phone shows its own status strip
+ *  instead, so it is measured here into --wod-top-banner-top (2026-12-10: a fixed 52px top put the countdown over the
+ *  bar). Checked on resize and every half second. */
+let wodTopBannerTop=-1;
+function wodSyncTopBannerTop() {
+    let bottom=0;
+    for(const el of document.querySelectorAll('#inGameUI .wod-hud-top,#inGameUI .wod-m-status')) {
+        if(!el.getClientRects().length)continue;   // (hidden, or display:contents on a phone)
+        const r=el.getBoundingClientRect();
+        if(r.height>0&&r.top<60)bottom=Math.max(bottom,r.bottom);
     }
-    if(top>t.top+.5)el.style.top=Math.round(top)+'px';
+    const top=bottom>0?Math.ceil(bottom)+WOD_BANNER_GAP:-1;
+    if(top===wodTopBannerTop)return;
+    wodTopBannerTop=top;
+    if(top>0)document.documentElement.style.setProperty('--wod-top-banner-top',top+'px');
+    else document.documentElement.style.removeProperty('--wod-top-banner-top');
 }
+window.addEventListener('resize',()=>{try{wodSyncTopBannerTop();}catch(e){/* checked again in half a second */}});
+function wodBannerInMatch() {
+    return typeof gameState!=='undefined'&&gameState==='PLAYING'&&!!gameData&&!gameData.menuAttractMode;
+}
+function wodElShown(el) {
+    if(!el||el.hidden||el.classList.contains('hidden')||!el.getClientRects().length)return false;
+    const cs=getComputedStyle(el);
+    return cs.display!=='none'&&cs.visibility!=='hidden'&&+cs.opacity>0.05;
+}
+/** A menu over the match: the pause menu and what it opens (saves, settings, the guide), Stats, Cities, Trade, a battle's
+ *  briefing, the loading screen, a phone's Buildings and Units sheets. Banners wait until it closes. */
+function wodBannerHeld() {
+    if(wodEscMenuOpen()||wodMissionPopupOpen())return true;
+    for(const el of document.querySelectorAll('.overlay'))if(wodElShown(el))return true;
+    return ['wodMobileBackdrop','wodMatchLoadOverlay','wodMpSyncOverlay','wodBootOverlay','wodMapGenOverlay'].some(id=>wodElShown(document.getElementById(id)));
+}
+function wodCssAlpha(c) {
+    const m=/rgba?\(([^)]+)\)/.exec(c||'');if(!m)return 0;
+    const p=m[1].split(/[\s,/]+/).filter(Boolean).map(parseFloat);return p.length>3?p[3]:1;
+}
+function wodHasOwnText(el) {
+    for(const n of el.childNodes)if(n.nodeType===3&&n.nodeValue.trim())return true;
+    return false;
+}
+/** The boxes of everything the interface shows over the map (panels, bars, buttons, cards), as screen rectangles. A box
+ *  with a background, a picture or its own text counts whole; a see-through wrapper is looked into. */
+function wodUiBoxes(skip) {
+    const out=[],map=typeof canvas!=='undefined'?canvas:null,vw=innerWidth,vh=innerHeight;
+    const walk=el=>{
+        for(const c of el.children) {
+            if(skip.includes(c)||c===map||/^(SCRIPT|STYLE|LINK|TEMPLATE|META|NOSCRIPT)$/.test(c.tagName))continue;
+            const cs=getComputedStyle(c);
+            if(cs.display==='contents'){walk(c);continue;}
+            if(cs.display==='none'||cs.visibility==='hidden'||+cs.opacity<0.05||c.getAttribute('role')==='tooltip'||/tooltip/i.test(typeof c.className==='string'?c.className:''))continue;
+            if(map&&c.contains(map)){walk(c);continue;}
+            const r=c.getBoundingClientRect();
+            const painted=r.width>=2&&r.height>=2&&(wodCssAlpha(cs.backgroundColor)>0.05||cs.backgroundImage!=='none'||
+                /^(IMG|svg|CANVAS|VIDEO|BUTTON|INPUT|SELECT|TEXTAREA)$/.test(c.tagName)||wodHasOwnText(c));
+            // (a see-through layer over the whole screen, a vignette say, is not interface: what is inside it may be)
+            if(!painted||(cs.pointerEvents==='none'&&r.width*r.height>vw*vh*0.85)){walk(c);continue;}
+            if(r.right>0&&r.bottom>0&&r.left<vw&&r.top<vh)out.push(r);
+        }
+    };
+    walk(document.body);
+    return out;
+}
+function wodBoxesHit(boxes,r,gap) {
+    return boxes.some(b=>b.left<r.right+gap&&b.right>r.left-gap&&b.top<r.bottom+gap&&b.bottom>r.top-gap);
+}
+/** Where el (fixed, placed by its left and top) fits without touching any of boxes: as high up as it can, as near the
+ *  middle as it can, at its full width or narrower (wrapping its text). It crosses the middle of the screen when it can,
+ *  so it goes under the pick bar rather than off to its side. Null when nothing leaves room for it.
+ *  The rows tried are the top of the screen and WOD_BANNER_GAP under each box (2026-12-10: a 4 px grid left some banners
+ *  up to 3 px further from the top bar than others). The highest row that fits is always one of those: going down,
+ *  boxes only stop being in the way where one ends. */
+function wodBannerSpot(el,boxes) {
+    const vw=innerWidth,vh=innerHeight,M=8,G=WOD_BANNER_GAP,sizes=[];
+    el.style.left='0px';el.style.top='0px';
+    for(const mw of [Math.min(640,vw-2*M),480,380,300,240]) {
+        if(sizes.length&&mw>=sizes[sizes.length-1].w)continue;
+        el.style.maxWidth=mw+'px';
+        const r=el.getBoundingClientRect();
+        sizes.push({mw,w:Math.ceil(r.width),h:Math.ceil(r.height)});
+    }
+    const rows=[...new Set([M,...boxes.map(b=>Math.ceil(b.bottom+G))])].filter(y=>y>=M&&y<vh-M).sort((a,b)=>a-b);
+    const scan=central=>{
+        for(const y of rows) {
+            for(const s of sizes) {
+                if(y+s.h>vh-M)continue;
+                const band=boxes.filter(b=>b.top<y+s.h+G&&b.bottom>y-G).sort((a,b)=>a.left-b.left);
+                let from=M,best=null;
+                const gap=(l,r)=>{
+                    if(r-l<s.w)return;
+                    const x=Math.max(l,Math.min(r-s.w,vw/2-s.w/2)),d=Math.abs(x+s.w/2-vw/2);
+                    if((!central||x<=vw/2&&x+s.w>=vw/2)&&(!best||d<best.d))best={x,d};
+                };
+                for(const b of band){gap(from,b.left-G);from=Math.max(from,b.right+G);}
+                gap(from,vw-M);
+                if(best)return{x:Math.round(best.x),y,mw:s.mw};
+            }
+        }
+        return null;
+    };
+    return scan(true)||scan(false);
+}
+/** Moves el (placed by wodBannerSpot) only up, when a spot higher up has freed: a banner that went lower to keep clear
+ *  of a bar or panel sits snug under the interface again once that closes (2026-12-10). True when it moved. */
+function wodBannerMoveUp(el,boxes) {
+    const was={l:el.style.left,t:el.style.top,mw:el.style.maxWidth},spot=wodBannerSpot(el,boxes);
+    if(spot&&spot.y<parseFloat(was.t)-0.5){el.style.left=spot.x+'px';el.style.top=spot.y+'px';el.style.maxWidth=spot.mw+'px';return true;}
+    el.style.left=was.l;el.style.top=was.t;el.style.maxWidth=was.mw;
+    return false;
+}
+/** Puts the banner where it covers nothing, or keeps it where it is if that is still clear (moving it up if it can,
+ *  unless hold: the pointer is on it); hides it (its time stops) when there is no room. */
+function wodBannerSettle(force,hold) {
+    const stack=wodToastStack(),boxes=wodUiBoxes([stack]);
+    if(!force&&!stack.hidden&&stack.style.top) {
+        const r=stack.getBoundingClientRect();
+        if(r.right<=innerWidth&&r.bottom<=innerHeight&&!wodBoxesHit(boxes,r,4)){if(!hold)wodBannerMoveUp(stack,boxes);return true;}
+    }
+    stack.hidden=false;
+    const spot=wodBannerSpot(stack,boxes);
+    if(!spot){stack.hidden=true;return false;}
+    stack.style.left=spot.x+'px';stack.style.top=spot.y+'px';stack.style.maxWidth=spot.mw+'px';
+    return true;
+}
+/** The bar for picking where a unit is trained (js/production.js) takes the first clear place; the banner moves out of
+ *  its way. */
+function wodPlaceTrainPickBar(bar) {
+    bar.style.transform='none';
+    const spot=wodBannerSpot(bar,wodUiBoxes([bar,wodToastStack()]));
+    if(spot){bar.style.left=spot.x+'px';bar.style.top=spot.y+'px';bar.style.maxWidth=spot.mw+'px';}
+    else bar.style.left=bar.style.top=bar.style.transform=bar.style.maxWidth='';
+    wodBanners.checkedAt=0;
+    wodBannerTick();
+}
+/** Half-second check while the bar is up: a sheet or panel that opened or closed since can leave it covering something. */
+function wodKeepTrainPickBarClear(bar) {
+    const r=bar.getBoundingClientRect(),boxes=wodUiBoxes([bar,wodToastStack()]);
+    if(bar.style.top&&r.right<=innerWidth&&r.bottom<=innerHeight&&!wodBoxesHit(boxes,r,4)) {
+        // (up again when what it went under has closed; the banner then makes room)
+        if(!bar.matches(':hover')&&wodBannerMoveUp(bar,boxes)){wodBanners.checkedAt=0;wodBannerTick();}
+        return;
+    }
+    wodPlaceTrainPickBar(bar);
+}
+function wodBannerFill(el,msg,title,go) {
+    el.textContent='';
+    if(go)el.insertAdjacentHTML('beforeend','<svg class="wod-toast-go" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5.2"/><path d="M8 .8v3.4M8 11.8v3.4M.8 8h3.4M11.8 8h3.4"/></svg>');
+    if(title) {
+        const t=document.createElement('strong');t.className='wod-toast-title';t.textContent=title;
+        const b=document.createElement('span');b.className='wod-toast-body';b.textContent=msg;
+        el.append(t,' ',b);
+    } else el.appendChild(document.createTextNode(msg));
+}
+function wodBannerWire(c) {
+    const el=c.el,it=c.item;
+    el.title=it.onClick?(it.linkTitle||'Click to open'):it.at?'Click to see where it happened':'Click to close';
+    el.classList.toggle('is-link',!!(it.at||it.onClick));
+    el.onclick=ev=>{
+        ev.stopPropagation();
+        const item=c.item;wodBannerDrop();
+        if(item.onClick)item.onClick();else if(item.at)wodBannerGoTo(item.at,item.tone);
+        wodBannerTick();
+    };
+}
+function wodBannerShow(item) {
+    const stack=wodToastStack();
+    stack.classList.add('is-match');stack.textContent='';
+    const el=document.createElement('div');el.className='wod-toast-note';
+    el.dataset.tone=item.tone;el.setAttribute('role',item.tone==='warning'?'alert':'status');
+    stack.appendChild(el);
+    const c={item,el,shown:item.shown||0,hover:false};
+    wodBanners.cur=c;
+    wodBannerFill(el,item.msg,item.title,!!(item.at||item.onClick));
+    wodBannerWire(c);
+    el.onmouseenter=()=>{c.hover=true;};el.onmouseleave=()=>{c.hover=false;};
+    wodBanners.checkedAt=performance.now();
+    wodBannerSettle(true);
+}
+function wodBannerDrop() {
+    const B=wodBanners;
+    if(B.cur){B.cur.el.remove();B.cur=null;}
+    const s=document.getElementById('wodToastStack');if(s&&s.classList.contains('is-match'))s.hidden=true;
+}
+/** How long the banner on screen stays: long enough to read, at least 3 seconds; at most 4 when others are waiting. */
+function wodBannerNeed(c) {
+    const it=c.item,len=it.msg.length+it.title.length;
+    const full=Math.max(WOD_BANNER_MIN_MS,it.duration||(it.quick?3500:Math.max(5000,Math.min(11000,3800+45*len))));
+    return wodBanners.queue.length?Math.max(WOD_BANNER_MIN_MS,Math.min(full,4000)):full;
+}
+function wodBannerTick() {
+    const B=wodBanners,now=performance.now(),dt=B.last?Math.min(1000,now-B.last):0;B.last=now;
+    if(!wodBannerInMatch()){if(B.cur||B.queue.length)wodClearBanners();return;}
+    const held=wodBannerHeld(),stack=wodToastStack();
+    if(B.cur&&!B.cur.el.isConnected)wodBannerDrop(); // (taken off the page by other code)
+    if(!held) {
+        for(const i of B.queue)i.waited+=dt;
+        B.queue=B.queue.filter(i=>!i.quick||i.waited<WOD_BANNER_QUICK_WAIT_MS);
+    }
+    const c=B.cur;
+    if(c) {
+        if(held)stack.hidden=true;
+        else if(stack.hidden||now-B.checkedAt>450){B.checkedAt=now;wodBannerSettle(false,c.hover);}
+        if(!stack.hidden&&!c.hover)c.shown+=dt;
+        if(c.shown>=wodBannerNeed(c))wodBannerDrop();
+    }
+    if(!B.cur&&B.queue.length&&!held)wodBannerShow(B.queue.shift());
+    const busy=!!(B.cur||B.queue.length);
+    if(busy&&!B.timer)B.timer=setInterval(wodBannerTick,200);
+    else if(!busy&&B.timer){clearInterval(B.timer);B.timer=0;B.last=0;}
+}
+/** Every banner and every waiting one goes (the match ended, or the player left it). */
+function wodClearBanners() {
+    const B=wodBanners;
+    B.queue=[];if(B.cur){B.cur.el.remove();B.cur=null;}
+    if(B.timer){clearInterval(B.timer);B.timer=0;}
+    B.last=0;B.mark=null;
+    const s=document.getElementById('wodToastStack');
+    if(s){s.classList.remove('is-match');s.hidden=false;s.style.left=s.style.top=s.style.maxWidth='';s.textContent='';}
+}
+function wodShowMenuNote(msg,tone,opts) {
+    const stack=wodToastStack();
+    if(stack.classList.contains('is-match'))wodClearBanners();
+    let el=stack.querySelector('.wod-toast-note');
+    if(!el){el=document.createElement('div');el.className='wod-toast-note';stack.appendChild(el);}
+    clearTimeout(el._wodTimer);
+    el.dataset.tone=tone;el.setAttribute('role',tone==='warning'?'alert':'status');
+    wodBannerFill(el,msg,opts.title||'',false);
+    const len=msg.length+(opts.title||'').length;
+    el._wodTimer=setTimeout(()=>el.remove(),opts.duration||(opts.title?Math.max(5000,Math.min(11000,3800+45*len)):3500));
+}
+function wodBannerGoTo(at,tone) {
+    wodTradeCenterCamera(at.x,at.y);
+    wodBanners.mark={x:at.x,y:at.y,tone,born:performance.now()};
+}
+/** Two rings that spread from the spot a clicked banner was about, for two and a half seconds (js/render.js). */
+function wodDrawBannerMark(ctx,view) {
+    const m=wodBanners.mark;if(!m)return;
+    const age=performance.now()-m.born;
+    if(age>2500){wodBanners.mark=null;return;}
+    const z=view&&view.camZ>0?view.camZ:1,col={warning:'#ff8a7a',success:'#6ad6a0',info:'#8fd0ee',notice:'#f1c40f'}[m.tone]||'#f1c40f';
+    ctx.save();
+    for(let k=0;k<2;k++) {
+        const ph=(age/1000+k*0.5)%1;
+        ctx.globalAlpha=(1-ph)*0.9*Math.min(1,(2500-age)/500);
+        ctx.beginPath();ctx.arc(m.x,m.y,(10+ph*38)/z,0,Math.PI*2);
+        ctx.lineWidth=3.5/z;ctx.strokeStyle=col;ctx.stroke();
+    }
+    ctx.restore();
+}
+function showNotification(msg,tone='warning',opts=null) {
+    if(!msg)return;
+    opts=opts||{};
+    if(!wodBannerInMatch())return wodShowMenuNote(msg,tone,opts);
+    // (not over the end-of-battle summary: an order's "Marching" toast sat across its gold card)
+    if(wodElShown(document.getElementById('campaignSummaryOverlay')))return;
+    const at=opts.at&&Number.isFinite(opts.at.x)&&Number.isFinite(opts.at.y)?{x:opts.at.x,y:opts.at.y}:null;
+    const onClick=typeof opts.onClick==='function'?opts.onClick:null,title=opts.title||'';
+    const item={key:title+'\n'+msg,msg,tone,title,at,onClick,linkTitle:opts.linkTitle||'',duration:opts.duration||0,
+        quick:opts.quick!=null?!!opts.quick:!(title||at||onClick),waited:0,shown:0};
+    const B=wodBanners,q=B.queue,cur=B.cur;
+    if(cur&&cur.item.key===item.key&&cur.el.isConnected) {
+        // the same banner again: it points at the latest place, and stays a little longer when nothing waits
+        Object.assign(cur.item,{at,onClick,linkTitle:item.linkTitle});
+        if(!q.length)cur.shown=Math.min(cur.shown,1500);
+        wodBannerFill(cur.el,msg,title,!!(at||onClick));wodBannerWire(cur);
+        wodBannerTick();return;
+    }
+    const same=q.findIndex(i=>i.key===item.key);
+    if(same>=0){item.waited=q[same].waited;q[same]=item;}
+    else if(opts.now) {
+        if(cur&&cur.el.isConnected){cur.item.shown=cur.shown;q.unshift(cur.item);wodBannerDrop();}
+        q.unshift(item);
+    } else if(item.quick) {
+        const old=q.findIndex(i=>i.quick);if(old>=0)q.splice(old,1);
+        // next in line, behind reports that have already waited six seconds
+        let k=0;while(k<q.length&&!q[k].quick&&q[k].waited>6000)k++;
+        q.splice(k,0,item);
+    } else {
+        q.push(item);
+        let n=q.filter(i=>!i.quick).length;
+        for(let k=0;n>WOD_BANNER_REPORTS_MAX&&k<q.length;)if(!q[k].quick){q.splice(k,1);n--;}else k++;
+    }
+    wodBannerTick();
+}
+// Your towns: a banner when one comes under attack (at most once a minute a town), falls, or when you take one, each
+// clicked to go there (2026-12-10: there were none). Watched from the page rather than the simulation, so a multiplayer
+// guest gets them from the host's updates too.
+let wodTownWatch=null;
+function wodWatchTownAlerts() {
+    if(typeof gameState==='undefined'||gameState!=='PLAYING'||gameData.menuAttractMode||gameData._spectator||!gameData.cities?.length){wodTownWatch=null;return;}
+    const lo=wodLocalPlayerOwner(),now=performance.now();
+    if(!wodTownWatch||wodTownWatch.cities!==gameData.cities) {
+        wodTownWatch={cities:gameData.cities,owner:new Map(),siege:new Map()};
+        for(const c of gameData.cities)wodTownWatch.owner.set(c,c.owner);
+        return;
+    }
+    for(const c of gameData.cities) {
+        const was=wodTownWatch.owner.get(c),name=c.name||'Town';
+        wodTownWatch.owner.set(c,c.owner);
+        if(was!==undefined&&was!==c.owner) {
+            if(was===lo)showNotification('The enemy took '+name+'.','warning',{at:c});
+            else if(c.owner===lo)showNotification('You took '+name+'.','success',{at:c});
+            // (a town just taken is still being fought over: no "under attack" for its first minute)
+            wodTownWatch.siege.set(c,{on:true,at:now});
+        }
+        if(c.owner!==lo||!c.id){wodTownWatch.siege.delete(c);continue;}
+        const s=wodTownWatch.siege.get(c)||{on:false,at:-1e9};
+        const on=!!isCitySiegeBlockedForProduction(c)&&!(gameData._campaignRun&&!gameData._campaignRun.battleLive);
+        if(on&&!s.on&&now-s.at>60000&&was===c.owner){showNotification(name+' is under attack.','warning',{at:c});s.at=now;}
+        s.on=on;wodTownWatch.siege.set(c,s);
+    }
+}
+// Your units: a banner when one is destroyed, clicked to go where it fell (2026-12-10: a unit worn down in a fight seemed
+// to vanish). Losses that come while the last such banner still waits or shows are counted into the next one, so a long
+// battle gives one at a time. Fed by wodEmitUnitFall (js/world.js) on the host and on a guest alike; a replay or a
+// spectator watches from a seat that owns no units.
+const wodUnitLoss={n:0,name:'',at:null,firstAt:0,msg:''};
+function wodNoteUnitLost(unit,x,y) {
+    if(!unit||unit.type==='convoy'||!wodBannerInMatch()||unit.owner!==wodLocalPlayerOwner())return;
+    if(!wodUnitLoss.n)wodUnitLoss.firstAt=performance.now();
+    wodUnitLoss.n++;wodUnitLoss.name=unit.name||wodProductionLabel(unit.type);wodUnitLoss.at={x,y};
+}
+function wodFlushUnitLossBanner() {
+    const L=wodUnitLoss;
+    if(!L.n)return;
+    if(!wodBannerInMatch()){L.n=0;L.at=null;return;}
+    // (a moment to gather losses that come together, then none while the last loss banner still waits or shows)
+    if(performance.now()-L.firstAt<800)return;
+    const B=wodBanners;
+    if(L.msg&&(B.cur&&B.cur.el.isConnected&&B.cur.item.msg===L.msg||B.queue.some(i=>i.msg===L.msg)))return;
+    // (whole phrases per count, and not starting with the name: js/i18n.js reads a text that starts "1st ..." as one
+    // numbered unit name)
+    L.msg=L.n===1?'Your '+L.name+' was destroyed.':L.n+' of your units were destroyed.';
+    showNotification(L.msg,'warning',{at:L.at});
+    L.n=0;L.at=null;
+}
+setInterval(()=>{try{wodSyncTopBannerTop();wodWatchTownAlerts();wodFlushUnitLossBanner();wodSyncTrainPickBar();}catch(e){/* checked again in half a second */}},500);
+// (the Stop button of a town's repeat training, js/production.js)
+document.addEventListener('click',ev=>{
+    const b=ev.target&&ev.target.closest&&ev.target.closest('[data-repeat-stop]');
+    if(!b)return;
+    const sel=gameData.selection.length===1?gameData.selection[0]:null;
+    if(sel&&sel.id&&!sel.isDock)wodStopRepeatTraining(sel);
+    _infoCardUiThrottle.s=null;syncInfoCardPanel();
+});
 // The skull beside a unit's name on its card disbands it: a first press arms it (red for three seconds), a second press
 // disbands. Only the player's own units, not convoys or a loaded transport.
 let _wodDisbandArm = null;
@@ -1604,16 +2112,17 @@ function wodDisbandSelected() {
         _wodDisbandArm = { uid, timer: setTimeout(wodDisarmDisband, 3000) };
         const b = document.getElementById('infoDisband');
         if(b) { b.classList.add('is-armed'); b.title = 'Click again to disband'; b.setAttribute('aria-label', 'Confirm: disband unit'); }
-        showNotification('Click the skull again to disband ' + name + '.');
+        showNotification('Click the skull again to disband ' + name + '.', 'warning', { now: true });
         return;
     }
     wodDisarmDisband();
     if(gameData.mp && gameData.mp.enabled && !gameData.mp.isHost) {
         if(gameData.mp.enabled && !wodMpMatchCanPlay()) return;
-        if(wodMpSendCmd({ kind: 'disband', uids: [uid] })) showNotification(name + ' disbanded.');
+        if(wodMpSendCmd({ kind: 'disband', uids: [uid] })) showNotification(name + ' disbanded.', 'info', { at: { x: u.x, y: u.y }, quick: true });
         return;
     }
-    if(wodDisbandUnit(u)) { showNotification(name + ' disbanded.'); _infoCardUiThrottle.s = null; }
+    const spot = { x: u.x, y: u.y };
+    if(wodDisbandUnit(u)) { showNotification(name + ' disbanded.', 'info', { at: spot, quick: true }); _infoCardUiThrottle.s = null; }
 }
 function renameSelected() {
     if(gameData.selection.length !== 1) { showNotification("Select one unit or town to rename."); return; }

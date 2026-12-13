@@ -25,9 +25,11 @@ for(const mode of ['covered','distant','overmatched'])results.corridor.push(awai
  const withdrawal=army.some(u=>!!wodAiCorridorWithdrawal(u)),critical=wodAiFrontCritical(response),budget=wodAiDefenseResponseBudget(2,[...army,...screens],[cut],[]);
  return{mode,withdrawal,critical,budget,ratio:cut._holdRatio};
 },mode));
+// (the armor stands one cell from the lead troop, in contact: every unit's range is 50 since 2026-12-09, and two cells
+// away, inside the old armor range of 60, is no longer a fight)
 results.support=[];
 for(const mode of ['incoming','idle','distant','opposite-bank'])results.support.push(await page.evaluate(mode=>{
- world();const home=town(-24,0,2,'Home');town(28,0,1,'Enemy');const army=[unit(-1),unit(-2,1),unit(-20)],foe=unit(1,0,'heavy',1),peers=Array.from({length:3},(_,i)=>unit(mode==='distant'?-22:mode==='opposite-bank'?-6:-3,i-1,'motorized'));
+ world();const home=town(-24,0,2,'Home');town(28,0,1,'Enemy');const army=[unit(-1),unit(-2,1),unit(-20)],foe=unit(0,0,'heavy',1),peers=Array.from({length:3},(_,i)=>unit(mode==='distant'?-22:mode==='opposite-bank'?-6:-3,i-1,'motorized'));
  if(mode==='opposite-bank')for(const p of gameData.hexList)if(p.q===-4){p.type='water';p.owner=0;}
  const{p}=makePlan([...army,...peers],home),op={id:'supported',hexes:gameData.hexes,at:0,until:180000,anchor:h(-2),goal:h(1),hostile:1,members:army.map(u=>u.uid),phase:'advance',launchedAt:1000,mode:'breakthrough',jobs:[]};
  op.jobs=[{id:'supported-main',kind:'main',role:'breakthrough',response:true,members:op.members.slice(),frontOperation:op,holdHex:op.anchor,bound:0}];gameData._aiFrontOffensives[2]=op;gameData._aiEconomyClock=20;

@@ -132,7 +132,7 @@ function wodCleanupTinyTerritoryPockets(maxChecks=96) {
             for(const h of getCityUrbanTerrainHexes(c))protectedKeys.add(getHexKey(h));
         }
         for(const u of gameData.entities)if(u.hp>0&&u.type!=='convoy')protectedKeys.add(getHexKey(getNearestHexToPoint(u.x,u.y)));
-        for(const list of [gameData.forts,gameData.hospitals,gameData.bridges,gameData.constructionJobs])for(const site of list||[]) {
+        for(const list of [gameData.forts,gameData.hospitals,gameData.resourceSites,gameData.bridges,gameData.constructionJobs])for(const site of list||[]) {
             protectedKeys.add(`${site.q},${site.r}`);
             for(const key of site.hexKeys||[])protectedKeys.add(key);
         }

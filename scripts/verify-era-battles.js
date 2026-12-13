@@ -84,24 +84,37 @@ assert.equal(catalog.shopItems({ kind: 'map', itemId: 'shop_map_normandy-dday' }
             gameData.gold = 3000; gameData.ownedUnitSkins = { nato: true, medieval: true }; gameData.ownedShopVisuals = {};
             showPanel('shop'); switchShopTab('missions'); await renderShopMapsTab();
         });
-        await page.waitForFunction(() => document.querySelectorAll('#shopMapOptions .shop-mission-card').length === 29);
-        const shop = await page.evaluate(() => {
-            const rows = [...document.querySelectorAll('#shopMapOptions > .shop-mission-era, #shopMapOptions > .shop-mission-card')];
-            const sections = [];
+        // two sub-tabs, Campaigns (shown first) and Battles; each draws only its own missions, in era sections, modern first
+        const readTab = () => page.evaluate(() => {
+            const tabs = [...document.querySelectorAll('#shopTabMaps [data-mission-group]')].map(b => ({ id: b.dataset.missionGroup, on: b.classList.contains('active') && b.getAttribute('aria-selected') === 'true', count: +b.querySelector('.shop-subtab-count').textContent }));
+            const rows = [...document.querySelectorAll('#shopMapOptions > .shop-mission-group, #shopMapOptions > .shop-mission-era, #shopMapOptions > .shop-mission-card')];
+            const notes = rows.filter(r => r.classList.contains('shop-mission-group')).map(r => r.dataset.group), sections = [];
             for(const r of rows) {
-                if(r.classList.contains('shop-mission-era')) sections.push({ era: r.dataset.era, locked: r.classList.contains('shop-mission-era-locked'), get: !!r.querySelector('.shop-mission-era-get'), cards: [] });
-                else sections.at(-1).cards.push({ id: r.dataset.missionId, era: r.dataset.era, needsArmy: r.classList.contains('shop-mission-needs-army'), tag: r.querySelector('.shop-codex-tag').textContent });
+                if(r.classList.contains('shop-mission-era')) sections.push({ era: r.dataset.era, group: r.dataset.group, locked: r.classList.contains('shop-mission-era-locked'), get: !!r.querySelector('.shop-mission-era-get'), cards: [] });
+                else if(r.classList.contains('shop-mission-card')) sections.at(-1).cards.push({ id: r.dataset.missionId, era: r.dataset.era, group: r.dataset.group, needsArmy: r.classList.contains('shop-mission-needs-army'), tag: r.querySelector('.shop-codex-tag').textContent });
             }
-            return sections;
+            return { tabs, notes, sections };
         });
-        assert.deepEqual(shop.map(s => s.era), ['modern', 'napoleonic', 'medieval', 'ancient'], 'one section per era, modern first');
-        assert.ok(shop.every(s => s.cards.every(c => c.era === s.era)), 'each mission sits in its own era');
-        assert.equal(shop[0].cards.length, 11);
-        for(const s of shop.slice(1)) assert.deepEqual(s.cards.map(c => c.id).sort(), BATTLES[s.era].map(b => b.id).sort(), s.era + ': its six battles');
-        const by = era => shop.find(s => s.era === era);
-        assert.ok(!by('modern').locked && !by('medieval').locked && by('napoleonic').locked && by('ancient').locked, 'only the eras whose army you lack are locked');
-        assert.ok(by('napoleonic').get && by('ancient').get && !by('medieval').get, '"Get the army" only where the army is missing');
-        assert.ok(by('napoleonic').cards.every(c => c.needsArmy && /Needs Napoleonic army/.test(c.tag)) && by('medieval').cards.every(c => !c.needsArmy), 'locked missions say what they need');
+        await page.waitForFunction(() => document.querySelectorAll('#shopMapOptions .shop-mission-card').length === 14);
+        const shop = { campaigns: await readTab() };
+        await page.screenshot({ path: path.join(OUT, 'shop-campaigns.png') });
+        await page.locator('#shopMissionTabBattles').click();
+        await page.waitForFunction(() => document.querySelectorAll('#shopMapOptions .shop-mission-card').length === 26);
+        shop.battles = await readTab();
+        assert.deepEqual(shop.campaigns.tabs, [{ id: 'campaigns', on: true, count: 14 }, { id: 'battles', on: false, count: 26 }], 'Campaigns is the first sub-tab and opens first; each tab counts its missions');
+        assert.deepEqual(shop.battles.tabs.map(t => t.on), [false, true], 'Battles shows when chosen');
+        for(const [id, g] of Object.entries(shop)) {
+            assert.deepEqual(g.notes, [id], id + ': only its own missions are drawn');
+            assert.deepEqual(g.sections.map(s => s.era), ['modern', 'napoleonic', 'medieval', 'ancient'], id + ': one section per era, modern first');
+            assert.ok(g.sections.every(s => s.group === id && s.cards.every(c => c.era === s.era && c.group === id)), id + ': each mission sits in its own era');
+            const by = era => g.sections.find(s => s.era === era);
+            assert.ok(!by('modern').locked && !by('medieval').locked && by('napoleonic').locked && by('ancient').locked, id + ': only the eras whose army you lack are locked');
+            assert.ok(by('napoleonic').get && by('ancient').get && !by('medieval').get, id + ': "Get the army" only where the army is missing');
+            assert.ok(by('napoleonic').cards.every(c => c.needsArmy && /Needs Napoleonic army/.test(c.tag)) && by('medieval').cards.every(c => !c.needsArmy), id + ': locked missions say what they need');
+        }
+        assert.deepEqual(shop.campaigns.sections.map(s => s.cards.map(c => c.id)), [['berlin-1945-campaign', 'normandy-1944-campaign', 'market-garden-1944-campaign', 'compass-1940-campaign', 'pacific-1943-campaign'], ['italy-1796-campaign', 'peninsula-1809-campaign', 'germany-1813-campaign'], ['crusade-1191-campaign', 'bruce-1307-campaign', 'crecy-1346-campaign'], ['alexander-334-campaign', 'hannibal-218-campaign', 'caesar-49-campaign']], 'five modern campaigns and three for each older era');
+        assert.equal(shop.battles.sections[0].cards.length, 8);
+        for(const s of shop.battles.sections.slice(1)) assert.deepEqual(s.cards.map(c => c.id).sort(), BATTLES[s.era].map(b => b.id).sort(), s.era + ': its six battles');
         await page.screenshot({ path: path.join(OUT, 'shop.png') });
         // a mission whose army you lack is refused, and the shop shows that army
         await page.locator('#shopMapOptions [data-mission-id="waterloo-1815"]').click();
@@ -111,7 +124,7 @@ assert.equal(catalog.shopItems({ kind: 'map', itemId: 'shop_map_normandy-dday' }
         const bought = await page.evaluate(async () => {
             purchaseUnitSkin('napoleonic');
             switchShopTab('missions'); await renderShopMapsTab();
-            const head = document.querySelector('#shopMapOptions .shop-mission-era[data-era="napoleonic"]');
+            const head = document.querySelector('#shopMapOptions .shop-mission-era[data-group="battles"][data-era="napoleonic"]');
             const before = gameData.gold;
             document.querySelector('#shopMapOptions [data-mission-id="waterloo-1815"]').click();
             return { unlocked: !head.classList.contains('shop-mission-era-locked'), owned: wodOwnsShopVisual('shop_map_waterloo-1815'), spent: before - gameData.gold };
@@ -121,7 +134,7 @@ assert.equal(catalog.shopItems({ kind: 'map', itemId: 'shop_map_normandy-dday' }
         assert.ok(await page.evaluate(() => { document.querySelector('#shopMapOptions [data-mission-id="agincourt-1415"]').click(); return wodOwnsShopVisual('shop_map_agincourt-1415'); }));
         await page.setViewportSize({ width: 390, height: 844 });
         await page.evaluate(async () => { switchShopTab('missions'); await renderShopMapsTab(); });
-        await page.locator('#shopMapOptions .shop-mission-era[data-era="ancient"]').scrollIntoViewIfNeeded();
+        await page.locator('#shopMapOptions .shop-mission-era[data-group="battles"][data-era="ancient"]').scrollIntoViewIfNeeded();
         assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'the shop fits a phone');
         await page.screenshot({ path: path.join(OUT, 'shop-phone.png') });
         await page.setViewportSize({ width: 1280, height: 900 });

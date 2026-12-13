@@ -17,8 +17,10 @@ const { createClans } = require('./clans');
 const { createAdmin, parseAdminIds } = require('./admin');
 const { createMapLibrary } = require('./map-library');
 const { createShopStats } = require('./shop-stats');
+const { createPlayStats } = require('./play-stats');
 const storeCatalog = require('./store-catalog');
 const { createCredits } = require('./credits');
+const { createQuestHistory } = require('./quest-history');
 
 const PORT = parseInt(process.env.PORT || '8080', 10);
 const MAX_PLAYERS = 4;
@@ -148,6 +150,18 @@ const shopStats = createShopStats({
   dataDir: DATA_DIR,
   pool: process.env.DATABASE_URL ? new (require('pg').Pool)({ connectionString: process.env.DATABASE_URL, max: 1, connectionTimeoutMillis: 10000, statement_timeout: 30000 }) : null,
 });
+// Play stats for the admin tab (server/play-stats.js): daily totals of what games with "Share anonymous usage stats" on
+// say they do (js/play-stats.js).
+const playStats = createPlayStats({
+  dataDir: DATA_DIR,
+  pool: process.env.DATABASE_URL ? new (require('pg').Pool)({ connectionString: process.env.DATABASE_URL, max: 1, connectionTimeoutMillis: 10000, statement_timeout: 30000 }) : null,
+});
+// Each day's daily quest leaderboard as it ended, for the admin tab (server/quest-history.js): profiles keep only their
+// latest day.
+const questHistory = createQuestHistory({
+  dataDir: DATA_DIR,
+  pool: process.env.DATABASE_URL ? new (require('pg').Pool)({ connectionString: process.env.DATABASE_URL, max: 1, connectionTimeoutMillis: 10000, statement_timeout: 30000 }) : null,
+});
 const credits = createCredits({
   dataDir: DATA_DIR,
   pool: process.env.DATABASE_URL ? new (require('pg').Pool)({ connectionString: process.env.DATABASE_URL, max: 1, connectionTimeoutMillis: 10000, statement_timeout: 30000 }) : null,
@@ -220,6 +234,58 @@ async function payMapEarnings(authorId) {
     if (mapPayAgain.delete(authorId)) void payMapEarnings(authorId);
   }
 }
+// The daily quest leaderboard's prize (server/profiles.js settleQuestDays): 100 gold for the day's top player, paid like a
+// map maker's share. A Steam player's goes into their Steam wallet straight away, online or not (once per day: the key
+// questtop:<day>). Anyone else's is handed to their game while it is connected, if it can take it (questPrizes at
+// registration); it waits for their next sign-in otherwise.
+const questPrizePaying = new Set(), questPrizeAgain = new Set();
+// (the day's prizes and the week's are paid apart: each has its own message, and its own Steam key, questtop:<day> or
+// questweek:<Monday>)
+async function payQuestPrizes(playerId) {
+  if (!playerId) return;
+  if (questPrizePaying.has(playerId)) { questPrizeAgain.add(playerId); return; }
+  const all = profiles.owedQuestPrizes(playerId);
+  if (!all.length) return;
+  const c = onlineByPlayerId.get(playerId), steamId = profiles.steamIdForPlayer(playerId);
+  questPrizePaying.add(playerId);
+  try {
+    for (const week of [false, true]) {
+      const owed = all.filter((o) => !!o.week === week), days = owed.map((o) => o.day);
+      if (!owed.length) continue;
+      if (steamId) {
+        const r = await commerceHttp.earnGold(steamId, owed[0].gold, days.map((d) => (week ? 'questweek:' : 'questtop:') + d));
+        if (!r) continue;
+        profiles.markQuestPrizesPaid(playerId, days, week);
+        profiles.applySteamWallet(playerId, r.wallet);
+        await profiles.flush();
+        if (c && r.paid) { profiles.attachClientProfile(c, c.displayName); cwSend(c, { t: 'quest_prize', week, gold: r.gold, count: r.paid, wallet: r.wallet, profile: profiles.exportProfile(playerId) }); }
+        continue;
+      }
+      if (!c || !c.questPrizes || !c.ws || c.ws.readyState !== 1) continue;
+      profiles.markQuestPrizesPaid(playerId, days, week);
+      await profiles.flush();
+      cwSend(c, { t: 'quest_prize', week, gold: owed.reduce((n, o) => n + o.gold, 0), count: owed.length });
+    }
+  } catch (e) { console.warn('[quests] paying the day\'s prize failed:', e.message); }
+  finally {
+    questPrizePaying.delete(playerId);
+    if (questPrizeAgain.delete(playerId)) void payQuestPrizes(playerId);
+  }
+}
+/** Settles yesterday's leaderboard if that is not done yet, and pays its winner. */
+function settleQuestPrizes() {
+  try {
+    // (the latest day's board, saved for the admin tab while it is still whole: this runs before a new day's first score)
+    const last = profiles.latestQuestDay();
+    if (last) { const rows = profiles.dailyQuestRows(last); questHistory.saveDay(last, rows, rows.length); }
+    const today = new Date().toISOString().slice(0, 10), won = profiles.settleQuestDays(today);
+    if (won) { console.log('[quests] ' + won.day + ': the top player wins ' + won.gold + ' gold'); void payQuestPrizes(won.playerId); }
+    // (then the week, once its last day is settled: on Mondays)
+    const champ = profiles.settleQuestWeek(today);
+    if (champ) { console.log('[quests] week of ' + champ.week + ': the champion (' + champ.wins + ' days on top) wins ' + champ.gold + ' gold'); void payQuestPrizes(champ.playerId); }
+  } catch (e) { console.warn('[quests] settling the day failed:', e.message); }
+}
+
 /** How many players own each shop item (from every profile): purchases from before the shop stats were kept count here. */
 function shopOwnerCounts() {
   const skins = {}, visuals = {};
@@ -240,7 +306,8 @@ async function adminShopReport() {
 const admin = createAdmin({
   adminIds: parseAdminIds(process.env.WOD_ADMIN_PLAYER_IDS ?? DEFAULT_ADMIN_PLAYER_IDS, sanitizePlayerId),
   profiles, clans, sanitizePlayerId, knownPlayerNames, validateDisplayNameForPlayer, displayNameKey, playerNameFlagged,
-  shopReport: adminShopReport, credits,
+  shopReport: adminShopReport, credits, questHistory,
+  playStatsReport: () => ({ t: 'admin_play_stats', ...playStats.report() }),
   isOnline: (pid) => onlineByPlayerId.has(pid),
   // (a renamed player who is online takes the new name at once: their game is told it as if they had just registered)
   onPlayerRenamed(pid, name) {
@@ -977,7 +1044,7 @@ function registerClientPlayer(client, payload) {
   if (!playerId) return { ok: false, reason: 'invalid_player_id', msg: 'Invalid player ID.' };
   const nameCheck = validateDisplayNameForPlayer(payload.displayName, playerId);
   if (!nameCheck.ok) return nameCheck;
-  if (client.playerId && client.playerId !== playerId) onlineByPlayerId.delete(client.playerId);
+  if (client.playerId && client.playerId !== playerId) { if (onlineByPlayerId.get(client.playerId) === client) creditPlay(client); client.playFrom = 0; onlineByPlayerId.delete(client.playerId); }
   if(client.identityKey&&[...wss.clients].some(w=>w!==client.ws&&w.readyState===1&&w._wodClient?.playerId===playerId&&w._wodClient.room))return {ok:false,reason:'profile_in_use',msg:'Your profile is already in a game. Leave that game before joining another.'};
   client.playerId = playerId;
   client.displayName = nameCheck.name;
@@ -986,16 +1053,31 @@ function registerClientPlayer(client, payload) {
   profile.profile.unitSkin = client.unitSkin;
   profile.profile.mpDisplayName = nameCheck.name;
   profiles.attachClientProfile(client, nameCheck.name);
+  const before = onlineByPlayerId.get(playerId);
+  if (before && before !== client) { creditPlay(before); before.playFrom = 0; }
   onlineByPlayerId.set(playerId, client);
+  if (!client.playFrom) client.playFrom = Date.now();
   playerNameHolders = null;
   updateLeaderboardEntry(client, client.combinedStats);
   return { ok: true, playerId, profile: profiles.exportProfile(playerId) };
 }
 
+// Time played for the admin tab (server/profiles.js addPlayTime): from a game's registration until it disconnects, added
+// once a minute while it stays. Only the game that holds the player's place online counts, so two devices count once; a
+// gap over ten minutes (a server that slept) counts as ten.
+function creditPlay(client) {
+  if (!client || !client.playerId || !client.playFrom) return;
+  const now = Date.now();
+  profiles.addPlayTime(client.playerId, Math.min(600000, now - client.playFrom));
+  client.playFrom = now;
+}
+function creditAllPlay() { for (const c of onlineByPlayerId.values()) creditPlay(c); }
+
 function unregisterClientPlayer(client) {
   if (!client || !client.playerId) return;
   const cur = onlineByPlayerId.get(client.playerId);
-  if (cur === client) onlineByPlayerId.delete(client.playerId);
+  if (cur === client) { creditPlay(client); onlineByPlayerId.delete(client.playerId); }
+  client.playFrom = 0;
   client.playerId = '';
 }
 
@@ -1545,16 +1627,28 @@ function broadcast(room, msg, exceptWs) {
   }
 }
 
-/** The day's quest leaderboard as one player sees it: the top (limit, at most 50), how many scored, and their own place. */
+/** The day's quest leaderboard as one player sees it: the top (limit, at most 50), how many scored, and their own place;
+ *  and the week (Monday to Sunday, UTC): each day's winner (today's leader so far), who leads the week, and last week's
+ *  champion, shown all week. */
 function questBoardFor(client, day, limit) {
   const rows = profiles.dailyQuestRows(day), n = Math.max(1, Math.min(50, parseInt(limit, 10) || 5));
   const nameOf = (pid) => shownPlayerName(pid, String((profiles.peekProfile(pid) && profiles.peekProfile(pid).profile.mpDisplayName) || 'Player'));
+  const monday = profiles.questWeekStart(day), week = profiles.questWeek(monday), lastMonday = new Date(Date.parse(monday + 'T00:00:00Z') - 7 * 86400000).toISOString().slice(0, 10);
+  const champ = profiles.questWeekChampion(lastMonday), lead = week.standings[0];
+  const days = [];
+  for (let i = 0; i < 7; i++) {
+    const d = new Date(Date.parse(monday + 'T00:00:00Z') + i * 86400000).toISOString().slice(0, 10), w = d === day ? rows[0] : d < day ? week.days[d] : null;
+    days.push(w ? { day: d, name: nameOf(w.playerId), total: w.total || 0, me: w.playerId === client.playerId, live: d === day } : { day: d });
+  }
   const at = rows.findIndex((r) => r.playerId === client.playerId);
   const mine = profiles.peekProfile(client.playerId), today = mine && mine.dailyQuest && mine.dailyQuest.day === day ? mine.dailyQuest : null;
   return {
     t: 'quest_board', day, count: rows.length,
     top: rows.slice(0, n).map((r, i) => ({ rank: i + 1, name: nameOf(r.playerId), total: r.total, me: r.playerId === client.playerId })),
     me: today ? { rank: at >= 0 ? at + 1 : 0, total: at >= 0 ? rows[at].total : 0, quests: { ...today.quests } } : null,
+    week: { monday, gold: profiles.QUEST_WEEK_GOLD, days,
+      leader: lead ? { name: nameOf(lead.playerId), wins: lead.wins, me: lead.playerId === client.playerId } : null,
+      champion: champ ? { week: lastMonday, name: nameOf(champ.playerId), wins: champ.wins, gold: champ.gold, me: champ.playerId === client.playerId } : null },
   };
 }
 
@@ -1782,7 +1876,7 @@ wss.on('connection', (ws, req) => {
         latestVersion: GAME_BUILD.version,
         minBuild: VERSION_GATE ? MIN_CLIENT_BUILD : '',
         // (what this relay can do that an older one can't: a game offers private chat only to a relay that keeps it private)
-        features: ['chat_private', 'watch', 'map_ping', 'quests', 'map_library', 'map_buy', 'profiles'],
+        features: ['chat_private', 'watch', 'map_ping', 'quests', 'map_library', 'map_buy', 'profiles', 'play_stats'],
       }),
     );
   } catch (_) {}
@@ -1855,14 +1949,16 @@ wss.on('connection', (ws, req) => {
         ws.send(JSON.stringify({ t: 'register_failed', reason: result.reason, msg: result.msg }));
         return;
       }
-      // (a game that takes its share of community map sales: payMapEarnings)
+      // (a game that takes its share of community map sales: payMapEarnings; and the day's quest prize: payQuestPrizes)
       client.mapEarnings = !!msg.mapEarnings;
+      client.questPrizes = !!msg.questPrizes;
       await profiles.flush();
       ws.send(JSON.stringify({ t: 'registered', playerId: result.playerId, profile: result.profile || null, clan: clans.summary(clans.clanOf(result.playerId)), ...(admin.isAdmin(result.playerId) ? { admin: true } : {}) }));
       clans.touch(result.playerId);
       flushFriendRemovalsForClient(client);
       flushFriendRequestsForClient(client);
       void payMapEarnings(result.playerId);
+      void payQuestPrizes(result.playerId);
       return;
     }
 
@@ -2711,6 +2807,27 @@ wss.on('connection', (ws, req) => {
       return;
     }
 
+    // Play stats (server/play-stats.js): a game with "Share anonymous usage stats" on says what it does (a session, its
+    // name chosen, the tutorial, each match's start and end), and the relay adds it to the day's totals. A registered
+    // player only, at most thirty a minute; nothing is sent back. (A clan war is told apart here: the game only knows it
+    // is playing multiplayer, and the war may be over by the time its end arrives.)
+    if (t === 'play_event') {
+      const pid = client.playerId;
+      if (!pid) return;
+      const now = Date.now();
+      client.playEventTimes = (client.playEventTimes || []).filter((at) => now - at < 60000);
+      if (client.playEventTimes.length >= 30) return;
+      client.playEventTimes.push(now);
+      let mode = String(msg.mode || '');
+      if (mode === 'multiplayer' && msg.e === 'match_start') client.playClanWar = !!client.cwWarId;
+      if (mode === 'multiplayer' && (client.cwWarId || client.playClanWar)) mode = 'clan_war';
+      if (msg.e === 'match_end') client.playClanWar = false;
+      const p = profiles.peekProfile(pid);
+      playStats.event({ playerId: pid, e: String(msg.e || ''), mode, mission: msg.mission, result: msg.result, minutes: msg.minutes, lang: msg.lang,
+        steam: !!profiles.steamIdForPlayer(pid), createdAt: p ? p.createdAt : 0 });
+      return;
+    }
+
     // Daily quests (js/quests.js): a quest's best score today, and the day's leaderboard (UTC days). A registered player
     // only; at most twelve scores a minute and three quests a day (server/profiles.js recordQuestScore).
     if (t === 'quest_score' || t === 'quest_board') {
@@ -2722,6 +2839,7 @@ wss.on('connection', (ws, req) => {
         if (client.questTimes.length >= 12) return;
         client.questTimes.push(now);
         if (String(msg.day || '') !== day) return;
+        settleQuestPrizes();
         profiles.recordQuestScore(client.playerId, day, String(msg.questId || ''), Number(msg.score) || 0);
       }
       cwSend(client, questBoardFor(client, day, t === 'quest_board' ? msg.limit : 5));
@@ -2998,11 +3116,14 @@ setInterval(() => {
 loadLeaderboardFromDisk();
 loadFriendRemovalsFromDisk();
 loadFriendRequestsFromDisk();
-profiles.initialize().then(()=>clans.init()).then(()=>mapLibrary.init()).then(()=>shopStats.init()).then(()=>credits.init()).then(()=>{
+profiles.initialize().then(()=>clans.init()).then(()=>mapLibrary.init()).then(()=>shopStats.init()).then(()=>playStats.init()).then(()=>credits.init()).then(()=>questHistory.init()).then(()=>{
   hydrateLeaderboardFromProfiles();scheduleLeaderboardSave();
+  // (the daily quest leaderboard's prize: the day that ended while the relay was off, then each midnight within a minute)
+  settleQuestPrizes();setInterval(settleQuestPrizes,60000).unref();
+  setInterval(creditAllPlay,60000).unref();
   server.listen(PORT,()=>console.log(`simple-wars-mp listening on ${PORT} (max ${MAX_PLAYERS} players / room)`));
 }).catch(()=>{console.error('[profiles] durable storage unavailable; refusing to start with empty profiles');process.exitCode=1;});
-let closing=false;async function shutdown(){if(closing)return;closing=true;try{await clans.flush();}catch(_){}try{mapLibrary.flush();}catch(_){}try{await shopStats.flush();}catch(_){}try{credits.flush();}catch(_){}server.close();for(const ws of wss.clients)ws.close();try{await profiles.close();await commerceHttp.close();}finally{process.exit(0);}}
+let closing=false;async function shutdown(){if(closing)return;closing=true;try{creditAllPlay();}catch(_){}try{settleQuestPrizes();await questHistory.flush();}catch(_){}try{await clans.flush();}catch(_){}try{mapLibrary.flush();}catch(_){}try{await shopStats.flush();}catch(_){}try{await playStats.flush();}catch(_){}try{credits.flush();}catch(_){}server.close();for(const ws of wss.clients)ws.close();try{await profiles.close();await commerceHttp.close();}finally{process.exit(0);}}
 process.on('SIGTERM',shutdown);process.on('SIGINT',shutdown);
 // (one bad message or timer must not take every match down with it: logged, and the relay carries on)
 process.on('uncaughtException',(e)=>console.error('[relay] uncaught exception:',e&&e.stack||e));

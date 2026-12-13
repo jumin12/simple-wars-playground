@@ -397,7 +397,7 @@ function wodMapPackPreviewArt() {
     return {
         bridge:(ctx,id,x,y,era)=>wodWithArtPreview(id,era,()=>drawBridgeSticker(ctx,{x,y,w:62,h:20,owner:1},false,null)),
         unit:(ctx,id,u,r,col,era)=>wodWithArtPreview(id,era,()=>id==='diorama3d'?wodDrawUnitBodyUncached(ctx,{...u,_lastFacingAngle:.55},r,col,'diorama3d'):wodDrawUnitBodyUncached(ctx,u,r,col,id==='atlas_hd'?'atlasUnits':era==='modern'?(u.owner===2?gameData.aiUnitSkin:gameData.unitSkin)||'nato':era)),
-        structure:(ctx,id,kind,x,y,col,scale,era)=>wodWithArtPreview(id,era,()=>{ctx.save();ctx.translate(x,y);ctx.scale(scale,scale);const obj={x:0,y:0,owner:col===WodBoardArt.palette(id).red?2:1};if(kind==='city')drawCitySkinMarker(ctx,obj);else if(kind==='fort')drawFortSticker(ctx,obj,col,false,null,era);else if(kind==='hospital')wodDrawHospital(ctx,obj);else if(kind==='factory')drawPeriodFactoryIcon(ctx,0,0,era,false);else if(kind==='harbor')drawPeriodHarborIcon(ctx,0,0,era,false);else drawPeriodFarmIcon(ctx,0,0,era,false);ctx.restore();})};
+        structure:(ctx,id,kind,x,y,col,scale,era)=>wodWithArtPreview(id,era,()=>{ctx.save();ctx.translate(x,y);ctx.scale(scale,scale);const obj={x:0,y:0,owner:col===WodBoardArt.palette(id).red?2:1};if(kind==='city')drawCitySkinMarker(ctx,obj);else if(kind==='fort')drawFortSticker(ctx,obj,col,false,null,era);else if(kind==='hospital')wodDrawHospital(ctx,obj);else if(kind==='factory')drawPeriodFactoryIcon(ctx,0,0,era,false);else if(kind==='harbor')drawPeriodHarborIcon(ctx,0,0,era,false);else if(WOD_SITE_MODE_KIND[kind])wodDrawSiteArt(ctx,kind,0,0,col,1.35,era);else drawPeriodFarmIcon(ctx,0,0,era,false);ctx.restore();})};
 }
 function wodPreviewMapPack(id) {
     WodBoardArt.open(id,{era:wodGetRenderPeriod,names:period=>{

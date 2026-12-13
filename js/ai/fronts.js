@@ -1213,7 +1213,9 @@ function wodAiFrontEnvelopment(owner,army,foes,anchor,support=army) {
     if(army.length>=6&&foes.length>=2){
         const context=wodAiCombatContext(owner),key='offensive-cut:'+army.map(u=>u.uid).sort().join(',');
         if(!(key in context))context[key]=wodAiCutObjective(owner,army);
-        const candidate=context[key];if(candidate&&Math.hypot(candidate.objectiveHex.x-cx,candidate.objectiveHex.y-cy)<hr*18)cut=candidate;
+        const candidate=context[key],end=candidate?.objectiveHex;
+        // (both wings end on the cut's middle cell: one inside the enemy's guns leaves no wing a legal route, so flank by the plain rear)
+        if(candidate&&Math.hypot(end.x-cx,end.y-cy)<hr*18&&(wodIsFriendlyOwner(end.owner,owner)||!foes.some(e=>Math.hypot(e.x-end.x,e.y-end.y)<(e.range||50)+hr*.7)))cut=candidate;
     }
     const rear=cut?.objectiveHex||{x:cx+ax*depth,y:cy+ay*depth},routes=[];
     for(const side of [-1,1]){
@@ -1775,10 +1777,12 @@ function wodAiPlanFrontOffensive(owner,plan,ready,frontOwner=0) {
     }
     // A final one- or two-regiment remainder cannot form its own assault.
     // Attach it to a nearby viable cohort instead of leaving it on a solo job.
+    // A cohort is nearby when its staging cell or one of its own troops is: a
+    // squad drawn from a long line can stage far from troops still beside it.
     const committed=new Set(wodAiActiveFrontOperations(owner).flatMap(o=>o.members));
     for(const u of ready.filter(u=>!committed.has(u.uid)&&eligible(u)&&['main','armor','raid'].includes(base(u)?.kind))){
         const candidates=ops.filter(o=>!o.ambush&&o.members.length<6&&o.members.length<(o.capacity||6)+2&&
-            Math.hypot(u.x-o.anchor.x,u.y-o.anchor.y)<(gameData.hexRadius||20)*24&&wodAiCanReach(u,o.goal));
+            (Math.hypot(u.x-o.anchor.x,u.y-o.anchor.y)<(gameData.hexRadius||20)*24||o.members.some(id=>{const m=byId.get(id);return m&&Math.hypot(u.x-m.x,u.y-m.y)<(gameData.hexRadius||20)*12;}))&&wodAiCanReach(u,o.goal));
         candidates.sort((a,b)=>Math.hypot(u.x-a.anchor.x,u.y-a.anchor.y)-Math.hypot(u.x-b.anchor.x,u.y-b.anchor.y));
         const op=candidates[0],job=op?.jobs.filter(j=>!j.route).sort((a,b)=>a.members.length-b.members.length)[0];if(!job)continue;
         op.members.push(u.uid);job.members.push(u.uid);op.capacity=Math.max(op.capacity||6,op.members.length);op.commandDecision=null;

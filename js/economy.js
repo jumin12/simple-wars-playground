@@ -8,39 +8,6 @@ function getOwnerExpenses(owner) {
     }
     return total;
 }
-function wodBuildTradeRouteLines(owner) {
-    let lines = [];
-    let cityByKey = {};
-    for(let c of gameData.cities) {
-        if(c.owner === owner) cityByKey[convoyCityKey(c)] = c;
-    }
-    for(let e of gameData.entities) {
-        if(e.type !== 'convoy' || e.hp <= 0 || e.owner !== owner) continue;
-        let fromCity = cityByKey[e.convoyFromKey];
-        let fromName = (fromCity && fromCity.name) ? fromCity.name : 'Town';
-        let destName = 'destination';
-        if(e.convoyToKey||e.orderTarget && e.orderTarget.isCity) {
-            let dest = cityByKey[e.convoyToKey]||(e.orderTarget&&findCityNearPointForOwner(e.orderTarget.x, e.orderTarget.y, owner));
-            if(dest) destName = dest.name || 'Town';
-        }
-        let val = e.tradeValue || 150;
-        let kind = e.convoySeaRoute ? 'Sea trade' : 'Land trade';
-        lines.push({
-            label: kind + ': ' + fromName + ' \u2192 ' + destName,
-            value: '$' + formatFullCount(val),
-            detail: 'One-time payout when this convoy docks. New convoys spawn about every 22s between linked cities.'
-        });
-    }
-    let owned = gameData.cities.filter(c => c.owner === owner);
-    if(owned.length >= 2 && lines.length === 0) {
-        lines.push({
-            label: 'Trade network',
-            value: owned.length + ' cities',
-            detail: 'Land convoys auto-spawn between your cities (~every 22s). Sea convoys need harbors.'
-        });
-    }
-    return lines;
-}
 const WOD_RECRUIT_MANPOWER_MULT = 2;
 function getUnitCost(type) {
     if(WOD_SPECIALIST_UNITS[type])return {money:WOD_SPECIALIST_UNITS[type].money,manpower:WOD_SPECIALIST_UNITS[type].manpowerCost};
@@ -61,6 +28,15 @@ function formatPeople(value) {
 }
 // (toLocaleString('en-US') builds a new number formatter on every call; the HUD formats several counts each frame)
 const wodFullCountFormat = (typeof Intl !== 'undefined' && Intl.NumberFormat) ? new Intl.NumberFormat('en-US') : null;
+/** Sets el to a few texts side by side, each in its own span, so a translation finds the word in "Horses: 500 / 500"
+ *  or "Veteran · +10% damage". Does nothing while they are unchanged and still shown. */
+function wodSetTextParts(el, ...parts) {
+    if(!el) return;
+    const key = parts.join('\u0001');
+    if(el._wodTextParts === key && el.firstChild && el.firstChild._wodPart) return;
+    el._wodTextParts = key;
+    el.replaceChildren(...parts.map(p => { const s = document.createElement('span'); s._wodPart = true; s.textContent = p; return s; }));
+}
 function formatFullCount(value) {
     let n = Math.max(0, Math.round(Number(value) || 0));
     return wodFullCountFormat ? wodFullCountFormat.format(n) : n.toLocaleString('en-US');

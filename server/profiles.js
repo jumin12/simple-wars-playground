@@ -486,8 +486,13 @@ function hydrateProfile(playerId, row) {
   base.updatedAt = Math.max(0, parseInt(row.updatedAt, 10) || 0);
   // (when the profile was made; one saved before profiles kept it is older than any that has it)
   base.createdAt = Math.max(0, parseInt(row.createdAt, 10) || 0);
+  // (time with the game open and connected, counted by the relay since 2026-12-11: addPlayTime)
+  base.playMs = clampInt(row.playMs, 0, Number.MAX_SAFE_INTEGER);
+  base.playSince = clampInt(row.playSince, 0, Number.MAX_SAFE_INTEGER);
   const quest = sanitizeDailyQuest(row.dailyQuest);
   if (quest) base.dailyQuest = quest;
+  const prizes = sanitizeQuestPrizes(row.questPrizes);
+  if (prizes.length) base.questPrizes = prizes;
   const battles = sanitizeBattleLog(row.battleLog);
   if (battles.length) base.battleLog = battles;
   recomputeAchievements(base);
@@ -508,6 +513,8 @@ let questRowsCache = null;
 function recordQuestScore(playerId, day, questId, score) {
   const p = peekProfile(playerId);
   if (!p || !QUEST_DAY_RE.test(day) || !QUEST_ID_RE.test(questId)) return null;
+  // (the day before is settled before this record can replace one of its records; index.js does it first, to pay)
+  settleQuestDays(day);
   let d = p.dailyQuest;
   if (!d || d.day !== day) d = p.dailyQuest = { day, quests: {}, at: 0 };
   if (!(questId in d.quests) && Object.keys(d.quests).length >= 3) return d;
@@ -528,6 +535,128 @@ function dailyQuestRows(day) {
   rows.sort((a, b) => b.total - a.total || a.at - b.at);
   questRowsCache = { day, rows };
   return rows;
+}
+
+// The day's prize (since 2026-12-08): when a UTC day ends, the player at the top of its leaderboard wins 100 gold (a tie
+// goes to whoever reached the score first). Each profile keeps only its latest day, so a day is settled before the first
+// record of the next day replaces any of its records: index.js settles at the first score of a new day, once a minute
+// and when the relay starts. Only the latest day anyone scored on is settled, and never once a record of a later day
+// exists: a relay without this code may have replaced some of its records. While no later record exists, none of its
+// records can have been replaced, so its leaderboard is whole. The prize waits in the winner's profile (questPrizes)
+// until it is paid (index.js payQuestPrizes).
+const QUEST_PRIZE_GOLD = 100, QUEST_PRIZES_KEPT = 30;
+let questSettledFor = '';
+function sanitizeQuestPrizes(v) {
+  if (!Array.isArray(v)) return [];
+  return v.filter((o) => o && typeof o === 'object' && typeof o.day === 'string' && QUEST_DAY_RE.test(o.day))
+    .map((o) => ({ day: o.day, gold: clampInt(o.gold, 0, 1000), paid: !!o.paid, at: clampInt(o.at, 0, Number.MAX_SAFE_INTEGER),
+      // (a day's prize keeps the winning score: it breaks a tie for the week. A week's prize (week, its Monday in day) keeps
+      // how many days its winner topped)
+      ...(o.week ? { week: true, wins: clampInt(o.wins, 0, 7) } : { total: clampInt(o.total, 0, QUEST_SCORE_MAX * 3) }) }))
+    .slice(-QUEST_PRIZES_KEPT);
+}
+/** Settles the day before today, once: returns the prize it gave ({ playerId, day, gold }), or null. */
+function settleQuestDays(today) {
+  if (!QUEST_DAY_RE.test(today) || questSettledFor === today) return null;
+  let last = '';
+  for (const p of profiles.values()) {
+    const d = p.dailyQuest;
+    if (!d) continue;
+    if (d.day >= today) { questSettledFor = today; return null; }
+    if (d.day > last) last = d.day;
+  }
+  questSettledFor = today;
+  if (!last) return null;
+  for (const p of profiles.values()) if ((p.questPrizes || []).some((o) => !o.week && o.day === last)) return null;
+  const top = dailyQuestRows(last)[0], p = top && peekProfile(top.playerId);
+  if (!p) return null;
+  p.questPrizes = sanitizeQuestPrizes((p.questPrizes || []).concat({ day: last, gold: QUEST_PRIZE_GOLD, paid: false, at: Date.now(), total: top.total }));
+  questWeekCache = null;
+  scheduleSave();
+  return { playerId: top.playerId, day: last, gold: QUEST_PRIZE_GOLD };
+}
+/** The day's prizes a player has won and not yet been paid. */
+function owedQuestPrizes(playerId) {
+  const p = peekProfile(playerId);
+  return p && p.questPrizes ? p.questPrizes.filter((o) => !o.paid && o.gold > 0).map((o) => ({ ...o })) : [];
+}
+function markQuestPrizesPaid(playerId, days, week) {
+  const p = peekProfile(playerId);
+  if (!p || !p.questPrizes) return;
+  for (const o of p.questPrizes) if (days.includes(o.day) && !!o.week === !!week) o.paid = true;
+  questWeekCache = null;
+  scheduleSave();
+}
+
+// The week's prize (since 2026-12-11): weeks run Monday to Sunday (UTC). When a week ends, the player who won the day's
+// prize on the most of its days wins another 100 gold; a tie goes to the higher scores on those days added up, then to
+// whoever won a day first. index.js settles it right after the week's last day (settleQuestDays first, then this).
+const QUEST_WEEK_GOLD = 100, DAY_MS = 86400000;
+const questDayPlus = (day, n) => new Date(Date.parse(day + 'T00:00:00Z') + n * DAY_MS).toISOString().slice(0, 10);
+/** The Monday of a day's week. */
+function questWeekStart(day) { return questDayPlus(day, -((new Date(day + 'T00:00:00Z').getUTCDay() + 6) % 7)); }
+let questWeekCache = null, questWeekSettledFor = '';
+/** Each day's winner in a week (Monday) and the players by days won: { days: { day: { playerId, total, at } }, standings }. */
+function questWeek(monday) {
+  if (questWeekCache && questWeekCache.monday === monday && Date.now() - questWeekCache.at < 60000) return questWeekCache.value;
+  const end = questDayPlus(monday, 6), days = {}, by = new Map();
+  for (const [id, p] of profiles) for (const o of p.questPrizes || []) {
+    if (o.week || o.day < monday || o.day > end || (days[o.day] && days[o.day].at <= o.at)) continue;
+    days[o.day] = { playerId: id, total: o.total || 0, at: o.at };
+  }
+  for (const [day, w] of Object.entries(days)) {
+    const s = by.get(w.playerId) || { playerId: w.playerId, wins: 0, total: 0, first: day };
+    s.wins++; s.total += w.total; if (day < s.first) s.first = day;
+    by.set(w.playerId, s);
+  }
+  const standings = [...by.values()].sort((a, b) => b.wins - a.wins || b.total - a.total || (a.first < b.first ? -1 : a.first > b.first ? 1 : 0));
+  const value = { days, standings };
+  questWeekCache = { monday, at: Date.now(), value };
+  return value;
+}
+/** A week's prize, once it is settled: { playerId, wins, gold, paid, at }, or null. */
+function questWeekChampion(monday) {
+  for (const [id, p] of profiles) for (const o of p.questPrizes || []) if (o.week && o.day === monday) return { playerId: id, wins: o.wins, gold: o.gold, paid: o.paid, at: o.at };
+  return null;
+}
+/** Settles last week once its days are settled (call settleQuestDays first): returns the prize it gave, or null. */
+function settleQuestWeek(today) {
+  if (!QUEST_DAY_RE.test(today)) return null;
+  const monday = questWeekStart(today);
+  if (questWeekSettledFor === monday) return null;
+  questWeekSettledFor = monday;
+  const last = questDayPlus(monday, -7);
+  if (questWeekChampion(last)) return null;
+  questWeekCache = null;
+  const top = questWeek(last).standings[0], p = top && peekProfile(top.playerId);
+  if (!p) return null;
+  p.questPrizes = sanitizeQuestPrizes((p.questPrizes || []).concat({ day: last, gold: QUEST_WEEK_GOLD, paid: false, at: Date.now(), week: true, wins: top.wins }));
+  questWeekCache = null;
+  scheduleSave();
+  return { playerId: top.playerId, week: last, gold: QUEST_WEEK_GOLD, wins: top.wins };
+}
+/** The latest day any player has a quest score for ('' when none): its board is whole until a later day's first score. */
+function latestQuestDay() {
+  let last = '';
+  for (const p of profiles.values()) if (p.dailyQuest && p.dailyQuest.day > last) last = p.dailyQuest.day;
+  return last;
+}
+/** Every day's prize: who won it, the gold, and whether it has reached them (the admin tab). */
+function questPrizeList() {
+  const out = [];
+  for (const [id, p] of profiles) for (const o of p.questPrizes || []) out.push({ playerId: id, day: o.day, gold: o.gold, paid: !!o.paid, at: o.at, week: !!o.week, wins: o.wins || 0, total: o.total || 0 });
+  return out;
+}
+
+// Time played (the admin tab): how long a player's game has been open and connected to the relay, as the relay counts it
+// (index.js adds it while they are online). Saved with the next save, and at least every five minutes.
+let playSavedAt = 0;
+function addPlayTime(playerId, ms) {
+  const p = peekProfile(playerId), add = Math.floor(Number(ms) || 0);
+  if (!p || !(add > 0)) return;
+  if (!p.playSince) p.playSince = Date.now() - add;
+  p.playMs = (p.playMs || 0) + add;
+  if (Date.now() - playSavedAt > 300000) { playSavedAt = Date.now(); scheduleSave(); }
 }
 
 // Battle logs (js/replay.js): the last five battles a player fought, as their game sums them up (the replays stay on the
@@ -930,6 +1059,18 @@ module.exports = {
   recordBattleLog,
   publicProfile,
   dailyQuestRows,
+  settleQuestDays,
+  owedQuestPrizes,
+  markQuestPrizesPaid,
+  QUEST_WEEK_GOLD,
+  questWeekStart,
+  questWeek,
+  questWeekChampion,
+  settleQuestWeek,
+  latestQuestDay,
+  questPrizeList,
+  addPlayTime,
+  QUEST_PRIZE_GOLD,
   recordFriendRequest,
   applyFriendRequestReply,
   attachClientProfile,

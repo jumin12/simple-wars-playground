@@ -133,6 +133,8 @@
           api.mapLibrary = Array.isArray(msg.features) && msg.features.includes('map_library');
           // (whose maps are bought with gold: a relay without it gives them away)
           api.mapBuy = Array.isArray(msg.features) && msg.features.includes('map_buy');
+          // (and the admin's play stats: js/play-stats.js)
+          api.playStats = Array.isArray(msg.features) && msg.features.includes('play_stats');
           api.latestVersion = String(msg.latestVersion || '');
           {
             const mine = Date.parse(clientBuild()), need = Date.parse(msg.minBuild || '');
@@ -272,8 +274,10 @@
         case 'map_earnings': emit('MapEarnings', msg); break;
         // The day's quest leaderboard (js/quests.js).
         case 'quest_board':
-          emit('QuestBoard', { day: String(msg.day || ''), count: msg.count | 0, top: Array.isArray(msg.top) ? msg.top.slice(0, 50) : [], me: msg.me || null });
+          emit('QuestBoard', { day: String(msg.day || ''), count: msg.count | 0, top: Array.isArray(msg.top) ? msg.top.slice(0, 50) : [], me: msg.me || null, week: msg.week && typeof msg.week === 'object' ? msg.week : null });
           break;
+        // (the gold for finishing a day at the top of that leaderboard)
+        case 'quest_prize': emit('QuestPrize', msg); break;
         // Another player's profile card (js/profile.js), answering the request with the same req number.
         case 'public_profile': emit('PublicProfile', msg); break;
         // A map ping from another player (js/mp-ping.js draws it).
@@ -459,7 +463,7 @@
         isHost: keepSession ? prevHost : false,
       });
     };
-    ws.onerror = () => {if(ws===socket)emit('Error', { msg: 'WebSocket error' });};
+    ws.onerror = () => {if(ws===socket)emit('Error', { msg: 'Connection error' });};
   }
 
   global.WodMultiplayer = {
@@ -641,6 +645,12 @@
       send({ t: 'battle_log', battles: Array.isArray(battles) ? battles.slice(0, 5) : [] });
       return true;
     },
+    /** A play event for the admin's play stats (js/play-stats.js; sent only while the player shares usage stats). */
+    sendPlayEvent(ev) {
+      if (!api.playStats || !api.registered) return false;
+      send(Object.assign({}, ev || {}, { t: 'play_event' }));
+      return true;
+    },
     /** A map ping in the match (kind: look, attack, defend or danger). False when the relay can't route pings. */
     sendMapPing(kind, x, y) {
       if (!api.mapPings) return false;
@@ -665,6 +675,8 @@
         deviceSecret:String(p.deviceSecret||''),profileToken:String(p.profileToken||''),autoName:!!p.autoName,
         // (this game takes its share of its community maps' sales: map_earnings)
         mapEarnings: true,
+        // (and the gold for finishing a day at the top of the daily quest leaderboard: quest_prize)
+        questPrizes: true,
         playerId: p.playerId != null ? String(p.playerId) : '',
         displayName: p.displayName != null ? String(p.displayName) : '',
         unitSkin: p.unitSkin != null ? String(p.unitSkin) : 'nato',

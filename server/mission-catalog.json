@@ -132,17 +132,72 @@
     },
     {
       "id": "berlin-1945-campaign",
-      "price": 350,
+      "price": 250,
       "gamePeriod": "modern"
     },
     {
       "id": "normandy-1944-campaign",
-      "price": 300,
+      "price": 250,
       "gamePeriod": "modern"
     },
     {
       "id": "market-garden-1944-campaign",
-      "price": 300,
+      "price": 250,
+      "gamePeriod": "modern"
+    },
+    {
+      "id": "alexander-334-campaign",
+      "price": 250,
+      "gamePeriod": "ancient"
+    },
+    {
+      "id": "hannibal-218-campaign",
+      "price": 250,
+      "gamePeriod": "ancient"
+    },
+    {
+      "id": "caesar-49-campaign",
+      "price": 250,
+      "gamePeriod": "ancient"
+    },
+    {
+      "id": "crusade-1191-campaign",
+      "price": 250,
+      "gamePeriod": "medieval"
+    },
+    {
+      "id": "bruce-1307-campaign",
+      "price": 250,
+      "gamePeriod": "medieval"
+    },
+    {
+      "id": "crecy-1346-campaign",
+      "price": 250,
+      "gamePeriod": "medieval"
+    },
+    {
+      "id": "italy-1796-campaign",
+      "price": 250,
+      "gamePeriod": "napoleonic"
+    },
+    {
+      "id": "peninsula-1809-campaign",
+      "price": 250,
+      "gamePeriod": "napoleonic"
+    },
+    {
+      "id": "germany-1813-campaign",
+      "price": 250,
+      "gamePeriod": "napoleonic"
+    },
+    {
+      "id": "compass-1940-campaign",
+      "price": 250,
+      "gamePeriod": "modern"
+    },
+    {
+      "id": "pacific-1943-campaign",
+      "price": 250,
       "gamePeriod": "modern"
     }
   ]

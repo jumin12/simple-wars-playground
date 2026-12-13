@@ -3,7 +3,8 @@
 // commas, set on the hosting service; a player's ID is shown on their multiplayer profile). An admin can find any player
 // or clan, rename a player or a clan, remove a clan member, make another member the leader, and disband a clan. The
 // Shop view says what players buy with gold and which gold packs they buy; the Credits view lists the supporters' names
-// and can take one out.
+// and can take one out; the Play stats view counts how many play, how new players get on and how matches end
+// (server/play-stats.js).
 // Only an admin is told they are one (registered.admin), so only they see the Admin tab (js/admin.js); every admin_
 // message is checked here again, so a game that sends one without being an admin is refused. Each change is logged
 // (the hosting service's log, and the last hundred in the Admin tab).
@@ -15,7 +16,7 @@ function parseAdminIds(raw, sanitizePlayerId) {
 
 function createAdmin(ctx) {
     const { adminIds, profiles, clans, sanitizePlayerId, knownPlayerNames, validateDisplayNameForPlayer, displayNameKey,
-        playerNameFlagged, shopReport, credits, isOnline, onPlayerRenamed, onClanChanged, onClanDisbanded, onMemberRemoved, log = console.log, now = Date.now } = ctx;
+        playerNameFlagged, shopReport, credits, questHistory, playStatsReport, isOnline, onPlayerRenamed, onClanChanged, onClanDisbanded, onMemberRemoved, log = console.log, now = Date.now } = ctx;
     const history = [];
     const isAdmin = pid => !!pid && adminIds.has(pid);
     const nameOf = pid => String(profiles.getProfile(pid)?.profile.mpDisplayName || knownPlayerNames().get(pid) || pid);
@@ -30,16 +31,30 @@ function createAdmin(ctx) {
         const stats = p ? profiles.computeCombinedStats(p) || {} : {}, clan = clans.clanOf(pid);
         return { playerId: pid, name, flagged: !!name && playerNameFlagged(pid, name), online: isOnline(pid), admin: adminIds.has(pid),
             gamesPlayed: stats.gamesPlayed | 0, wins: stats.wins | 0, createdAt: p?.createdAt || 0, updatedAt: p?.updatedAt || 0,
-            steam: !!profiles.steamIdForPlayer(pid), clan: clan ? { id: clan.id, name: clan.name } : null };
+            steam: !!profiles.steamIdForPlayer(pid), clan: clan ? { id: clan.id, name: clan.name } : null,
+            // (a Steam account's gold is its Steam wallet, copied in each time the relay reads it)
+            gold: p ? p.profile.gold | 0 : 0, steamWallet: !!p?.profile.steamWalletManaged, playMs: p?.playMs || 0, playSince: p?.playSince || 0 };
     }
-    // Players whose name (read the way names are matched) contains the query, or with that player ID; most recently
-    // active first.
-    function findPlayers(query) {
-        const names = knownPlayerNames(), id = sanitizePlayerId(query), q = nameMatchKey(String(query || ''));
+    // How many rows a list sends: what the tab asks for (it grows with "Show more"), 100 at first, at most 2,000.
+    const rowLimit = n => Math.max(1, Math.min(2000, Math.floor(Number(n)) || 100));
+    // Players whose name (read the way names are matched) or player ID contains the query; with an empty search every
+    // player, those who never picked a name too (2026-12-10: only named players were listed, and only the first 60).
+    // Online first, then the most recently active; or by time played (sort 'hours') or gold (sort 'gold'). total is how
+    // many matched.
+    function findPlayers(query, limit, sort) {
+        const names = knownPlayerNames(), raw = String(query || '').trim(), id = sanitizePlayerId(raw), q = nameMatchKey(raw);
+        const idPart = raw.toUpperCase().replace(/\s+/g, ''), byId = idPart.length >= 4 && /^[A-Z0-9-]+$/.test(idPart);
         const pids = new Set();
         if(id) { if(profiles.getProfile(id) || names.has(id)) pids.add(id); }
-        else for(const [pid, n] of names) if(!q || nameMatchKey(String(n || '')).includes(q)) pids.add(pid);
-        return [...pids].map(pid => playerRow(pid, names)).sort((a, b) => b.online - a.online || b.updatedAt - a.updatedAt).slice(0, 60);
+        else for(const pid of [...profiles.getAllPlayerIds(), ...names.keys()]) {
+            if(pids.has(pid)) continue;
+            const n = String(names.get(pid) || '');
+            if(!raw || (q && n && nameMatchKey(n).includes(q)) || (byId && pid.includes(idPart))) pids.add(pid);
+        }
+        const by = sort === 'hours' ? p => p?.playMs || 0 : sort === 'gold' ? p => p?.profile.gold | 0 : null;
+        const ranked = [...pids].map(pid => { const p = profiles.peekProfile(pid); return { pid, online: isOnline(pid) ? 1 : 0, at: p?.updatedAt || 0, key: by ? by(p) : 0 }; })
+            .sort((a, b) => b.key - a.key || b.online - a.online || b.at - a.at);
+        return { total: ranked.length, players: ranked.slice(0, rowLimit(limit)).map(r => playerRow(r.pid, names)) };
     }
     function renamePlayer(by, pid, rawName) {
         const p = pid && profiles.getProfile(pid);
@@ -56,14 +71,40 @@ function createAdmin(ctx) {
         record(by, 'renamed player', pid, (old || '(no name)') + ' → ' + v.name);
         return { ok: true };
     }
+    // The daily quests' last eight days (today so far and the seven before): each day's top players and how many scored,
+    // who won the day's prize and whether the gold has reached them. The latest day anyone scored on comes from the
+    // profiles (whole until a later day's first score); an earlier day from server/quest-history.js, saved as it ended. A
+    // day that ended before that was saved keeps only the players who have not scored since (partial).
+    function questReport() {
+        const names = knownPlayerNames(), today = new Date(now()).toISOString().slice(0, 10), latest = profiles.latestQuestDay();
+        const nameIn = pid => String(profiles.peekProfile(pid)?.profile.mpDisplayName || names.get(pid) || '');
+        const all = profiles.questPrizeList(), prizes = all.filter(o => !o.week), days = [];
+        for(let i = 0; i < 8; i++) {
+            const day = new Date(Date.parse(today + 'T00:00:00Z') - i * 86400000).toISOString().slice(0, 10), saved = day !== latest && questHistory ? questHistory.day(day) : null;
+            let rows, players, source;
+            if(saved) { rows = saved.rows; players = saved.players; source = 'saved'; }
+            else { const all = profiles.dailyQuestRows(day); rows = all.slice(0, 25); players = all.length; source = day === latest ? 'live' : all.length ? 'partial' : 'none'; }
+            const prize = prizes.filter(o => o.day === day).sort((a, b) => a.at - b.at)[0];
+            days.push({ day, today: day === today, source, players,
+                rows: rows.map((r, n) => ({ rank: n + 1, playerId: r.playerId, name: nameIn(r.playerId), total: r.total, at: r.at, quests: Object.values(r.quests || {}) })),
+                winner: prize ? { playerId: prize.playerId, name: nameIn(prize.playerId), gold: prize.gold, paid: prize.paid, at: prize.at, steam: !!profiles.steamIdForPlayer(prize.playerId) } : null });
+        }
+        // (the weeks: last week's champion and this week's standings so far, by days won)
+        const monday = profiles.questWeekStart(today), lastMonday = new Date(Date.parse(monday + 'T00:00:00Z') - 7 * 86400000).toISOString().slice(0, 10);
+        const champ = all.find(o => o.week && o.day === lastMonday), standings = profiles.questWeek(monday).standings;
+        return { t: 'admin_quests', today, days, prizeGold: profiles.QUEST_PRIZE_GOLD, weekGold: profiles.QUEST_WEEK_GOLD, monday,
+            champion: champ ? { week: lastMonday, playerId: champ.playerId, name: nameIn(champ.playerId), wins: champ.wins, gold: champ.gold, paid: champ.paid, steam: !!profiles.steamIdForPlayer(champ.playerId) } : null,
+            standings: standings.slice(0, 5).map(s => ({ playerId: s.playerId, name: nameIn(s.playerId), wins: s.wins, total: s.total })) };
+    }
     const reply = (msg, extra) => ({ t: 'admin_done', msg, ...(extra || {}) });
     // One admin_ message from a player: the reply to send them (never null for an admin).
     function handle(client, msg) {
         const by = client && client.playerId;
         if(!isAdmin(by)) return { t: 'admin_error', msg: 'Not available.' };
         const t = msg.t, clanId = String(msg.clanId || '').slice(0, 40), pid = sanitizePlayerId(msg.playerId);
-        if(t === 'admin_players') return { t: 'admin_players', query: String(msg.query || '').slice(0, 40), players: findPlayers(msg.query) };
-        if(t === 'admin_clans') return { t: 'admin_clans', query: String(msg.query || '').slice(0, 40), clans: clans.adminList(msg.query) };
+        if(t === 'admin_quests') return questReport();
+        if(t === 'admin_players') { const r = findPlayers(msg.query, msg.limit, String(msg.sort || '')); return { t: 'admin_players', query: String(msg.query || '').slice(0, 40), players: r.players, total: r.total }; }
+        if(t === 'admin_clans') { const all = clans.adminList(msg.query, Infinity); return { t: 'admin_clans', query: String(msg.query || '').slice(0, 40), clans: all.slice(0, rowLimit(msg.limit)), total: all.length }; }
         if(t === 'admin_clan') {
             const clan = clans.adminDetail(clanId);
             return clan ? { t: 'admin_clan', clan } : { t: 'admin_error', msg: 'That clan no longer exists.' };
@@ -71,6 +112,7 @@ function createAdmin(ctx) {
         if(t === 'admin_log') return { t: 'admin_log', entries: history.slice(0, 100) };
         // (the Shop view reads the Steam orders from the database: a promise)
         if(t === 'admin_shop') return shopReport ? shopReport() : { t: 'admin_error', msg: 'Shop stats are not available.' };
+        if(t === 'admin_play_stats') return playStatsReport ? playStatsReport() : { t: 'admin_error', msg: 'Play stats are not available.' };
         if(t === 'admin_credits') return { t: 'admin_credits', entries: credits ? credits.adminList() : [] };
         if(t === 'admin_credit_remove') {
             if(!credits) return { t: 'admin_error', msg: 'Credits are not available.' };

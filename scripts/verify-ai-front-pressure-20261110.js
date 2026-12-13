@@ -65,13 +65,13 @@ for(const fog of wanted('native')?[false,true]:[])results.native.push(await page
  const army=Array.from({length:36},(_,i)=>unit(-4-Math.floor(i/9)*2,(i%9-4)*2,i<3?'heavy':'light'));
  army[0].isGeneral=true;const guard=unit(-30),secondGuard=unit(-26,18);const foes=Array.from({length:8},(_,i)=>unit(2+Math.floor(i/4)*2,(i%4-1.5)*2,'light',1));
  gameData.aiMoneyByOwner[2]=gameData.aiManpowerByOwner[2]=1000000;gameData.aiTimer=gameData.aiStrategyTimer=gameData._transportAiTimer=0;gameData.aiCount=1;gameData.fogOfWar=fog;gameData._factionIntel={};refresh();
- const start=new Map(army.map(u=>[u.uid,{x:u.x,y:u.y}])),shooters=new Set(),trace=[];let wet=false,supplySeconds=0;
+ const start=new Map(army.map(u=>[u.uid,{x:u.x,y:u.y}])),shooters=new Set(),trace=[];let wet=false,supplySeconds=0,unguardedThreat=false;
  for(let tick=0;tick<180*20;tick++){
   wodBeginSimPfBudget(gameData.entities.length);gameData._wodPfFrameActive=true;try{update(.05);}finally{gameData._wodPfFrameActive=false;}wodDrainAiMoveQueue();
-  if(tick%20===0){for(const u of army){if(u._combatEngaged)shooters.add(u.uid);if(u.outOfSupplySeconds>0)supplySeconds++;wet||=isWaterHex(getNearestHexToPoint(u.x,u.y));}if(tick%600===0){const ops=wodAiActiveFrontOperations(2);trace.push({t:tick/20,advanced:army.filter(u=>u.hp>0&&u.x>start.get(u.uid).x+80).length,shots:shooters.size,ops:ops.map(o=>({id:o.id,n:o.members.length,phase:o.phase,joint:o.joint?.id,role:o.frontageTask?.role,goal:getHexKey(o.advanceGoal||o.goal)}))});}}
+  if(tick%20===0){const hr=gameData.hexRadius||20;if(gameData.entities.some(e=>e.owner===1&&e.hp>0&&Math.hypot(e.x-home.x,e.y-home.y)<hr*12)&&!gameData.entities.some(u=>u.owner===2&&u.hp>0&&isLandArmyUnit(u)&&Math.hypot(u.x-home.x,u.y-home.y)<60))unguardedThreat=true;for(const u of army){if(u._combatEngaged)shooters.add(u.uid);if(u.outOfSupplySeconds>0)supplySeconds++;wet||=isWaterHex(getNearestHexToPoint(u.x,u.y));}if(tick%600===0){const ops=wodAiActiveFrontOperations(2);trace.push({t:tick/20,advanced:army.filter(u=>u.hp>0&&u.x>start.get(u.uid).x+80).length,shots:shooters.size,ops:ops.map(o=>({id:o.id,n:o.members.length,phase:o.phase,joint:o.joint?.id,role:o.frontageTask?.role,goal:getHexKey(o.advanceGoal||o.goal)}))});}}
  }
  const healthy=army.filter(u=>u.hp>u.maxHp*.6&&!u._medicalRecovering&&!u.retreating),ops=wodAiActiveFrontOperations(2),ids=ops.flatMap(o=>o.members);
- return{fog,supplySeconds,attritionDamage:wodBattleLedger().byOwner[2]?.attritionDamage||0,advanced:army.filter(u=>u.hp>0&&u.x>start.get(u.uid).x+80).length,shooters:shooters.size,damage:foes.reduce((n,u)=>n+u.maxHp-u.hp,0),land:gameData.hexList.filter(h=>h.q>=0&&h.owner===2).length,healthyBack:healthy.filter(u=>u.x<-80).length,healthy:healthy.length,wet,unique:ids.length===new Set(ids).size,guard:gameData.entities.some(u=>u.owner===2&&u.type==='light'&&u.hp>0&&Math.hypot(u.x-home.x,u.y-home.y)<60),events:wodAiDiagnostics(2).counts,trace};
+ return{fog,supplySeconds,attritionDamage:wodBattleLedger().byOwner[2]?.attritionDamage||0,advanced:army.filter(u=>u.hp>0&&u.x>start.get(u.uid).x+80).length,shooters:shooters.size,damage:foes.reduce((n,u)=>n+u.maxHp-u.hp,0),land:gameData.hexList.filter(h=>h.q>=0&&h.owner===2).length,healthyBack:healthy.filter(u=>u.x<-80).length,healthy:healthy.length,wet,unique:ids.length===new Set(ids).size,guard:fog?gameData.entities.some(u=>u.owner===2&&u.type==='light'&&u.hp>0&&Math.hypot(u.x-home.x,u.y-home.y)<60):home.owner===2&&!unguardedThreat,events:wodAiDiagnostics(2).counts,trace};
 },fog));
 await snapshot('native-pressure');
 console.log(JSON.stringify(results));
@@ -80,6 +80,12 @@ if(process.env.OBSERVE_ONLY!=='1'){
  if(results.overmatched)assert(results.overmatched.keptCover,'a superior nearby enemy retains the covering force');
  if(results.town)assert(results.town.attackMarginKept&&results.town.retained&&results.town.taken&&results.town.guard,'town assaults retain a full attacking margin and flanking squads physically return to capture the town');
  if(results.pinSlots)assert(results.pinSlots.issued===24&&results.pinSlots.duplicates===0,'separate pinning squads reserve unique future positions across the whole battle');
+ // 2026-12-08: a rear town keeps a man in its streets only while an enemy could walk in before help arrives, and always under
+ // fog (the field command's town guards, `exposed` in js/ai/field-command.js: "everyone else belongs in the field"). Without fog
+ // this Home is 30 cells behind the fight, so its guard joins the army at about 10 s and the old check (a light regiment
+ // within three cells at 180 s) passed only when a fresh recruit happened to be standing there: about 3 runs in 5. Without fog
+ // the guard check is now that rule: Home is still ours, and no enemy came within 12 cells of it while nobody of ours stood
+ // in its streets. Under fog the guard must still be there at the end, as before.
  assert(results.native.every(r=>r.advanced>=20&&r.shooters>=12&&r.land>30&&!r.wet&&r.unique&&r.guard),'healthy rear troops physically advance and engage through distinct lanes with fog and without fog, preserving guards and dry paths');
 }
 assert.deepEqual(errors,[]);

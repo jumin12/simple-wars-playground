@@ -150,6 +150,7 @@ function wodCloseHudMenusForSelection() {
         toggleWodStatsPanel(false);
     if(typeof wodCitiesMenuOpen === 'function' && wodCitiesMenuOpen() && typeof toggleWodCitiesPanel === 'function')
         toggleWodCitiesPanel(false);
+    if(typeof wodTradeMenuOpen === 'function' && wodTradeMenuOpen()) toggleWodTradePanel(false);
     let pop = document.getElementById('wodSpeedPop');
     let trig = document.getElementById('wodSpeedTrigger');
     if(pop) pop.hidden = true;
@@ -157,7 +158,7 @@ function wodCloseHudMenusForSelection() {
     document.querySelectorAll('.wod-m-tab').forEach(b => {
         let id = b.getAttribute('data-wod-mtab');
         let on = id === 'intel' && typeof wodStatsMenuOpen === 'function' ? wodStatsMenuOpen()
-            : (id === 'cities' && typeof wodCitiesMenuOpen === 'function' ? wodCitiesMenuOpen() : false);
+            : (id === 'cities' && typeof wodCitiesMenuOpen === 'function' ? wodCitiesMenuOpen() : id === 'trade' && typeof wodTradeMenuOpen === 'function' ? wodTradeMenuOpen() : false);
         b.classList.toggle('active', on);
         b.setAttribute('aria-selected', on ? 'true' : 'false');
     });
@@ -206,7 +207,7 @@ function initWodHudDeselectOnClick() {
         let t = ev.target;
         if(!t || !t.closest) return;
         if(t.closest('#infoCard')) return;
-        if(t.closest('.build-btn, .speed-btn, .wod-stats-btn, .wod-cities-btn, .wod-m-tab, .wod-m-menu-btn, .wod-m-speed-trigger, .wod-m-speed-opt, .wod-m-dock-toggle, .wod-pc-prod-tab, .wod-pc-prod-toggle, .layer-btn, .cities-build-btn, .cities-name-btn, #citiesMenu')) {
+        if(t.closest('.build-btn, .speed-btn, .wod-stats-btn, .wod-cities-btn, .wod-trade-btn, #wodDockCard, #tradeMenu, .wod-m-tab, .wod-m-menu-btn, .wod-m-speed-trigger, .wod-m-speed-opt, .wod-m-dock-toggle, .wod-pc-prod-tab, .wod-pc-prod-toggle, .layer-btn, .cities-build-btn, .cities-name-btn, #citiesMenu')) {
             deselectAllSelection();
         }
     }, true);
@@ -320,6 +321,9 @@ function wodPickCityOrUnitForMapSelection(worldPos) {
     gameData._cityUnitStackTap = null;
     if(pickedUnit) return { city: null, unit: pickedUnit };
     if(bestCity) return { city: bestCity, unit: null };
+    // (one of your docks: its card, to train ships and marines there)
+    const dock = !gameData._spectator && gameState === 'PLAYING' ? wodPickDockAt(worldPos, wodLocalPlayerOwner()) : null;
+    if(dock) { wodOpenDockCard(dock); return { city: null, unit: null, dock }; }
     return { city: null, unit: null };
 }
 function getMovableSelectedUnits() {
@@ -745,7 +749,7 @@ function issueMoveOrder(worldPos, opts) {
     // order, stays a move; it used to turn into an attack on whatever enemy was under the pointer)
     if(opts&&opts.attack){const foe=wodPickAttackTargetAt(worldPos);if(foe&&wodIssuePreferredTarget(foe))return;}
     const hit=gameData.entities.find(t=>t.type==='transport'&&t.owner===wodLocalPlayerOwner()&&t.hp>0&&Math.hypot(t.x-worldPos.x,t.y-worldPos.y)<(t.radius||16)+10);
-    if(hit&&!units.includes(hit)&&units.some(u=>!wodIsNavalUnit(u))){const u=units.find(u=>!wodIsNavalUnit(u));if(wodSendTransportCommand('boardTransport',u,hit)){showNotification('Boarding transport');return;}}
+    if(hit&&!units.includes(hit)&&units.some(u=>!wodIsNavalUnit(u))){const u=units.find(u=>!wodIsNavalUnit(u));if(wodSendTransportCommand('boardTransport',u,hit)){showNotification('Boarding transport','info',{at:hit,quick:true});return;}}
     const destination=getNearestHexToPoint(worldPos.x,worldPos.y);
     if(destination&&!isWaterHex(destination)){
         const ferries=units.filter(u=>u.type==='transport'&&u.cargo);
@@ -756,8 +760,8 @@ function issueMoveOrder(worldPos, opts) {
     if(!gameData.mp||!gameData.mp.enabled||gameData.mp.isHost){
         const slots=wodGroupDestinationSlots(units,worldPos);
         wodApplyPlayerMoveOrders(units,u=>slots.has(u)?[slots.get(u)]:null);
-        showNotification(slots.size===1?'Marching':slots.size?'Marching ('+slots.size+' units)':'No reachable formation space');
-    }else showNotification(units.length===1?'Marching':'Marching ('+units.length+' units)');
+        showNotification(slots.size===1?'Marching':slots.size?'Marching ('+slots.size+' units)':'No room to form up within reach',slots.size?'info':'warning',{at:worldPos,quick:true});
+    }else showNotification(units.length===1?'Marching':'Marching ('+units.length+' units)','info',{at:worldPos,quick:true});
     if(gameData.mp && gameData.mp.enabled && !gameData.mp.isHost)
         wodMpSendCmd({ kind: 'move', uids: units.map(u => u.uid), x: worldPos.x, y: worldPos.y });
 }
@@ -829,6 +833,7 @@ function finishGameTouchEnd(touch) {
             }
             let pickSel = wodPickCityOrUnitForMapSelection(worldPos);
             if(pickSel.city) { wodReplaceMapSelection(pickSel.city); return; }
+            if(pickSel.dock) return;
             if(pickSel.unit) { if(getMovableSelectedUnits().length&&wodIsHostileOwner(pickSel.unit.owner,wodLocalPlayerOwner())){const foe=wodPickAttackTargetAt(worldPos);if(foe&&wodIssuePreferredTarget(foe))return;}wodReplaceMapSelection(pickSel.unit); return; }
             if(!wodIsMobileOrderModeArmed()) {
                 deselectAllSelection();
@@ -863,6 +868,7 @@ function finishGameTouchEnd(touch) {
             let pickSel = wodPickCityOrUnitForMapSelection(worldPos);
             if(pickSel.city) { wodReplaceMapSelection(pickSel.city); return; }
             if(pickSel.unit) { wodReplaceMapSelection(pickSel.unit); return; }
+            if(pickSel.dock) return;
             if(!wodIsMobileOrderModeArmed()) {
                 deselectAllSelection();
                 return;
@@ -952,14 +958,32 @@ function wodSaveTouchControlGroup() {
 function wodPositionCommandHud() {
     const hud=document.getElementById('wodCommandHud');if(!hud||hud.hidden)return;
     const ui=UI.inGameUI.getBoundingClientRect();
-    const scale=ui.height/(UI.inGameUI.offsetHeight||ui.height)||1;let top=ui.bottom-60;
-    for(const panel of UI.inGameUI.querySelectorAll('#wodPcProdRoot,.wod-m-sheet--units,.wod-m-sheet--build,#wodDockPack,#infoCard')) {
-        const r=panel.getBoundingClientRect(),style=getComputedStyle(panel);
-        const hr=hud.getBoundingClientRect();if(panel.id==='infoCard'&&(r.left>=hr.right||r.right<=hr.left))continue;
-        if(r.width>0&&r.height>0&&style.display!=='none'&&style.visibility!=='hidden')top=Math.min(top,r.top);
-    }
-    hud.style.bottom=Math.max(10,(ui.bottom-top+10)/scale)+'px';
-    hud.style.maxHeight=Math.max(60,(top-ui.top-100)/scale)+'px';
+    const scale=ui.height/(UI.inGameUI.offsetHeight||ui.height)||1;
+    const shown=el=>{if(!el)return null;const r=el.getBoundingClientRect(),style=getComputedStyle(el);return r.width>0&&r.height>0&&style.display!=='none'&&style.visibility!=='hidden'?r:null;};
+    // The bar stays below the phone top bar (or the old 100px allowance on a desktop).
+    const bar=shown(UI.inGameUI.querySelector('.wod-m-status'))||shown(UI.inGameUI.querySelector('.wod-m-mobile-shell'));
+    const ceiling=bar?bar.bottom+8:ui.top+100;
+    const place=(left,skipCard)=>{
+        hud.style.left=left+'px';
+        const hr=hud.getBoundingClientRect();let top=ui.bottom-60;
+        for(const panel of UI.inGameUI.querySelectorAll('#wodPcProdRoot,.wod-m-sheet--units,.wod-m-sheet--build,.wod-m-sheet--map,#wodDockPack,#infoCard')) {
+            if(skipCard&&panel.id==='infoCard')continue;
+            const r=shown(panel);if(!r)continue;
+            if(panel.id==='infoCard'&&(r.left>=hr.right||r.right<=hr.left))continue;
+            top=Math.min(top,r.top);
+        }
+        hud.style.bottom=Math.max(10,(ui.bottom-top+10)/scale)+'px';
+        hud.style.maxHeight=Math.max(60,(top-ceiling-10)/scale)+'px';
+        return top-10-hud.getBoundingClientRect().height>=ceiling;
+    };
+    hud.style.maxWidth='min(410px,70vw)';hud.style.visibility='';
+    if(place(12,false))return;
+    // No room above the unit card (a sideways phone): sit beside the card instead.
+    const card=shown(document.getElementById('infoCard'));
+    const room=card?ui.right-card.right-22:0;
+    if(card&&room>=160){hud.style.maxWidth=Math.min(410,room/scale)+'px';if(place((card.right-ui.left)/scale+10,true))return;}
+    // Still no room on a phone (a full-width sheet is open): hide the bar until the sheet closes.
+    if(bar){hud.style.left='12px';hud.style.visibility='hidden';}
 }
 function wodRefreshCommandHud(force) {
     if(!UI.inGameUI || (!force && performance.now() - (wodRefreshCommandHud.last || 0) < 250)) return;

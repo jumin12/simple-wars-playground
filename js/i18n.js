@@ -87,6 +87,17 @@ function wodI18nCore(core, depth) {
             if(wodI18nHas(dict, key)) return dict[key].replace(/\{(\d+)\}/g, (s, i) => nums[i | 0] != null ? nums[i | 0] : s);
         }
     }
+    // (a text the game put together from lines or paragraphs: each line on its own, before a pattern can take several
+    // lines as one of its values)
+    if(depth === 0 && core.indexOf('\n') >= 0) { const t = wodI18nParts(core, /(\s*\n\s*)/, 0); if(t != null) return t; }
+    // (a value that is a list of facts, "3-5 infantry · 1-2 armor": each fact first, or "{0} armor" would take the rest)
+    if(depth === 1 && core.indexOf('·') >= 0) { const t = wodI18nParts(core, /(\s*·\s*)/, depth); if(t != null) return t; }
+    // (a numbered unit: "10th Infantry" is the dictionary's "{0}th {1}" with the unit's own name in it)
+    const om = depth <= 1 && wodI18nHas(dict, '{0}th {1}') ? /^(\d+)(?:st|nd|rd|th) (\p{L}[\s\S]*)$/u.exec(k2) : null;
+    if(om) {
+        const kind = wodI18nCore(om[2], depth + 1);
+        if(kind != null) return dict['{0}th {1}'].replace('{0}', om[1]).replace('{1}', kind);
+    }
     for(const p of wodI18nPatterns()) {
         if(p.lit && k2.indexOf(p.lit) < 0) continue;
         const m = p.re.exec(k2);
@@ -100,8 +111,24 @@ function wodI18nCore(core, depth) {
             return tv != null ? v.replace(v.trim(), tv) : v;
         });
     }
+    // (a line of short facts joined by " · ", such as a date, an era and a difficulty: each fact on its own)
+    if(depth === 0 && core.indexOf('·') >= 0) { const t = wodI18nParts(core, /(\s*·\s*)/, 0); if(t != null) return t; }
     if(depth === 0 && wodI18n.collect) wodI18n.collect.add(core);
     return null;
+}
+/** A text cut at sep (a regex with one group: the separators are kept), each part translated on its own; null when no
+ *  part has a translation. */
+function wodI18nParts(core, sep, depth) {
+    const parts = core.split(sep);
+    if(parts.length < 2) return null;
+    let found = false;
+    for(let i = 0; i < parts.length; i += 2) {
+        const p = parts[i];
+        if(!p || !/\p{L}/u.test(p)) continue;
+        const t = wodI18nCore(p, depth);
+        if(t != null) { parts[i] = t; found = true; }
+    }
+    return found ? parts.join('') : null;
 }
 /** The translation of a piece of text, or null. Leading and trailing spaces are kept as they were. */
 function wodI18nLookup(text) {

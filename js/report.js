@@ -219,10 +219,10 @@ function wodRenderEndScreenTeamTable(isMp, teams, hasAlliedTeam, lo, outcomeKind
         blurb = 'Allied factions share a team. Each member still has their own cities, armies, income, and losses.';
     } else if(isMp) {
         title = 'Faction results (multiplayer)';
-        blurb = 'Per-faction snapshot at match end: cities, armies on the field, gross city revenue this session, casualties, and treasuries.';
+        blurb = 'Each faction at the end of the match: cities, armies in the field, city income earned, casualties and cash.';
     } else {
         title = 'Faction breakdown';
-        blurb = 'You first, then each opponent at match end (combined enemy totals above stay the same).';
+        blurb = 'You first, then each opponent, as the match ended.';
     }
     let bodies = '';
     for(let ti = 0; ti < teams.length; ti++) {
@@ -272,7 +272,7 @@ function wodRenderEndScreenTeamTable(isMp, teams, hasAlliedTeam, lo, outcomeKind
         '<p class="cs-card-title">' + title + '</p>' +
         '<p style="margin:0 0 10px;color:#95a5a6;font-size:0.88rem;line-height:1.45;">' + blurb + '</p>' +
         '<div class="cs-mp-table-wrap"><table class="cs-mp-table">' +
-        '<thead><tr><th>Faction</th><th>' + statusHead + '</th><th>Cities</th><th>Armies</th><th>Income</th><th>MP losses</th><th>' + pf.statOwnHeavy + '</th><th>' + pf.statOwnShips + '</th><th>Cash</th></tr></thead>' +
+        '<thead><tr><th>Faction</th><th>' + statusHead + '</th><th>Cities</th><th>Armies</th><th>Income</th><th>Manpower lost</th><th>' + pf.statOwnHeavy + '</th><th>' + pf.statOwnShips + '</th><th>Cash</th></tr></thead>' +
         bodies +
         '</table></div></section>';
 }

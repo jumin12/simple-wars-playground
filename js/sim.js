@@ -6,10 +6,11 @@ function update(dt) {
     gameData.cityCombatBlockForProd = gameData._cityCombatStagingKeys instanceof Set ? gameData._cityCombatStagingKeys : new Set();
     gameData._cityCombatStagingKeys = new Set();
     wodUpdateConstruction(dt);
+    wodStepRepeatTraining();
     if(!gameData._wodPfFrameActive)wodBeginSimPfBudget(gameData.entities.length);
     wodStepAiDefenseWork();
     wodDrainAiMoveQueue();
-    wodStepTradeConvoySpawns();
+    wodStepTrade(dt);
     wodStepBridgeRouteRefresh();
     wodRefreshCombatCamBounds();
     let movingN = 0;
@@ -65,6 +66,10 @@ function update(dt) {
         gameData.citySpatialGrid = buildCitySpatialGrid(wodMob ? 280 : 260);
 
     wodStepTradeConvoys(dt);
+    // Resource sites send their convoys; lumber from holding towns; "+N" over towns (js/resources.js)
+    wodStepResourceSites(dt);
+    wodStepLumberEconomy(dt);
+    wodStepResourcePops(dt);
 
     // Units
     wodUpdateTransports(dt);
@@ -246,8 +251,8 @@ function wodStepAiEconomy(dt, incomeTick, upkeepByOwner, netMoney) {
                 let ow = gameData.cities[ci].owner;
                 if(ow > 0) ownersSeen.add(ow);
             }
-            // Owners of land, from the land-income tile counts rather than a scan of every cell each step.
-            getOwnerLandIncome(0);
+            // Owners of land, from the land tile counts rather than a scan of every cell each step.
+            wodOwnerLandTiles(0);
             for(let k in gameData._landIncomeCache) if(+k > 0) ownersSeen.add(+k);
             for(let ow of ownersSeen) {
                 let inc = getOwnerIncome(ow) * dt;
@@ -319,32 +324,12 @@ function wodStepAiSpawnAndGuards(dt, upkeepByOwner, aiCitiesByOwner, aiIncomeByO
     }
 }
 
-/** Trade convoys: spawning and routes between towns. */
+/** Money convoys between towns (js/trade.js wodTradeStepTownConvoys), sent by the host, players' towns and the
+ *  computer's alike. (Until 2026-12-10 the computer's towns sent only about a third of the time.) */
 function wodStepTradeConvoys(dt) {
-    if(!gameData.menuAttractMode) {
-        if(!gameData.tradeTimer) gameData.tradeTimer = 0;
-        gameData.tradeTimer += dt;
-        if(gameData.tradeTimer > 22) {
-            gameData.tradeTimer = 0;
-            if(gameData.mp && gameData.mp.enabled && gameData.mp.humanSlots) {
-                for(let o of gameData.mp.humanSlots) {
-                    let pCities = gameData.cities.filter(c => c.owner === o);
-                    if(pCities.length > 1) trySpawnTradeConvoysForOwner(o);
-                }
-            } else {
-                let pCities = gameData.cities.filter(c => c.owner === 1);
-                if(pCities.length > 1) trySpawnTradeConvoysForOwner(1);
-            }
-            let aiOwners = new Set();
-            for(let c of gameData.cities) {
-                if(c.owner > 1) aiOwners.add(c.owner);
-            }
-            for(let o of aiOwners) {
-                if(wodMpIsHumanOwner(o)) continue;
-                if(Math.random() < 0.32) trySpawnTradeConvoysForOwner(o);
-            }
-        }
-    }
+    if(gameData.menuAttractMode || gameData.mp?.enabled && !gameData.mp.isHost) return;
+    if(typeof wodCampaignDeployActive === 'function' && wodCampaignDeployActive()) return;
+    wodTradeStepTownConvoys(dt);
 }
 
 /** Every unit, last to first (dead units are swapped out of the list as they are found). */
@@ -362,6 +347,8 @@ function wodStepUnits(dt, playerBrokeByOwner) {
 
 /** Books a dead unit's losses, clears it from the selection and swaps it out of the entity list. */
 function wodRemoveDeadUnitAt(unit, i) {
+    // (it falls where it stood rather than vanishing: js/world.js wodEmitUnitFall)
+    wodEmitUnitFall(unit);
     // (a disbanded unit, wodDisbandUnit, sent its men home: no casualties)
     if(unit.type !== 'convoy' && !unit._disbanded && (unit.manpower || 0) > 0) {
         addCasualties(unit.owner, unit.manpower, 0, unit.type === 'marine' ? 'marine' : 'light');
@@ -392,8 +379,8 @@ function wodStepUnit(unit, i, dt, playerBrokeByOwner) {
 
     wodResumeTrafficYield(unit);
     if(unit.type==='convoy'){
-        const destination=unit.convoyToKey&&gameData.cities.find(c=>convoyCityKey(c)===unit.convoyToKey);
-        if(unit.convoyToKey&&(!destination||destination.owner!==unit.owner||unit.convoySeaRoute&&!destination.hasHarbor)||
+        const destination=unit.convoyToKey&&(wodCityByConvoyKey(unit.convoyToKey)||wodDockById(unit.convoyToKey));
+        if(unit.convoyToKey&&(!destination||destination.owner!==unit.owner)||
             !unit.target&&(gameData._aiEconomyClock||0)>=(unit._convoyRetryAt||0))rerouteConvoyAfterOwnerChange(unit,unit.convoyFromKey);
     }
     const startHex=getNearestHexToPoint(unit.x,unit.y);
@@ -408,8 +395,9 @@ function wodStepUnit(unit, i, dt, playerBrokeByOwner) {
     wodWadeAshoreIfIdle(unit,dt);
     wodUpdateUnitAttackOrder(unit);
 
-    // Movement
-    moveUnitTowardTarget(unit, dt);
+    // Movement (a convoy follows the route it chose when it set off: js/resources.js wodStepFixedConvoy)
+    if(unit.type==='convoy'&&unit.convoyFixed)wodStepFixedConvoy(unit, dt);
+    else moveUnitTowardTarget(unit, dt);
     if(unit.type==='convoy'&&unit.hp<=0)return;
 
     wodStepConvoyCapture(unit, dt);
@@ -464,49 +452,37 @@ function wodStepConvoyCapture(unit, dt) {
     if(unit.type === 'convoy') {
         if((unit.convoyCaptureCd || 0) > 0) unit.convoyCaptureCd = Math.max(0, unit.convoyCaptureCd - dt);
         if((unit.convoyCaptureCd || 0) <= 0) {
-            let captor = null;
+            let captor = null, escorted = false;
             let capDist = (unit.radius || 6) + 22;
             let capDist2 = capDist * capDist;
+            // An armed unit of its own side (or an ally's) beside it is an escort: then nobody can take it. Without
+            // that rule a convoy caught in a firefight changed hands every half second, back and forth. An escort
+            // counts from twice as far as a captor: troops fighting beside a convoy step to and fro, and at the
+            // capture distance alone a guard a pace away lost it.
+            let escortDist2 = capDist2 * 4;
             forEachNearbyUnit(gameData.unitSpatialGrid, unit.x, unit.y, capDist + 48, (other) => {
-                if(captor || !wodIsHostileOwner(other.owner, unit.owner) || other.type === 'convoy' || other.hp <= 0) return;
+                if(other === unit || other.type === 'convoy' || other.hp <= 0 || (other.damage || 0) <= 0 || wodIsSmallBoat(other)) return;
                 if(wodIsNavalUnit(other) && !unit.convoySeaRoute) return;
-                if((other.damage || 0) <= 0) return;
                 let dx = other.x - unit.x;
                 let dy = other.y - unit.y;
-                if(dx * dx + dy * dy < capDist2) {
-                    captor = other;
-                    return true;
-                }
+                let d2 = dx * dx + dy * dy;
+                if(wodIsHostileOwner(other.owner, unit.owner)) { if(!captor && d2 < capDist2) captor = other; }
+                else if(d2 < escortDist2 && wodIsFriendlyOwner(other.owner, unit.owner)) { escorted = true; return true; }
             });
-            if(captor) {
+            if(captor && !escorted) {
                 let prevConvOwner = unit.owner;
                 unit.owner = captor.owner;
-                unit.name = "Captured " + generateUnitName('convoy', !!unit.convoySeaRoute, unit.owner);
+                unit.name = "Captured " + wodConvoyName(wodConvoyCargo(unit), !!unit.convoySeaRoute, unit.owner);
+                if(prevConvOwner === wodLocalPlayerOwner()) showNotification('A convoy carrying ' + wodConvoyCargoText(unit) + ' was captured.', 'warning', { at: unit });
+                else if(captor.owner === wodLocalPlayerOwner()) showNotification('Convoy captured: ' + wodConvoyCargoText(unit) + ' on its way to your nearest town.', 'success', { at: unit });
                 if(prevConvOwner>0&&prevConvOwner!==captor.owner)wodRecordOwnerLifetime(captor.owner,'convoysCaptured',1);
-                let ownedCities = gameData.cities.filter(city => city.owner === unit.owner);
-                let staging = null;
-                let best = Infinity;
-                for(let city of ownedCities) {
-                    let dx = city.x - unit.x;
-                    let dy = city.y - unit.y;
-                    let d = dx * dx + dy * dy;
-                    if(d < best) {
-                        best = d;
-                        staging = city;
-                    }
-                }
-                if(staging) {
-                    let sk = convoyCityKey(staging);
-                    unit.convoyFromKey = sk;
-                    let otherCities = ownedCities.filter(c => convoyCityKey(c) !== sk);
-                    if(otherCities.length > 0)
-                        rerouteConvoyAfterOwnerChange(unit, sk);
-                    else {
-                        unit.orderTarget = null;
-                        unit.path = null;
-                        unit.target = null;
-                    }
-                }
+                // (counted against the trade link it was on: js/trade.js)
+                if(typeof wodTradeNoteCapture === 'function') wodTradeNoteCapture(unit, prevConvOwner);
+                // It sets off for the captor's nearest town it has a road to, on a new fixed route from where it
+                // was taken (no town of his: it stops, and tries again every few seconds, wodStepUnit).
+                unit.convoyFromKey = null;
+                unit._convoyReplanned = false;
+                rerouteConvoyAfterOwnerChange(unit, null);
                 unit.convoyCaptureCd = 0.55;
             }
         }
@@ -537,9 +513,10 @@ function wodStepUnitCombat(unit, dt) {
         if(interval < 0.05) interval = 0.05;
         let shotInterval = wodCombatShotVisualInterval(unit);
         let meanRng = 0.95;
-        let dmgPerSec = (unit.damage * atkMod * defMod * meanRng * moraleAtk * wodVeteranStatMult(unit)) / interval;
+        let dmgPerSec = (unit.damage * atkMod * defMod * meanRng * moraleAtk * wodUnitRankDamageMult(unit)) / interval;
         let prevEnemyTanks = enemy.type === 'heavy' ? (enemy.tanks || 0) : 0;
         let dealtCas = applyDamage(enemy, dmgPerSec * dt * wodFortDefenseDamageMultiplier(enemy)*modifiers.command, unit.owner);
+        enemy._wodShotByUid = ensureUnitId(unit); enemy._wodShotByAt = gameData._aiEconomyClock || 0; // (fire back: wodRefreshUnitCombatProximity)
         if(enemy.type === 'heavy' && unit.type !== 'convoy') {
             let tk = Math.max(0, prevEnemyTanks - (enemy.tanks || 0));
             if(tk > 0) unit.tankKills = (unit.tankKills || 0) + tk;
@@ -640,7 +617,7 @@ function gameLoopFrame(time) {
         // (a replay plays its recorded frames: js/replay.js)
         if(gameData.mp.replay && typeof wodReplayAdvance === 'function') wodReplayAdvance(UI.escMenu.classList.contains('hidden') ? dt : 0);
         // (gunfire: the host's shots are not in its snapshots; see wodGuestCombatFx)
-        try { wodGuestCombatFx(simDt > 0 ? simDt : 0); } catch(err) { wodReportRuntimeError(err, 'guest combat fx'); }
+        try { wodGuestCombatFx(simDt > 0 ? simDt : 0); } catch(err) { wodReportRuntimeError(err, 'Preparing battle effects'); }
         wodDevMark('draw');
         draw();
         animationFrameId = requestAnimationFrame(gameLoop);
@@ -667,6 +644,7 @@ function gameLoopFrame(time) {
     if(UI.escMenu.classList.contains('hidden') && gameData.speed > 0) {
         let uiPaused = (UI.statsMenu && !UI.statsMenu.classList.contains('hidden')) ||
             (UI.citiesMenu && !UI.citiesMenu.classList.contains('hidden')) ||
+            (typeof wodTradeMenuOpen === 'function' && wodTradeMenuOpen()) ||
             (UI.escMenu && !UI.escMenu.classList.contains('hidden')) ||
             (wodUsesVisualViewportLayout() && UI.inGameUI && UI.inGameUI.getAttribute('data-mtab'));
         if(!uiPaused) {

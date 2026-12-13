@@ -42,6 +42,7 @@ function wodAudioJobCompleted(j) {
     if(!wodFogHexVisible(getNearestHexToPoint(j.x, j.y))) return false;
     const c = gameData.cities.find(c => c.q === j.cq && c.r === j.cr && c.owner === j.owner);
     if(['factory', 'harbor', 'farm'].includes(j.mode)) return !!c?.[{ factory: 'hasFactory', harbor: 'hasHarbor', farm: 'hasFarm' }[j.mode]];
+    if(j.mode === 'dock') return !!wodDockAtHex(j.q, j.r);
     if(j.mode === 'fort') return gameData.forts.some(f => f.owner === j.owner && wodAiDist2(f.x, f.y, j.x, j.y) < 100);
     if(j.mode === 'bridge') return (gameData.bridges || []).some(b => b.owner === j.owner && wodAiDist2(b.x, b.y, j.x, j.y) < 100);
     return false;
@@ -52,7 +53,7 @@ function wodPlacementPickHexes(mode, owner) {
     if(c && c.mode === mode && c.owner === owner && c.hexList === gameData.hexList && now < c.until) return c.hexes;
     const hexes = [];
     for(const hx of gameData.hexList)
-        if(mode === 'hospital' ? !wodHospitalPlacementError(hx, owner) : hexEligibleForFortPlacementForOwner(hx, owner)) hexes.push(hx);
+        if(mode === 'hospital' ? !wodHospitalPlacementError(hx, owner) : mode === 'dock' ? hx.owner === owner && !wodDockPlacementError(hx, owner, { prepaid: true }) : hexEligibleForFortPlacementForOwner(hx, owner)) hexes.push(hx);
     gameData._placementPickCache = { mode, owner, hexList: gameData.hexList, until: now + 250, hexes };
     return hexes;
 }
@@ -162,7 +163,7 @@ function wodDrawCitiesLayer(ctx, view) {
  *  up (forts, hospitals, bridges, factories, farms, harbours) are shown as well, their clock in their colour, where we can
  *  see the site; their recruits are not. Only our own used to be drawn, so in multiplayer nobody saw anyone else's and
  *  the computer's building went unseen. Drawn over bridges and buildings (wodDrawStructuresLayer). */
-const WOD_VISIBLE_BUILD_MODES = new Set(['fort','hospital','bridge','factory','farm','harbor']);
+const WOD_VISIBLE_BUILD_MODES = new Set(['fort','hospital','bridge','factory','farm','harbor','dock','mine','lumbercamp','farmstead']);
 function wodDrawConstructionJobs(ctx, gfxLite) {
     const jobs = gameData.constructionJobs;
     if(!jobs || !jobs.length) return;
@@ -177,6 +178,7 @@ function wodDrawConstructionJobs(ctx, gfxLite) {
         }
         const col = mine ? '#f1c40f' : (wodFactionColor(j.owner) || '#bdc3c7');
         if(j.mode === 'hospital') { ctx.save(); ctx.globalAlpha = .4; wodDrawHospital(ctx, j); ctx.restore(); }
+        if(wodIsSiteMode(j.mode)) { ctx.save(); ctx.globalAlpha = .45; wodDrawSiteArt(ctx, j.mode, j.x, j.y, wodFactionColor(j.owner) || '#95a5a6', 1); ctx.restore(); }
         if(j.mode === 'bridge') {
             drawBridgeSticker(ctx, j, gfxLite, null, .35);
             ctx.save(); ctx.translate(j.x, j.y); ctx.rotate(j.angle || 0); ctx.strokeStyle = col; ctx.lineWidth = 2 / timerScale;
@@ -188,6 +190,27 @@ function wodDrawConstructionJobs(ctx, gfxLite) {
         ctx.strokeStyle = col; ctx.beginPath(); ctx.arc(x, y, r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.max(0, Math.min(1, 1 - j.remaining / j.total))); ctx.stroke();
         ctx.fillStyle = '#fff'; ctx.font = 'bold ' + (10 / timerScale) + 'px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
         ctx.fillText(String(Math.max(0, Math.ceil(j.remaining))), x, y);
+    }
+    ctx.restore();
+}
+/** A loop badge under the town (or dock) of ours that keeps training a unit (js/production.js, repeat training). */
+function wodDrawRepeatBadges(ctx) {
+    const list = gameData.repeatTrain;
+    if(!list || !list.length) return;
+    const lo = wodLocalPlayerOwner(), z = Math.max(0.05, gameData.camera.zoom || 1);
+    ctx.save();
+    for(const r of list) {
+        if(r.owner !== lo) continue;
+        const p = wodRepeatPlace(r.key);
+        if(!p || !Number.isFinite(p.x) || !Number.isFinite(p.y)) continue;
+        const x = p.x + 38 / z, y = p.y + 6 / z, rad = 11 / z, loop = 5.5 / z, end = Math.PI * 1.5;
+        ctx.fillStyle = '#101e2bee'; ctx.beginPath(); ctx.arc(x, y, rad, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#526779'; ctx.lineWidth = 2 / z; ctx.stroke();
+        ctx.strokeStyle = '#f1c40f'; ctx.lineWidth = 2 / z; ctx.beginPath(); ctx.arc(x, y, loop, -Math.PI * 0.3, end); ctx.stroke();
+        const ex = x + Math.cos(end) * loop, ey = y + Math.sin(end) * loop, tx = -Math.sin(end), ty = Math.cos(end), nx = Math.cos(end), ny = Math.sin(end);
+        ctx.fillStyle = '#f1c40f'; ctx.beginPath();
+        ctx.moveTo(ex + tx * 3.6 / z, ey + ty * 3.6 / z); ctx.lineTo(ex + nx * 3 / z, ey + ny * 3 / z); ctx.lineTo(ex - nx * 3 / z, ey - ny * 3 / z);
+        ctx.closePath(); ctx.fill();
     }
     ctx.restore();
 }
@@ -232,9 +255,28 @@ function wodDrawStructuresLayer(ctx, view) {
     }
     wodDrawMedicalAndCommandAuras(ctx,structsOn,gfxLite);
     wodDrawConstructionJobs(ctx, gfxLite);
+    wodDrawRepeatBadges(ctx);
     // The bridge tool's preview is drawn even with the structures layer hidden: it is the tool's only feedback.
     if(gameState === 'PLAYING' && gameData.buildMode === 'bridge' && gameData.bridgePlacement)
         wodDrawBridgeDragPreview(ctx, gfxLite);
+}
+
+/** A unit's counter (its skin, or the plain shape), centred on the origin. Also draws a destroyed unit as it falls
+ *  (js/world.js wodDrawUnitFall). */
+function wodDrawUnitBody(ctx, unit, ur, uColor) {
+    if((unit.type !== 'convoy'||wodHdMapActive()||wodBoardMapActive()||wodDioramaMapActive()) && drawUnitSkin(ctx, unit, ur, uColor)) {
+        // Drawn by selected unit skin.
+    } else if(wodIsNavalUnit(unit)) {
+        drawClassicUnitShape(ctx, 'ship', ur, uColor, unit);
+    } else if(unit.type === 'convoy') {
+        drawClassicUnitShape(ctx, 'convoy', ur, uColor, unit);
+    } else if(unit.type === 'heavy') {
+        drawClassicUnitShape(ctx, 'heavy', ur, uColor);
+    } else if(unit.type === 'marine') {
+        drawClassicUnitShape(ctx, 'marine', ur, uColor);
+    } else {
+        drawClassicUnitShape(ctx, 'light', ur, uColor);
+    }
 }
 
 /** Units, order previews and their markers. */
@@ -305,19 +347,9 @@ function wodDrawUnitsLayer(ctx, view) {
                 ctx.scale(spawnScale, spawnScale);
             }
 
-            if((unit.type !== 'convoy'||wodHdMapActive()||wodBoardMapActive()||wodDioramaMapActive()) && drawUnitSkin(ctx, unit, ur, uColor)) {
-                // Drawn by selected unit skin.
-            } else if(wodIsNavalUnit(unit)) {
-                drawClassicUnitShape(ctx, 'ship', ur, uColor, unit);
-            } else if(unit.type === 'convoy') {
-                drawClassicUnitShape(ctx, 'convoy', ur, uColor, unit);
-            } else if(unit.type === 'heavy') {
-                drawClassicUnitShape(ctx, 'heavy', ur, uColor);
-            } else if(unit.type === 'marine') {
-                drawClassicUnitShape(ctx, 'marine', ur, uColor);
-            } else {
-                drawClassicUnitShape(ctx, 'light', ur, uColor);
-            }
+            wodDrawUnitBody(ctx, unit, ur, uColor);
+
+            if(unit.type === 'convoy') wodDrawConvoyCargoBadge(ctx, unit, ur);
 
             if((unit.spawnFx || 0) > 0 && !gfxDecorSkip && spawnFxDrawn < WOD_SPAWN_FX_DRAW_CAP) {
                 ctx.save();
@@ -436,6 +468,14 @@ function wodSyncHudDom() {
     let wodMobileHud = wodUsesVisualViewportLayout();
     let wodPinchHudOff = wodMobileHud && wodIsCamInteracting();
     let wodSheetOpen = wodMobileHud && UI.inGameUI && UI.inGameUI.getAttribute('data-mtab');
+    // (a sheet covers the rest of the HUD, but the resources at the top stay in view: keep them moving)
+    if(!wodPinchHudOff && wodSheetOpen && performance.now() - (gameData._hudResAt || 0) > 250) {
+        gameData._hudResAt = performance.now();
+        setUiText('ui-money', formatFullCount(Math.floor(wodHudMoney())));
+        setUiText('ui-manpower', formatFullCount(wodHudManpower()));
+        setUiText('ui-lumber', formatFullCount(Math.floor(wodHudLumber())));
+        wodSyncHudCompactRates();
+    }
     if(!wodPinchHudOff && !wodSheetOpen) {
     // UI (hidden while on main menu — skip DOM work for attract-mode performance)
     let entN = gameData.entities.length;
@@ -446,12 +486,13 @@ function wodSyncHudDom() {
     let hudOwner = wodLocalPlayerOwner();
     if(!skipHudDom) {
     syncHudObjectiveDisplay();
-    setUiText('ui-money', Math.floor(wodHudMoney()));
-    setUiText('ui-income', formatDollarRate(gameData.income || 0));
+    setUiText('ui-money', formatFullCount(Math.floor(wodHudMoney())));
     setUiText('ui-land-income', formatDollarRate(getOwnerLandIncome(hudOwner)));
+    setUiText('ui-income', formatDollarRate(gameData.income || 0));
     setUiText('ui-expenses', formatDollarRate(-(gameData.expenses || 0)));
     setUiText('ui-manpower', formatFullCount(wodHudManpower()));
     setUiText('ui-manpower-income', formatManpowerRate(gameData.manpowerIncome || 0));
+    setUiText('ui-lumber', formatFullCount(Math.floor(wodHudLumber())));
     wodSyncHudCompactRates();
 
     // Update troops count (values cached in update() while simulating)
@@ -592,13 +633,43 @@ function draw() {
         }ctx.restore();
     }
 
-    // Draw Roads
-    if(gameData.layers.cities) {
+    // Draw Roads. In a match: the roads convoys follow (js/resources.js wodConvoyRoadLines: from the sites to their
+    // towns, and between each side's towns), shown with the Resources layer. Behind the menu: the map's own
+    // town-to-town lines, shown with the Cities layer.
+    const convoyRoads = gameState === 'PLAYING' && !gameData.menuAttractMode;
+    if(convoyRoads ? gameData.layers.resources !== false : gameData.layers.cities) {
         ctx.strokeStyle = wodBoardMapActive()?WodBoardArt.palette(wodBoardMapActive()).muted:(gfxLite ? 'rgba(255, 255, 255, 0.32)' : 'rgba(255, 255, 255, 0.4)');
         ctx.lineWidth = gfxLite ? 1.25 : 3;
         if(gfxLite) ctx.setLineDash([]);
         else ctx.setLineDash([5, 5]);
-        for(let road of gameData.roads) {
+        if(convoyRoads) {
+            const fog = typeof wodFogActive === 'function' && wodFogActive(), me = wodLocalPlayerOwner(), step = (gameData.hexRadius || 20) * 1.5;
+            const roadStroke = ctx.strokeStyle;
+            for(const line of wodConvoyRoadLines()) {
+                // (a sea lane between docks is marked by owner + 1000: drawn in short dashes of pale blue)
+                const seaLane = line[0] >= 1000, lineOwner = seaLane ? line[0] - 1000 : line[0];
+                let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+                for(let i = 1; i < line.length; i += 2) { const x = line[i], y = line[i + 1]; if(x < x0) x0 = x; if(x > x1) x1 = x; if(y < y0) y0 = y; if(y > y1) y1 = y; }
+                if(wodCull && !wodInView((x0 + x1) * .5, (y0 + y1) * .5, culPad + Math.max(x1 - x0, y1 - y0) * .5)) continue;
+                ctx.strokeStyle = seaLane ? (gfxLite ? 'rgba(170, 215, 255, 0.4)' : 'rgba(170, 215, 255, 0.55)') : roadStroke;
+                if(!gfxLite) ctx.setLineDash(seaLane ? [2, 6] : [5, 5]);
+                ctx.beginPath();
+                ctx.moveTo(line[1], line[2]);
+                // (another side's road shows only over land that has been seen: drawn in short pieces, each kept or left)
+                if(fog && !wodIsFriendlyOwner(lineOwner, me)) {
+                    let open = wodFogHexExplored(getNearestHexToPoint(line[1], line[2]));
+                    for(let i = 3; i < line.length; i += 2) {
+                        const ax = line[i - 2], ay = line[i - 1], bx = line[i], by = line[i + 1], n = Math.max(1, Math.ceil(Math.hypot(bx - ax, by - ay) / step));
+                        for(let k = 1; k <= n; k++) {
+                            const x = ax + (bx - ax) * k / n, y = ay + (by - ay) * k / n, seen = wodFogHexExplored(getNearestHexToPoint(x, y));
+                            if(seen && open) ctx.lineTo(x, y); else ctx.moveTo(x, y);
+                            open = seen;
+                        }
+                    }
+                } else for(let i = 3; i < line.length; i += 2) ctx.lineTo(line[i], line[i + 1]);
+                ctx.stroke();
+            }
+        } else for(let road of gameData.roads) {
             let mx = (road.from.x + road.to.x) * 0.5;
             let my = (road.from.y + road.to.y) * 0.5;
             if(wodCull && !wodInView(mx, my, culPad)) continue;
@@ -611,7 +682,7 @@ function draw() {
         ctx.setLineDash([]);
     }
 
-    let fortPlacementPick = gameState === 'PLAYING' && ['fort','hospital'].includes(gameData.buildMode) && gameData.hexList && gameData.hexList.length;
+    let fortPlacementPick = gameState === 'PLAYING' && ['fort','hospital','dock'].includes(gameData.buildMode) && gameData.hexList && gameData.hexList.length;
     let fortPickHexes = fortPlacementPick ? wodPlacementPickHexes(gameData.buildMode, wodLocalPlayerOwner()) : null;
     if(fortPickHexes && fortPickHexes.length) {
         ctx.save();
@@ -632,6 +703,10 @@ function draw() {
     const view = { camL, camR, camT, camB, camZ, culPad, wodCull, gfxLite, gfxDecorSkip };
     wodDrawCitiesLayer(ctx, view);
 
+    // (ore, timber and farmland, and the mines, lumber camps and farms on them: js/resources.js)
+    wodDrawResourceSitesLayer(ctx, view);
+    wodDrawTradeOverlay(ctx, view);
+
     wodDrawStructuresLayer(ctx, view);
 
     if(wodFogActive()) wodDrawFogOverlay(ctx);
@@ -640,8 +715,12 @@ function draw() {
 
     wodDrawCombatFx(ctx, camL, camR, camT, camB, culPad, gfxLite, wodCull);
 
+    // ("+$300", "+120 lumber", "+240 MP" over a town when a convoy arrives)
+    wodDrawResourcePops(ctx);
+
     // (multiplayer map pings, js/mp-ping.js)
     if(typeof wodDrawMapPings === 'function') wodDrawMapPings(ctx, view);
+    if(typeof wodDrawBannerMark === 'function') wodDrawBannerMark(ctx, view);
 
     if(formationDrag.active) {
         const units=getMovableSelectedUnits(),plan=wodFormationDragPlan(units);

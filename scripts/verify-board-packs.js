@@ -61,7 +61,7 @@ const server=H.createStaticServer();
   // The shop promises every pack in every era: each unit and structure class must look different in each pair of eras.
   results.eraLooks=await page.evaluate(()=>{
    const eras=['ancient','medieval','napoleonic','modern'],same=[];
-   const cells=[...['light','motorized','mountaineer','marine','heavy','ship','transport','supply','convoy'].map((name,i)=>({name,x:i*111+1,y:20,w:110,h:100})),...['city','fort','hospital','factory','harbor','farm','bridge'].map((name,i)=>({name,x:40+i*133,y:190,w:120,h:75}))];
+   const cells=[...['light','motorized','mountaineer','marine','heavy','ship','transport','supply','convoy'].map((name,i)=>({name,x:i*111+1,y:20,w:110,h:100})),...['city','fort','hospital','factory','harbor','farm','bridge','mine','lumbercamp','farmstead'].map((name,i)=>({name,x:7+i*99,y:190,w:96,h:75}))];
    for(const id of ['default','atlas_hd','chalkboard','whiteboard','diorama3d']){const looks={};
     for(const era of eras){gameData.uiSettings.mapSkin=id;gameData.gamePeriod=era;gameData._matchPeriod=era;gameData.unitSkin=era==='modern'?'nato':era;gameData.aiUnitSkin=gameData.unitSkin;gameData._unitSpriteCache=new Map();const c=document.createElement('canvas');WodBoardArt.roster(c,id,era,null,wodMapPackPreviewArt());looks[era]=c.getContext('2d');}
     for(const cell of cells)for(let a=0;a<4;a++)for(let b=a+1;b<4;b++){const A=looks[eras[a]].getImageData(cell.x,cell.y,cell.w,cell.h).data,B=looks[eras[b]].getImageData(cell.x,cell.y,cell.w,cell.h).data;let diff=0;for(let k=0;k<A.length;k+=4)if(Math.abs(A[k]-B[k])+Math.abs(A[k+1]-B[k+1])+Math.abs(A[k+2]-B[k+2])>30)diff++;if(diff<40)same.push(id+' '+cell.name+' '+eras[a]+'='+eras[b]);}

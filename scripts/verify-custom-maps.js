@@ -158,7 +158,7 @@ const confirmYes = async page => { await page.waitForSelector('#wodConfirmDlg:no
         await page.evaluate(() => { hidePanels(); showPanel('missions'); document.getElementById('wodMissionTabCustom').click(); });
         await page.waitForFunction(() => document.querySelectorAll('#wodMissionList .wod-mission-row--custom').length >= 3, null, { timeout: 15000 });
         await page.evaluate(() => { [...document.querySelectorAll('#wodMissionList .wod-mission-row--custom')].find(r => /Plain Field/.test(r.textContent)).click(); });
-        await page.waitForFunction(() => /battle setup/.test(document.getElementById('wodMissionMeta').textContent), null, { timeout: 10000 });
+        await page.waitForFunction(() => /Set up battle to choose/.test(document.getElementById('wodMissionMeta').textContent), null, { timeout: 10000 });
         assert.equal((await page.textContent('#wodMissionStartBtn')).trim(), 'Set up battle');
         await page.click('#wodMissionStartBtn');
         await page.waitForSelector('#setupPanel:not(.hidden)', { timeout: 20000 });

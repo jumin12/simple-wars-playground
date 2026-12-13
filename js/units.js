@@ -111,8 +111,8 @@ function wodUnitHealingCombatBlocked(unit,care) {
     const test=other=>{
         if(blocked||other===unit||other.hp<=0||other.boardTransportUid||other.type==='convoy'||!wodIsHostileOwner(other.owner,unit.owner))return;
         if(care?.kind==='city'&&!wodIsNavalUnit(unit)&&wodIsNavalUnit(other)&&!wodShipEngagesTown(other,care.site))return;
-        const own=unit.damage>0?(unit.range||0)*wodGeneralStatMultiplier(unit):0;
-        const incoming=other.damage>0?(other.range||0)*wodGeneralStatMultiplier(other):0;
+        const own=unit.damage>0?(unit.range||0):0;
+        const incoming=other.damage>0?(other.range||0):0;
         if(Math.hypot(other.x-unit.x,other.y-unit.y)<=Math.max(own,incoming))blocked=true;
     };
     if(gameData.unitSpatialGrid)forEachNearbyUnit(gameData.unitSpatialGrid,unit.x,unit.y,Math.max(cache.range,(unit.range||0)*1.05),test);
@@ -200,6 +200,16 @@ function wodSupplyAttritionStats(unit,state) {
 }
 function wodWaterAttritionStats(unit) {return wodSupplyAttritionStats(unit,{water:true});}
 function applyTerrainUnitEffects(unit, dt) {
+    // (a convoy on a sea lane, or off the water, is never in the sea: the same answer without the bridge checks, which
+    // matter with many convoys on the roads; the diagonal link below only ever gives dry land)
+    if(unit.type==='convoy'){
+        const at=unit.convoySeaRoute?null:getNearestHexToPoint(unit.x,unit.y);
+        if(unit.convoySeaRoute||!at||!isWaterHex(at)){
+            unit.amphibInWater=false;unit.inWater=false;
+            if(unit.waterFlash)unit.waterFlash=Math.max(0,unit.waterFlash-dt);
+            return;
+        }
+    }
     let hex = wodDiagonalLandLinkAtPoint(unit,unit.x,unit.y)||getNearestHexToPoint(unit.x, unit.y);
     let onBridge = wodUnitOnBridgeDeck(unit)||wodUnitClingsToBridge(unit);
     let sea = !!(hex && isWaterHex(hex) && !isBridgeHex(hex) && !onBridge && !wodIsNavalUnit(unit)&&!(unit.type==='convoy'&&unit.convoySeaRoute));
@@ -214,6 +224,9 @@ function applyTerrainUnitEffects(unit, dt) {
         unit.waterFlash = Math.max(0, unit.waterFlash - dt);
     }
 }
+/** Marines' attack away from water and beaches (on water and sand they hit at full strength). 0.6 until 2026-12-09, when
+ *  duels made a marine worth 0.71 infantry inland at the same price; 0.85 makes it 0.87. `let` so lab batches can compare. */
+let WOD_MARINE_INLAND_ATTACK = 0.85;
 function getTerrainAttackModifier(unit, hex) {
     if(!hex || !unit) return 1;
     if(WOD_SPECIALIST_UNITS[unit.type]){const tile=isBridgeHex(hex)?{...hex,type:'grass'}:hex;return unit.type==='motorized'?({forest:.8,hill:.8,swamp:.55,urban:.9,mountain:.4,water:.4}[tile.type]||1):({forest:.99,hill:1.7,swamp:.765,urban:.855,mountain:2,water:.495}[tile.type]||.9);}
@@ -222,7 +235,7 @@ function getTerrainAttackModifier(unit, hex) {
     if(unit.type === 'marine') {
         if(isWaterHex(hex)) return 1;
         if(hex.type === 'sand') return 1;
-        return 0.6;
+        return WOD_MARINE_INLAND_ATTACK;
     }
     // Infantry handle rough terrain better than armor.
     if(unit.type === 'heavy') {
@@ -418,6 +431,8 @@ function renderHelpEffectCards() {
     }
 }
 function getUnitSpeedMultiplier(unit,terrainOverride) {
+    // (a convoy is slowed only in the water, and a bridge only lifts that: on dry land it needs no bridge checks)
+    if(unit.type==='convoy'&&!(terrainOverride?isWaterHex(terrainOverride):unit.inWater||unit.amphibInWater))return 1;
     let onBridge = wodUnitOnBridgeDeck(unit)||wodUnitClingsToBridge(unit);
     let waterSlow = onBridge||wodIsNavalUnit(unit) ? 1 : ((terrainOverride?isWaterHex(terrainOverride):unit.inWater||unit.amphibInWater) ? .90 : 1);
     let water = waterSlow;
@@ -455,15 +470,15 @@ function getTerrainCombatEffect(unit, hex) {
     let def = getTerrainDefenseModifier(unit, hex);
     let atkPct = Math.round(atk * 100);
     let defPct = Math.round(def * 100);
-    let atkLine = atk >= 1.02 ? `Outgoing attack damage from this tile is about ${atkPct}% of baseline (terrain helps your attacks).`
-        : (atk <= 0.98 ? `Outgoing attack damage from this tile is about ${atkPct}% of baseline (terrain hurts your attacks).`
-            : `Outgoing attack damage is about ${atkPct}% of baseline (no strong terrain tilt).`);
-    let defLine = def <= 0.98 ? `Damage taken from hostile hits resolves at about ${defPct}% of each hit — lower is stronger cover.`
-        : (def >= 1.02 ? `Damage taken resolves at about ${defPct}% of each hit — higher means you are more exposed.`
-            : `Damage taken resolves at about ${defPct}% of baseline here.`);
+    let atkLine = atk >= 1.02 ? `Deals about ${atkPct}% of normal damage from this tile (terrain helps your attacks).`
+        : (atk <= 0.98 ? `Deals about ${atkPct}% of normal damage from this tile (terrain hurts your attacks).`
+            : `Deals about ${atkPct}% of normal damage (terrain makes little difference).`);
+    let defLine = def <= 0.98 ? `Takes about ${defPct}% of normal damage from each hit. Lower means better cover.`
+        : (def >= 1.02 ? `Takes about ${defPct}% of normal damage from each hit. Higher means more exposed.`
+            : `Takes about ${defPct}% of normal damage here.`);
     return {
         label: terrainLabel(hex.type),
-        detail: 'Own-tile reference. ' + atkLine + ' ' + defLine + ' Actual combat also includes effectiveness on the opposing tile; see Enemy terrain effects while engaged.',
+        detail: 'This unit\'s own tile. ' + atkLine + ' ' + defLine + ' In a fight the enemy\'s tile counts too; see Enemy terrain effects.',
         render: 'terrainCombat',
         atkPct: atkPct,
         defPct: defPct,
@@ -480,7 +495,7 @@ function getFortDefenseEffect(unit) {
     let bonusPct = Math.max(1, Math.round((1 / m - 1) * 100));
     return {
         label: 'Fortified',
-        detail: 'A friendly fort combat aura covers this stack. Incoming damage resolves at about ' + pct + '% of normal (~' + bonusPct + '% tougher). Hostile fort auras slow enemy march; yours does not slow you.',
+        detail: 'Inside a friendly fort\'s ring: takes about ' + pct + '% of normal damage (~' + bonusPct + '% tougher). Your forts slow enemy units, never your own.',
         render: 'fortDmg',
         fortDmgPct: pct,
         block: true
@@ -490,26 +505,26 @@ function getUnitEffects(unit) {
     let effects = [];
     const opponent=wodCombatOpponent(unit);
     if(opponent){const outgoing=wodCombatModifiers(unit,opponent),incoming=wodCombatModifiers(opponent,unit),pct=n=>Math.round(n*100)+'%';
-        effects.push({label:'Enemy terrain effects',stats:'Outgoing '+pct(outgoing.terrain)+' · Incoming '+pct(incoming.terrain),detail:'Fighting '+wodProductionLabel(opponent.type)+' on '+terrainLabel(incoming.from?.type||'grass')+'. This unit combines attack effectiveness on '+terrainLabel(outgoing.from?.type||'grass')+' ('+pct(outgoing.ownAttack)+') and enemy terrain ('+pct(outgoing.targetAttack)+') using the geometric mean, then their cover ('+pct(outgoing.cover)+'). Incoming fire likewise combines both positions, then this unit’s cover. Values here exclude morale, veteran, fort and general bonuses.',block:true});
-        const extra=[],fort=wodFortDefenseDamageMultiplier(opponent),command=wodGeneralStatMultiplier(opponent),veteran=wodVeteranStatMult(opponent);
+        effects.push({label:'Enemy terrain effects',stats:'Outgoing '+pct(outgoing.terrain)+' · Incoming '+pct(incoming.terrain),detail:'Fighting '+wodProductionLabel(opponent.type)+' on '+terrainLabel(incoming.from?.type||'grass')+'. This unit\'s attack combines its own tile, '+terrainLabel(outgoing.from?.type||'grass')+' ('+pct(outgoing.ownAttack)+'), with the enemy\'s tile ('+pct(outgoing.targetAttack)+'), then the enemy\'s cover ('+pct(outgoing.cover)+') applies. Incoming fire works the same way, then this unit’s cover applies. Morale, veteran, fort and general bonuses are not included.',block:true});
+        const extra=[],fort=wodFortDefenseDamageMultiplier(opponent),command=wodGeneralStatMultiplier(opponent),rank=wodUnitRankLevel(opponent);
         if(fort<1)extra.push('Outgoing hits ×'+pct(fort)+' (enemy fort)');
         if(command>1)extra.push('Enemy general: +5% attack/toughness');
-        if(veteran>1)extra.push('Enemy veteran: +10% attack');
-        if(extra.length)effects.push({label:'Enemy combat effects',stats:extra.join(' · '),detail:'These opposing bonuses apply in addition to the terrain exchange. The selected unit’s own command, fort, morale and veteran effects remain listed separately.',block:true});
+        if(rank>0)extra.push('Enemy experience: '+WOD_UNIT_RANKS[rank].bonus);
+        if(extra.length)effects.push({label:'Enemy combat effects',stats:extra.join(' · '),detail:'These enemy bonuses apply on top of terrain. This unit’s own general, fort, morale and experience effects are listed separately.',block:true});
     }
-    if(unit.isGeneral)effects.push({label:'General',stats:'Unique starting armor · Cannot be replaced',detail:'One general begins each battle for every nation. It fights as ordinary armor and cannot be trained or replaced after it is lost. Its purple command radius matches a fort.',block:true});
-    if(unit.cargo?.isGeneral)effects.push({label:'General aboard',stats:'Unique commander · Unload to fight as armor',detail:'The general still commands within the purple radius while aboard this transport. It cannot fire or heal as a passenger; sinking the transport loses the general permanently.',block:true});
-    if(wodGeneralForUnit(unit))effects.push({label:'General command',stats:'+5% combat stats and morale · +10% speed',detail:'A friendly general covers this unit. Command does not stack; incoming combat damage is divided by 1.05, and attack, firing rate and weapon range are multiplied by 1.05; command multiplies movement speed by 1.10 and morale capacity and recovery by 1.05. Supply, attrition and healing requirements remain unchanged.',block:true});
+    if(unit.isGeneral)effects.push({label:'General',stats:'Unique starting armor · Cannot be replaced',detail:'Each side starts every battle with one general. It fights like ordinary armor and can\'t be trained or replaced once lost. Its purple command ring is the size of a fort\'s.',block:true});
+    if(unit.cargo?.isGeneral)effects.push({label:'General aboard',stats:'Unique commander · Unload to fight as armor',detail:'The general still commands inside its purple ring while aboard this transport. As a passenger it can\'t fire or heal, and if the transport sinks, the general is lost for good.',block:true});
+    if(wodGeneralForUnit(unit))effects.push({label:'General command',stats:'+5% combat stats and morale · +10% speed',detail:'A friendly general covers this unit: +5% attack, rate of fire, toughness, morale and morale recovery, and 10% faster movement. Several generals don\'t add up. Supply, attrition and healing work as normal.',block:true});
     const healingSite=wodUnitHealingSite(unit);
-    if(healingSite)effects.push({label:healingSite.kind==='hospital'?'Hospital care':'Town recovery',stats:'Up to +3% strength/s · Uses manpower',detail:'Requires supply and replacement manpower. Town healing stops while the town is attacked. Hospital treatment pauses while this unit is firing or under enemy fire; other safe patients can still recover. Ships repair within two tiles of a friendly-held town cell or within a hospital radius; other units cannot heal in open water.',block:true});
-    else if(unit.type!=='convoy'&&(wodUnitMissingStrength(unit)))effects.push({label:'Medical support needed',stats:'Recover at a town or hospital',detail:'Open countryside and forts alone do not heal units. Return to supplied friendly town cells or a hospital’s pink radius. Ships need a friendly-held town cell within two tiles or a hospital radius; ordinary land units and marines must leave open water.',block:true});
+    if(healingSite)effects.push({label:healingSite.kind==='hospital'?'Hospital care':'Town recovery',stats:'Up to +3% strength/s · Uses manpower',detail:'Needs supply and manpower. Town healing stops while the town is under attack. In a hospital ring, this unit stops healing while it fires or is fired on; other units there keep healing. Ships repair within two tiles of one of your towns or inside a hospital ring; other units can\'t heal in water.',block:true});
+    else if(unit.type!=='convoy'&&(wodUnitMissingStrength(unit)))effects.push({label:'Medical support needed',stats:'Recover at a town or hospital',detail:'Units don\'t heal in open country or at forts. Move to one of your supplied towns or into a hospital’s pink ring. Ships must be within two tiles of one of your towns or inside a hospital ring; land units and marines must leave the water.',block:true});
     let hex = getNearestHexToPoint(unit.x, unit.y);
     if(hex && unit.type !== 'convoy') {
         let terrCombat = getTerrainCombatEffect(unit, hex);
         if(terrCombat) effects.push(terrCombat);
         let fortFx = getFortDefenseEffect(unit);
         if(fortFx) effects.push(fortFx);
-        if(wodSupplyShipForUnit(unit))effects.push({label:'Naval supply',stats:'In supply · Nearby supply ship',detail:'A friendly supply ship provides supply within twice the radius of a fort (about six cells). Ordinary infantry and armor swimming without a transport remain out of supply. This aura does not grant healing in water.',block:true});
+        if(wodSupplyShipForUnit(unit))effects.push({label:'Naval supply',stats:'In supply · Nearby supply ship',detail:'A friendly supply ship keeps units within twice a fort\'s range (about seven tiles) in supply. Infantry and armor swimming without a transport stay out of supply. The ship doesn\'t heal units in water.',block:true});
         const supplyState=wodUnitSupplyWarningState(unit,hex);
         if(supplyState) {
             let relief = supplyState.relief;
@@ -517,10 +532,10 @@ function getUnitEffects(unit) {
             effects.push({
                 label: supplyState.water?'Water: out of supply':'Encircled',
                 detail: supplyState.water
-                    ? 'Infantry, armor and other unprotected units in water have no supply and cannot heal; after ten uninterrupted seconds out of supply they lose 3.5% max HP per second. Reach dry land or a completed bridge. Only ships and marines are exempt.'
+                    ? 'Infantry, armor and other land units in water have no supply and can\'t heal. After 10 seconds out of supply they lose 3.5% of max HP per second. Get to dry land or a finished bridge. Ships and marines are not affected.'
                     : relief
-                    ? 'After ten uninterrupted seconds out of supply, a nearby friendly fort halves attrition. Reconnect to a friendly city or supply ship to reset the timer.'
-                    : 'After ten uninterrupted seconds out of supply, this unit loses 3.5% max HP per second. Reconnect to a friendly city or supply ship to reset the countdown; healing is blocked while cut off.',
+                    ? 'After 10 seconds out of supply this unit starts losing HP, but a nearby friendly fort halves the loss. Reconnect to a friendly city or supply ship to reset the timer.'
+                    : 'After 10 seconds out of supply, this unit loses 3.5% of max HP per second and can\'t heal. Reconnect to a friendly city or supply ship to reset the countdown.',
                 stats: wodSupplyAttritionStats(unit,supplyState),
                 block: true,
                 warn: !relief
@@ -535,8 +550,8 @@ function getUnitEffects(unit) {
             let marchDetail = spdKind === 'buff'
                 ? 'Morale and tile effects are helping movement.'
                 : (fortMarch < 0.995
-                    ? 'An enemy fort aura is slowing march speed by 20%.'
-                    : 'Morale penalty or rough ground is slowing orders.');
+                    ? 'An enemy fort is slowing this unit by 20%.'
+                    : 'Low morale or rough ground is slowing this unit.');
             effects.push({
                 label: 'March',
                 stats: `×${spdPct}%`,
@@ -547,7 +562,7 @@ function getUnitEffects(unit) {
             effects.push({
                 label: 'Enemy fort zone',
                 stats: 'March ×80%',
-                detail: 'Hostile fort combat aura — allied forts never apply this penalty.',
+                detail: 'Inside an enemy fort\'s ring. Friendly forts never slow your units.',
                 warn: true
             });
         }
@@ -563,12 +578,12 @@ function getUnitEffects(unit) {
     if(unit.amphibInWater) effects.push({
         label: '∿ Amphib',
         stats: 'March ×90%',
-        detail: 'Marines: no water attrition; cannot heal while afloat'
+        detail: 'Marines lose no strength in water, but they cannot heal while afloat.'
     });
     else if(hex && unit.type === 'convoy' && !wodUnitOnBridgeDeck(unit) && (unit.inWater || (unit.waterFlash && unit.waterFlash > 0))) {
         effects.push({
             label: 'Deep water hazard',
-            detail: 'Unprotected units in water are out of supply, cannot heal and move slowly; after ten uninterrupted seconds out of supply they lose 3.5% max HP per second.',
+            detail: 'Land units in water are out of supply, can\'t heal and move slowly. After 10 seconds out of supply they lose 3.5% of max HP per second.',
             stats: wodWaterAttritionStats(unit),
             block: true,
             warn: true
@@ -581,42 +596,43 @@ function getUnitEffects(unit) {
     });
     if(unit.retreating) effects.push({
         label: 'Retreating',
-        stats: unit._wodOrderedRetreat ? 'Returns fire while falling back · Combat march ×75%' : 'Falling back to safety',
+        stats: unit._wodOrderedRetreat ? 'Returns fire while falling back · 75% speed in a fight' : 'Falling back to safety',
         detail: unit._wodOrderedRetreat
-            ? 'Ordered retreat — does not shoot back; combat slowdown is only 75% instead of a full crawl.'
+            ? 'Ordered retreat: shoots back at enemies in range without stopping, and keeps 75% of its speed in a fight instead of a third.'
             : 'Falling back to safety'
     });
     if(unit.holding) effects.push({label: 'Holding', detail: 'Waiting for support'});
     if(unit.type !== 'convoy' && unit.damage > 0 && (unit.activeCombatVisual || 0) > 0.04)
         effects.push({
             label: 'Fighting',
-            stats: 'Active combat stance · Applies terrain/armor morale effects above while firing',
+            stats: 'In combat · Terrain and morale effects above apply while firing',
             detail: 'Engaged — firing while advancing or retreating'
         });
     if(unit.type !== 'convoy') {
         let mp = Math.round(unit.morale != null ? unit.morale : WOD_MORALE_MAX);
-        if(wodIsUnitVeteran(unit))
+        const rankLevel = wodUnitRankLevel(unit);
+        if(rankLevel > 0)
             effects.push({
-                label: 'Veteran',
-                stats: '+10% combat stats',
-                detail: 'Seasoned unit — gains +10% damage from experience; movement speed is unchanged'
+                label: WOD_UNIT_RANKS[rankLevel].name,
+                stats: WOD_UNIT_RANKS[rankLevel].bonus,
+                detail: 'Experience from earlier fighting makes it hit harder. Its speed and toughness stay the same.'
             });
         if(unit.moraleBroken)
             effects.push({
                 label: 'Routed',
-                stats: 'Cannot attack until rallied · Recover while healing off contact',
+                stats: 'Cannot attack until rallied · Recovers once clear of the enemy',
                 detail: 'Fleeing — cannot fight until morale recovers while healing in safety'
             });
         else if(mp < 40)
             effects.push({
                 label: 'Broken spirits',
-                stats: '~Severely reduced outbound damage via morale linkage',
+                stats: '~Much less damage dealt because of very low morale',
                 detail: 'Morale very low — attacks are weak'
             });
         else if(mp < 68)
             effects.push({
                 label: 'Shaken',
-                stats: '~Below-peak morale throttles effective attack output',
+                stats: '~Lower morale means less damage dealt',
                 detail: 'Below peak morale — reduced combat power'
             });
     }

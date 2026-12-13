@@ -40,8 +40,8 @@ function wodChangelogHtml() {
         }).join('');
         let stamp = wodChangelogFormatStamp(entry.at);
         return '<article class="wod-changelog-entry"><div class="wod-changelog-meta"><span class="wod-changelog-version">Version ' + wodChangelogEscape(entry.version) + '</span><time datetime="' + wodChangelogEscape(entry.at) + '">'
-            + wodChangelogEscape(stamp) + '</time></div><h3 data-no-i18n>'
-            + wodChangelogEscape(entry.title) + '</h3><ul data-no-i18n>' + items + '</ul></article>';
+            + wodChangelogEscape(stamp) + '</time></div><h3>'
+            + wodChangelogEscape(entry.title) + '</h3><ul>' + items + '</ul></article>';
     }).join('');
 }
 function wodInitChangelog() {
@@ -162,6 +162,7 @@ function wodCloseOpenGameMenusOnUnitSelect() {
         toggleWodStatsPanel(false);
     if(typeof wodCitiesMenuOpen === 'function' && wodCitiesMenuOpen() && typeof toggleWodCitiesPanel === 'function')
         toggleWodCitiesPanel(false);
+    if(typeof wodTradeMenuOpen === 'function' && wodTradeMenuOpen()) toggleWodTradePanel(false);
     if(UI && UI.escMenu && !UI.escMenu.classList.contains('hidden'))
         UI.escMenu.classList.add('hidden');
 }
@@ -223,10 +224,12 @@ function initWodMobileHud() {
         document.querySelectorAll('.wod-m-tab').forEach(b => {
             let id = b.getAttribute('data-wod-mtab');
             let on = id === 'intel' ? wodStatsMenuOpen()
-                : (id === 'cities' ? wodCitiesMenuOpen() : (!!t && id === t));
+                : (id === 'cities' ? wodCitiesMenuOpen() : id === 'trade' ? wodTradeMenuOpen() : (!!t && id === t));
             b.classList.toggle('active', on);
             b.setAttribute('aria-selected', on ? 'true' : 'false');
         });
+        // (the Unit groups bar moves out of the way of an open sheet, even while the game is paused)
+        if(typeof wodPositionCommandHud === 'function') requestAnimationFrame(wodPositionCommandHud);
     }
     document.querySelectorAll('.wod-m-tab').forEach(btn => {
         btn.addEventListener('click', () => {
@@ -244,6 +247,11 @@ function initWodMobileHud() {
                 syncTabAria();
                 return;
             }
+            if(id === 'trade') {
+                toggleWodTradePanel();
+                syncTabAria();
+                return;
+            }
             let cur = root.getAttribute('data-mtab');
             if(cur === id) root.removeAttribute('data-mtab');
             else root.setAttribute('data-mtab', id);
@@ -255,6 +263,7 @@ function initWodMobileHud() {
             exitBuildPlacementMode();
         if(wodStatsMenuOpen()) toggleWodStatsPanel(false);
         if(wodCitiesMenuOpen()) toggleWodCitiesPanel(false);
+        if(wodTradeMenuOpen()) toggleWodTradePanel(false);
         root.removeAttribute('data-mtab');
         wodCloseSpeedPop();
         syncTabAria();
@@ -327,6 +336,8 @@ function wodResetMobileHud() {
     root.removeAttribute('data-mtab');
     if(UI.statsMenu) UI.statsMenu.classList.add('hidden');
     if(UI.citiesMenu) UI.citiesMenu.classList.add('hidden');
+    { const tm = document.getElementById('tradeMenu'); if(tm) tm.classList.add('hidden'); }
+    if(typeof wodCloseDockCard === 'function') wodCloseDockCard();
     root.removeAttribute('data-mdock');
     root.removeAttribute('data-infocard');
     root.removeAttribute('data-build-picking');
@@ -365,10 +376,10 @@ const WOD_CITY_ECON_TICK_MULT = 2 / 3;
 const WOD_LAND_INCOME_PER_HEX = 0.004;
 /** Global multiplier on all money and manpower income rates. */
 const WOD_INCOME_MULT = 1;
-const WOD_COMMAND_INCOME = 12;
 /** Match production menu / economy balance. */
 const WOD_PRICE_FACTORY = 4000;
-const WOD_PRICE_HARBOR = 2000;
+// (the admiralty, still under its old key: js/trade.js)
+const WOD_PRICE_HARBOR = 1500;
 const WOD_PRICE_FARM = 2400;
 const WOD_PRICE_FORT = 3000;
 const WOD_PRICE_HOSPITAL = 3000;
@@ -383,7 +394,7 @@ const WOD_PRICE_BRIDGE = WOD_PRICE_BRIDGE_PER_CELL * WOD_BRIDGE_MAX_CELLS;
 const WOD_PRICE_LIGHT = 1000;
 const WOD_PRICE_MARINE = 1000;
 const WOD_SPECIALIST_UNITS = {
-    motorized: {label:'Motorized infantry',money:3000,manpowerCost:2400,hp:180,speed:15,damage:12,range:55,attackCooldown:2.3,radius:14,upkeep:1.25,seconds:23},
+    motorized: {label:'Motorized infantry',money:3000,manpowerCost:2400,hp:180,speed:15,damage:12,range:50,attackCooldown:2.3,radius:14,upkeep:1.25,seconds:23},
     mountaineer: {label:'Mountaineers',money:1600,manpowerCost:2000,hp:85,speed:15,damage:6,range:50,attackCooldown:2,radius:12,upkeep:.55,seconds:20}
 };
 function wodSpecialistStats(type) {
@@ -403,12 +414,31 @@ function wodMotorizedEquipment(unit,period=wodGetMatchPeriod()) {
     return {label:modern?'Trucks':'Horses',kind:modern?'Truck':'Horse',capacity,
         count:unit?.type==='motorized'?capacity*Math.max(0,Math.min(1,(unit.hp||0)/Math.max(1,unit.maxHp||180))):0};
 }
-const WOD_PRICE_HEAVY = 8000;
-const WOD_PRICE_SHIP = 7600;
+/** Armor price and upkeep per second (were 8000 and 4 until 2026-12-09). `let` so lab batches can compare prices. */
+let WOD_PRICE_HEAVY = 5500;
+let WOD_UPKEEP_HEAVY = 2.5;
+/** Weapon range of every armed land unit, landing craft and supply ships (until 2026-12-09: 50 for foot troops,
+ *  55 motorized, 60 armor). Warships reach further (WOD_NAVAL_RANGE); a unit they hit still answers them, since a unit
+ *  under fire shoots back at its attacker (wodRefreshUnitCombatProximity). `let`s so lab batches can compare. */
+let WOD_UNIT_RANGE = 50;
+let WOD_NAVAL_RANGE = 80;
+/** Landing craft and supply ships carry a very weak gun (they had none until 2026-12-09), so they can answer fire. */
+let WOD_SMALL_BOAT_DAMAGE = 2;
+function wodUnitWeaponRange(unit) { return unit && unit.type === 'ship' ? WOD_NAVAL_RANGE : WOD_UNIT_RANGE; }
+/** Landing craft and supply ships: their gun only answers what is in range. They can't be sent to attack, don't capture
+ *  or guard convoys, don't stop a dock and don't scare other boats off. */
+function wodIsSmallBoat(unit) { return !!unit && (unit.type === 'transport' || unit.type === 'supply'); }
+/** Warship numbers. Until 2026-12-09: $7,600, a crew of 5,000 (10,000 manpower to recruit), 300 HP, damage 14 and $1.50
+ *  upkeep, when duels at sea made one worth 2.4 marines for the price of 7.6. At these numbers it is worth 3.2, about what
+ *  armor gives for its cost on land. `let`s so lab batches can compare. */
+let WOD_PRICE_SHIP = 7000;
+let WOD_SHIP_HP = 400;
+let WOD_SHIP_DAMAGE = 18;
+let WOD_UPKEEP_SHIP = 2;
 const WOD_PRICE_TRANSPORT = 2000;
 const WOD_PRICE_SUPPLY = 2400;
 const WOD_MANPOWER_INFANTRY = 1000;
-const WOD_MANPOWER_SHIP = 5000;
+let WOD_MANPOWER_SHIP = 2000;
 const WOD_MANPOWER_ARMOR_DIV = 1000;
 const WOD_ARMOR_DIV_TANKS = 500;
 /** Radius in tiles (fractional × hexSpacing) fort aura for +20% defense (damage × 0.8). */
@@ -468,6 +498,9 @@ const WOD_VICTORY_MODE_HUD = {
 };
 const WOD_MP_MAX_PLAYERS = 4;
 const WOD_MAX_AI_OPPONENTS = 3;
+// The per-second rates are what comes in every second, after upkeep. Convoys (mines, lumber camps, farms and the money
+// convoys between towns) pay when they arrive: the top bar shows them apart, as trade over the last minute
+// (js/trade.js wodTradeLastMinute).
 function wodHudEconomyNetPerSec() {
     let o = wodLocalPlayerOwner();
     if(gameData.mp && gameData.mp.enabled) {
@@ -481,19 +514,34 @@ function wodHudManpowerNetPerSec() {
     if(gameData.mp && gameData.mp.enabled) return wodMpEconomyHudForOwner(o).manpowerIncome;
     return gameData.manpowerIncome || 0;
 }
+function wodHudLumberNetPerSec() {
+    return wodOwnerCommandLumber(wodLocalPlayerOwner());
+}
 function wodSyncHudCompactRates() {
     let econ = wodHudEconomyNetPerSec();
     let mp = wodHudManpowerNetPerSec();
     setUiText('ui-economy-net', formatDollarRate(econ));
     setUiText('ui-manpower-net', formatManpowerRate(mp));
-    for(let id of ['ui-economy-net', 'ui-manpower-net']) {
+    let lumber = wodHudLumberNetPerSec();
+    setUiText('ui-lumber-net', wodFormatLumberRate(lumber).replace(' lumber', ''));
+    for(let id of ['ui-economy-net', 'ui-manpower-net', 'ui-lumber-net']) {
         const cache=wodSyncHudCompactRates.nodes||=(new Map());
         let nodes=cache.get(id);if(!nodes||nodes.some(el=>!el.isConnected)){nodes=[...document.querySelectorAll('[data-ui-sync="' + id + '"],#' + id)];cache.set(id,nodes);}
         nodes.forEach(el => {
-            let v = id === 'ui-economy-net' ? econ : mp;
+            let v = id === 'ui-economy-net' ? econ : id === 'ui-lumber-net' ? lumber : mp;
             if(el.classList.contains('positive')!==(v>0.05))el.classList.toggle('positive',v>0.05);
             if(el.classList.contains('negative')!==(v<-.05))el.classList.toggle('negative',v<-.05);
         });
+    }
+    const trade = wodTradeLastMinute(wodLocalPlayerOwner());
+    setUiText('ui-trade-money', '+$' + formatFullCount(trade.money) + '/min');
+    setUiText('ui-trade-manpower', '+' + formatFullCount(trade.manpower) + '/min');
+    setUiText('ui-trade-lumber', '+' + formatFullCount(trade.lumber) + '/min');
+    const lines = wodSyncHudCompactRates.trade || (wodSyncHudCompactRates.trade = [...document.querySelectorAll('.wod-hud-trade')]);
+    for(const el of lines) {
+        const id = el.querySelector('[data-ui-sync]')?.getAttribute('data-ui-sync');
+        const zero = !(trade[id === 'ui-trade-money' ? 'money' : id === 'ui-trade-manpower' ? 'manpower' : 'lumber'] > 0);
+        if(el.classList.contains('is-zero') !== zero) el.classList.toggle('is-zero', zero);
     }
 }
 function toggleWodStatsPanel(forceOpen) {
@@ -502,6 +550,7 @@ function toggleWodStatsPanel(forceOpen) {
     if(open && UI.escMenu && !UI.escMenu.classList.contains('hidden'))
         toggleEscMenu(false);
     if(open && wodCitiesMenuOpen()) toggleWodCitiesPanel(false);
+    if(open && wodTradeMenuOpen()) toggleWodTradePanel(false);
     UI.statsMenu.classList.toggle('hidden', !open);
     if(open) {
         wodInitStatsMobileTabs();
@@ -520,6 +569,7 @@ function toggleWodCitiesPanel(forceOpen) {
     if(open && UI.escMenu && !UI.escMenu.classList.contains('hidden'))
         toggleEscMenu(false);
     if(open && wodStatsMenuOpen()) toggleWodStatsPanel(false);
+    if(open && wodTradeMenuOpen()) toggleWodTradePanel(false);
     UI.citiesMenu.classList.toggle('hidden', !open);
     if(open) refreshWodCitiesPanel();
     document.querySelectorAll('.wod-m-tab').forEach(b => {
@@ -570,7 +620,6 @@ function refreshWodCitiesPanel() {
         let canFactory = cityEligibleForBuildPlacementForOwner(city, 'factory', lo);
         let canFarm = cityEligibleForBuildPlacementForOwner(city, 'farm', lo);
         let canHarbor = cityEligibleForBuildPlacementForOwner(city, 'harbor', lo);
-        let harborPossible = !!cityHasWaterNeighbor(city);
         let name = wodEscapeHtmlLite(city.name || 'Town');
         let cid = wodEscapeHtmlLite(city.id);
         let sel = city.id === selectedId ? ' cities-row--selected' : '';
@@ -580,28 +629,26 @@ function refreshWodCitiesPanel() {
             ? '<span class="cities-bldg is-built" title="Factory">Factory</span>'
             : '<span class="cities-bldg is-missing" title="No factory">Factory</span>';
         let farmSlot = city.hasFarm
-            ? '<span class="cities-bldg is-built" title="Farm">Farm</span>'
-            : '<span class="cities-bldg is-missing" title="No farm">Farm</span>';
+            ? '<span class="cities-bldg is-built" title="Granary">Granary</span>'
+            : '<span class="cities-bldg is-missing" title="No granary">Granary</span>';
         let harborSlot = city.hasHarbor
-            ? '<span class="cities-bldg is-built" title="Harbor">Harbor</span>'
-            : (harborPossible
-                ? '<span class="cities-bldg is-missing" title="No harbor">Harbor</span>'
-                : '<span class="cities-bldg is-unavailable" title="Inland — harbor unavailable">Harbor</span>');
+            ? '<span class="cities-bldg is-built" title="Admiralty">Admiralty</span>'
+            : '<span class="cities-bldg is-missing" title="No admiralty">Admiralty</span>';
         let actions = '';
         if(!city.hasFactory) {
             actions += '<button type="button" class="cities-build-btn" data-city-build="' + cid + '" data-mode="factory"' +
                 (canFactory ? '' : ' disabled') +
-                ' title="Build Factory ($' + WOD_PRICE_FACTORY + ')">+ Factory $' + (WOD_PRICE_FACTORY / 1000) + 'k</button>';
+                ' title="Build Factory ($' + WOD_PRICE_FACTORY + ', ' + WOD_BUILD_LUMBER.factory + ' lumber)">+ Factory $' + (WOD_PRICE_FACTORY / 1000) + 'k</button>';
         }
         if(!city.hasFarm) {
             actions += '<button type="button" class="cities-build-btn" data-city-build="' + cid + '" data-mode="farm"' +
                 (canFarm ? '' : ' disabled') +
-                ' title="Build Farm ($' + WOD_PRICE_FARM + ')">+ Farm $' + (WOD_PRICE_FARM / 1000) + 'k</button>';
+                ' title="Build Granary ($' + WOD_PRICE_FARM + ', ' + WOD_BUILD_LUMBER.farm + ' lumber)">+ Granary $' + (WOD_PRICE_FARM / 1000) + 'k</button>';
         }
-        if(!city.hasHarbor && harborPossible) {
+        if(!city.hasHarbor) {
             actions += '<button type="button" class="cities-build-btn" data-city-build="' + cid + '" data-mode="harbor"' +
                 (canHarbor ? '' : ' disabled') +
-                ' title="Build Harbor ($' + WOD_PRICE_HARBOR + ')">+ Harbor $' + (WOD_PRICE_HARBOR / 1000) + 'k</button>';
+                ' title="Build Admiralty ($' + WOD_PRICE_HARBOR + ', ' + WOD_BUILD_LUMBER.harbor + ' lumber)">+ Admiralty $' + (WOD_PRICE_HARBOR / 1000) + 'k</button>';
         }
         let job = wodCityProductionJob(city);
         let actionsOrDone = job ? '<span class="cities-complete">' + wodProductionLabel(job.mode) + ' · ' + Math.ceil(job.remaining) + 's</span>' : (actions || '<span class="cities-complete">Complete</span>');
@@ -665,7 +712,7 @@ function wodBuildAtCityFromList(cityId, mode) {
     let lo = wodLocalPlayerOwner();
     if(!city || !mode) return;
     if(!cityEligibleForBuildPlacementForOwner(city, mode, lo)) {
-        showNotification(wodExplainBuildBlockReason(mode, lo, city));
+        showNotification(wodExplainBuildBlockReason(mode, lo, city), 'warning', { at: city, quick: true });
         refreshWodCitiesPanel();
         return;
     }
@@ -675,7 +722,7 @@ function wodBuildAtCityFromList(cityId, mode) {
         }
         return;
     }
-    if(!wodApplyBuildAtCityForOwner(city,mode,lo))showNotification(wodExplainBuildBlockReason(mode,lo,city));
+    if(!wodApplyBuildAtCityForOwner(city,mode,lo))showNotification(wodExplainBuildBlockReason(mode,lo,city),'warning',{at:city,quick:true});
     refreshWodCitiesPanel();
 }
 function wodInitCitiesPanelClicks() {
@@ -743,6 +790,9 @@ function syncHudObjectiveDisplay() {
     setUiText('hudObjectiveRuleDesktop', pack.rule);
     setUiText('hudObjectiveModeMobile', pack.mode);
     setUiText('hudObjectiveRuleMobile', pack.rule);
+    // (narrow windows hide the rule text, so it also sits in the tooltip; set only when it changes so the translation sticks)
+    const objBox = document.getElementById('hudObjectiveDesktop');
+    if(objBox && objBox.dataset.tipFor !== pack.rule) { objBox.dataset.tipFor = pack.rule; objBox.title = pack.rule; }
     if(typeof wodSyncPcTopUiClearance === 'function') wodSyncPcTopUiClearance();
 }
 function syncSetupVictoryDetail() {
@@ -1087,7 +1137,6 @@ function wodSyncPopupsForEscMenu(escOpen) {
     if(escOpen) {
         if(deployBanner) deployBanner.classList.add('hidden');
         if(endBanner) endBanner.classList.add('hidden');
-        document.querySelectorAll('.wod-toast-note').forEach(el => el.remove());
         // Never leave a stale victory/defeat summary sitting under/over pause.
         if(!gameData || !gameData._campaignEnded) hideCampaignSummaryOverlay();
         return;
@@ -1106,6 +1155,7 @@ function toggleEscMenu(forceOpen, opts) {
     let shouldOpen = forceOpen === undefined ? menu.classList.contains('hidden') : !!forceOpen;
     if(shouldOpen && wodStatsMenuOpen()) toggleWodStatsPanel(false);
     if(shouldOpen && wodCitiesMenuOpen()) toggleWodCitiesPanel(false);
+    if(shouldOpen && wodTradeMenuOpen()) toggleWodTradePanel(false);
     if(!shouldOpen) {
         for(let section of menu.querySelectorAll('.esc-section')) section.classList.remove('visible');
     }
@@ -1160,6 +1210,7 @@ function openMenuFromGame() {
     if(gameState !== 'PLAYING' || !UI.escMenu) return;
     if(wodStatsMenuOpen()) toggleWodStatsPanel(false);
     if(wodCitiesMenuOpen()) toggleWodCitiesPanel(false);
+    if(wodTradeMenuOpen()) toggleWodTradePanel(false);
     toggleEscMenu(true);
 }
 function openHelpFromGame() {
@@ -1455,7 +1506,7 @@ function returnToMenu() {
     // in the campaign. The save carries the match on and it is counted when it ends.
     const continueLater=gameState==='PLAYING'&&!gameData.menuAttractMode&&!gameData.mp?.enabled&&typeof wodGameSavedAndUnchanged==='function'&&wodGameSavedAndUnchanged();
     // (a battle's last toast does not follow the player onto the menu or the war map)
-    document.querySelector('.wod-toast-note')?.remove?.();
+    if(typeof wodClearBanners==='function')wodClearBanners();
     if(gameState==='PLAYING'&&!gameData.menuAttractMode&&!continueLater)wodFinishLifetimeMatch('defeat','quit');
     wodFlushLifetimeProgress();
     hideCampaignSummaryOverlay();
@@ -1548,7 +1599,7 @@ function wodUpdateEndCountdownBanner() {
         return;
     }
     let secs = Math.max(0, Math.ceil(active.left));
-    el.textContent = active.label + ' — ' + secs + 's';
+    wodSetTextParts(el, active.label, ' ' + secs + 's');
     el.classList.toggle('wod-endcd-danger', active.danger === true);
     el.classList.remove('hidden');
 }
@@ -1892,6 +1943,9 @@ async function initGame() {
         await wodMpFinalizeLaunchMapFromLobby(meta);
         if(!gameData.hexList || !gameData.hexList.length)
             throw new Error('Multiplayer map is empty');
+        wodResetResourceSitesForMatch();
+        wodEnsureResourceSites();
+        updateTerrainKey({ skipHelp: true });
         wodCaptureTerrainPoliticsBase();
         gameData.playerShiftWaypoints = [];
         gameData.pathStrokePreview = null;
@@ -2000,6 +2054,9 @@ async function initGame() {
     }
     // Final launch boundary covers procedural, preview, custom-map and campaign paths.
     wodNormalizeStartingCityEconomy();
+    // Every side gets its three empty resource sites and a lumber stock (js/resources.js).
+    wodResetResourceSitesForMatch();
+    wodEnsureResourceSites();
     gameData._launchingMission = false;
     updateTerrainKey();
 
@@ -2174,6 +2231,8 @@ function wodClearLiveMapForNewMatch() {
     gameData._generalMap = null;
     gameData.forts = [];
     gameData.hospitals = [];
+    gameData.resourceSites = []; gameData._resourceSitesAuthored = false;
+    gameData.docks = []; gameData.tradeLinks = null; gameData.tradeNodeOwners = null; gameData.tradeFailed = {}; gameData.tradeLog = []; gameData._tradeHighlight = null;
     gameData.bridges = [];
     gameData._wodProcgenBorderFirstApplied = false;
     gameData._wodTerrainPoliticsBase = null;
@@ -2251,6 +2310,9 @@ function cloneMenuBattleState() {
         roads: gameData.roads.map(r => Object.assign({}, r)),
         entities: gameData.entities.map(e => Object.assign({}, e, e.target ? { target: Object.assign({}, e.target) } : {})),
         hospitals: (gameData.hospitals || []).map(h => ({...h})),
+        resourceSites: (gameData.resourceSites || []).map(s => ({...s})),
+        resourceSitesAuthored: !!gameData._resourceSitesAuthored,
+        docks: (gameData.docks || []).map(d => ({...d})),
         forts: (gameData.forts || []).map(f => Object.assign({}, f)),
         bridges: (gameData.bridges || []).map(b => Object.assign({}, b)),
         mapRadius: gameData.mapRadius,
@@ -2343,6 +2405,9 @@ function applyMenuBattleState(s) {
     gameData._territoryCleanupKeys=new Set();
     gameData.constructionJobs = JSON.parse(JSON.stringify(s.constructionJobs || []));
     gameData.hospitals = (s.hospitals || []).map(h => ({...h}));
+    gameData.resourceSites = (s.resourceSites || []).map(x => ({...x})); gameData._resourceSitesAuthored = !!s.resourceSitesAuthored;
+    // (the background battle's own docks; a match's docks and trade links must not be left on it)
+    gameData.docks = []; gameData.tradeLinks = null; gameData.tradeNodeOwners = null; gameData.tradeFailed = {}; gameData.tradeLog = []; gameData._tradeHighlight = null; gameData.docks = (s.docks || []).map(d => ({...d}));
     gameData.forts = (s.forts || []).map(f => Object.assign({}, f));
     gameData.bridges = (s.bridges || []).map(b => wodNormalizeBridgeRecord(b)).filter(Boolean);
     for(let br of gameData.bridges) wodSyncBridgeWorldCoords(br);
@@ -2560,7 +2625,7 @@ function wodRunInitialBootToMenu() {
                 } catch(e) { console.warn(e); }
             }, 8);
             await bootStage('Loading interface…', 48, null, 16);
-            await bootStage('Starting worker pool…', 54, () => {
+            await bootStage('Starting up…', 54, () => {
                 wodEnsureMapGenWorkerPool();
                 try { if(wodProgress) flushGameProfileToWod(); } catch(_) {}
             }, 16);
@@ -2568,19 +2633,19 @@ function wodRunInitialBootToMenu() {
                 normalizeTerrainHexes();
                 updateTerrainKey({ skipHelp: true });
             }, 18);
-            await bootStage('Precaching battle effects…', 62, () => wodEnsureFxPrecache(), 22);
-            await bootStage('Menu UI chrome…', 66, null, 14);
+            await bootStage('Preparing battle effects…', 62, () => wodEnsureFxPrecache(), 22);
+            await bootStage('Drawing the menu…', 66, null, 14);
             await wodBootRunWithProgress(caption, 68, 84, 'Building menu battlefield', () => bootstrapMenuBackgroundBattle());
-            await bootStage('Baking terrain layers…', 88, () => {
+            await bootStage('Painting the terrain…', 88, () => {
                 updateTerrainCache();
                 draw();
                 captureMenuBattleLive();
             }, 20);
-            await bootStage('Warming battle AI…', 92, () => {
+            await bootStage('Preparing the AI…', 92, () => {
                 let dtSim = 2 / 60;
                 for(let i = 0; i < 6; i++) update(dtSim);
             }, 18);
-            await bootStage('Pathfinding caches…', 95, () => {
+            await bootStage('Plotting routes…', 95, () => {
                 let movable = gameData.entities.filter(u => u && u.hp > 0 && u.type !== 'convoy').slice(0, 6);
                 for(let u of movable) {
                     let h = getNearestWalkableHexForUnit(u, u.x, u.y, 8);
@@ -2667,7 +2732,7 @@ async function bootstrapMenuBackgroundBattle() {
     }
     await generateMap();
     remapAttractBattleFromPlayerSlotsToAis();
-    gameData.layers = { terrain: true, diplomacy: true, territory: false, cities: false, cityNames: true, structures: true, units: true };
+    gameData.layers = { terrain: true, diplomacy: true, territory: false, cities: false, cityNames: true, structures: true, resources: true, units: true };
     syncInGameLayerToolbar();
     gameData.camera.zoom = 0.655;
     menuDemoSeeded = true;

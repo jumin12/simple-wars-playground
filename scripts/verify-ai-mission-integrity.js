@@ -102,10 +102,14 @@ if(wanted('one-wing-cut')){
 if(wanted('escort-budget')){
  results.escortBudget=await page.evaluate(()=>{
   world();for(const p of gameData.hexList)if(Math.abs(p.q)<=4){p.type='water';p.owner=0;}
-  const home=town(-6,0,2,'Home');home.hasHarbor=true;home.hasFactory=true;home.hasFarm=true;const enemy=town(6,0,1,'Enemy');const troops=Array.from({length:18},(_,i)=>unit(-12-i%3,-12+Math.floor(i/3)*4));unit(-6,0);const marines=[unit(-6,-3,'marine'),unit(-6,3,'marine')],ship=unit(-2,2,'ship'),foe=unit(2,2,'ship',1);for(const r of [-3,-1,1,3])unit(12,r,'light',1);refresh();
+  const home=town(-6,0,2,'Home');home.hasHarbor=true;home.hasFactory=true;home.hasFarm=true;const enemy=town(6,0,1,'Enemy');/* 2026-12-08: warships train only at docks; the map admiralty gets its free dock as on the first trade step */wodEnsureDocksFromHarbors();if(!wodTownDocks(home,2).length)throw Error('fixture dock missing');const troops=Array.from({length:18},(_,i)=>unit(-12-i%3,-12+Math.floor(i/3)*4));unit(-6,0);const marines=[unit(-6,-3,'marine'),unit(-6,3,'marine')],ship=unit(-2,2,'ship'),foe=unit(2,2,'ship',1);for(const r of [-3,-1,1,3])unit(12,r,'light',1);refresh();
   const sea=wodAiSeaRegionFrom(2,ship);gameData.aiNavalPlans[2]={id:'blockaded',hexes:gameData.hexes,sea,at:0,goal:enemy,reason:'escort',phase:'prepare',requiredEscorts:2,canSail:false};
   const army=gameData.entities.filter(u=>u.owner===2),demand=wodAiRecruitPriorities(2,[home],army,[],{}),price=getUnitCost('ship');gameData.aiMoneyByOwner[2]=price.money-1;
   const budget=gameData._aiEconomyPlans[2]||=( {} );const reserved=wodAiProcurementReserve(2,[home],army,[],demand,budget,100);gameData.aiMoneyByOwner[2]+=price.money;
+  // 2026-12-08: this is a mid-game blockade, not a match start. A fresh fixture's first economy pulse would otherwise
+  // play the field command's opening (wodOpsOpening: one regiment from every free town in the first 20 s), which takes
+  // the only town's slot before the escort purchase is looked at.
+  wodOpsState(2,wodAiOperationTime()).opened=true;
   wodRunAiSpawnBurstForOwner('2',{'2':[home]},{'2':100},{'2':30});const queued=gameData.constructionJobs.map(j=>j.mode);wodUpdateConstruction(30);
   return{desired:demand.desired.ship,preferred:demand.expedition.preferred,reason:gameData.aiNavalPlans[2].reason,reserved:reserved?.type,queued,ships:gameData.entities.filter(u=>u.owner===2&&u.type==='ship').length};
  });

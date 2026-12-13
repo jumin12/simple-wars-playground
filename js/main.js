@@ -12,7 +12,7 @@ const UI = {
     playerSummary: document.getElementById('playerSummary'),
     escMenu: document.getElementById('escMenu'),
     statsMenu: document.getElementById('statsMenu'),
-    panels: document.querySelectorAll('.overlay:not(#mainMenu):not(#escMenu):not(#statsMenu):not(#citiesMenu):not(#campaignSummaryOverlay)'),
+    panels: document.querySelectorAll('.overlay:not(#mainMenu):not(#escMenu):not(#statsMenu):not(#citiesMenu):not(#tradeMenu):not(#campaignSummaryOverlay)'),
     citiesMenu: document.getElementById('citiesMenu')
 };
 // Inserting a new release at the front keeps every existing version stable.
@@ -38,6 +38,7 @@ initTerrainKeyToggle();
 initWodMobileHud();
 wodInitStatsMobileTabs();
 wodInitCitiesPanelClicks();
+wodInitTradePanel();
 initWodPcProductionDock();
 initWodHudDeselectOnClick();
 wodSyncPcTopUiClearance();
@@ -414,6 +415,7 @@ canvas.addEventListener('mouseup', (e) => {
             let pickSel = wodPickCityOrUnitForMapSelection(worldPos);
             if(pickSel.city) { wodApplyMapSelection(pickSel.city); return; }
             if(pickSel.unit) { wodApplyMapSelection(pickSel.unit); return; }
+            if(pickSel.dock) return;
         } else {
             const worldL = (Math.min(cx, dragStart.x) + gameData.camera.x) / gameData.camera.zoom;
             const worldR = (Math.max(cx, dragStart.x) + gameData.camera.x) / gameData.camera.zoom;
@@ -713,16 +715,17 @@ canvas.addEventListener('contextmenu', (e) => {
 });
 window.addEventListener('keydown', e => {
     let typingGroup = e.target?.closest?.('input, textarea, select, [contenteditable="true"]');
-    let digit = /^(?:Digit|Numpad)([0-9])$/.exec(e.code);
-    if(gameState === 'PLAYING' && digit && !typingGroup && !e.altKey && !e.metaKey && (!UI.escMenu || UI.escMenu.classList.contains('hidden'))) {
+    // (a group's key selects it, and with Ctrl saves the selected units as that group: 1 to 0 unless changed, js/keybinds.js)
+    let group = typeof wodKeyGroupFor === 'function' ? wodKeyGroupFor(e) : /^(?:Digit|Numpad)([0-9])$/.exec(e.code)?.[1];
+    if(gameState === 'PLAYING' && group && !typingGroup && !e.altKey && !e.metaKey && (!UI.escMenu || UI.escMenu.classList.contains('hidden'))) {
         e.preventDefault();
         if(e.ctrlKey) {
             let members = gameData.selection.filter(u => u.owner === wodLocalPlayerOwner() && u.hp > 0 && gameData.entities.includes(u) && u.type !== 'convoy');
             for(let u of members) ensureUnitId(u);
             if(!gameData.controlGroups) gameData.controlGroups = {};
-            gameData.controlGroups[digit[1]] = members.map(u => u.uid);
+            gameData.controlGroups[group] = members.map(u => u.uid);
             wodRefreshCommandHud(true);
-        } else wodSelectControlGroup(digit[1]);
+        } else wodSelectControlGroup(group);
         return;
     }
     // Triple-backtick (```) anytime opens/closes the in-game dev menu.
@@ -763,6 +766,11 @@ window.addEventListener('keydown', e => {
             toggleWodCitiesPanel(false);
             return;
         }
+        if(gameState === 'PLAYING' && wodTradeMenuOpen()) {
+            e.preventDefault();
+            toggleWodTradePanel(false);
+            return;
+        }
         if(gameState === 'PLAYING' && UI.escMenu && !UI.escMenu.classList.contains('hidden')) {
             e.preventDefault();
             let helpOpen = document.getElementById('helpSection') && document.getElementById('helpSection').classList.contains('visible');
@@ -800,6 +808,8 @@ window.addEventListener('keydown', e => {
         wodKeyZoom(wodKeyIs(e, 'zoomIn') ? 1 : -1);
         return;
     }
+    // Retreat, the Buildings, Units and Trade menus, and a key for each building and unit (js/keybinds.js)
+    if(typeof wodKeybindGameKey === 'function' && wodKeybindGameKey(e)) { e.preventDefault(); return; }
     keys[e.key.toLowerCase()] = true;
 });
 window.addEventListener('keyup', e => keys[e.key.toLowerCase()] = false);
@@ -962,6 +972,8 @@ window.WOD = {
     makeBlankMap(size) {
         gameData.hexes = {}; gameData.hexList = []; gameData.cities = []; gameData.roads = []; gameData.entities = []; gameData.forts = []; gameData.bridges = [];
         gameData.hospitals = [];
+        gameData.resourceSites = []; gameData._resourceSitesAuthored = false; gameData.startLumberByOwner = null;
+        gameData.docks = []; gameData.tradeLinks = null; gameData.tradeNodeOwners = null; gameData.tradeFailed = {}; gameData.tradeLog = []; gameData._tradeHighlight = null;
         gameData._generalMap = null;
         gameData.loadedCustomMap = false;
         gameData.alliances = [];
@@ -1028,6 +1040,10 @@ window.WOD = {
             if(hex.owner === undefined || hex.owner === null) hex.owner = 0;
             gameData.hexes[`${hex.q},${hex.r}`] = hex;
         }
+        // (a map file that lists resource sites keeps exactly those; otherwise each side gets its three at the start.
+        // Read once this map's cells are in place: a site is checked against the cell it stands on.)
+        gameData.resourceSites = wodResourceSitesFromMapData(mapData);
+        gameData._resourceSitesAuthored = gameData.resourceSites.length > 0;
         // Trust the DATA's grid spacing over the size preset: mission/editor maps are
         // authored at a fixed spacing, and a preset mismatch (e.g. size-40 preset says
         // hexRadius 18 but the file was built at hexRadius 20) skews every pixel→hex
@@ -1081,6 +1097,8 @@ window.WOD = {
             gameData.aiManpowerByOwner = Object.assign({}, mapData.aiManpowerByOwner || {});
             gameData._mapExportHadStartEconomy = true;
         } else delete gameData._mapExportHadStartEconomy;
+        // (each side's lumber at the start, set in the map editor; a side not listed starts with WOD_LUMBER_START)
+        gameData.startLumberByOwner = wodNormalizeStartLumber(mapData.savedStartEconomy ? mapData.startLumberByOwner : null);
         gameData.mission = wodNormalizeMission(mapData.mission);
         gameData.alliances = wodNormalizeAlliances(mapData.alliances);
         snapEditorRoadRefsToCities();
@@ -1102,6 +1120,7 @@ window.WOD = {
             roads: gameData.roads,
             entities: gameData.entities,
             hospitals: (gameData.hospitals || []).map(h => ({...h})),
+            resourceSites: (gameData.resourceSites || []).map(s => ({ kind: s.kind, q: s.q, r: s.r })),
             forts: (gameData.forts || []).map(f => ({ id: f.id, owner: f.owner, q: f.q, r: f.r, x: f.x, y: f.y })),
             bridges: (gameData.bridges || []).map(wodStripBridgeForNet).filter(Boolean),
             factionColors: factionColors.slice(),
@@ -1112,6 +1131,8 @@ window.WOD = {
             aiManpowerByOwner: Object.assign({}, gameData.aiManpowerByOwner || {}),
             alliances: wodNormalizeAlliances(gameData.alliances),
         };
+        const startLumber = wodNormalizeStartLumber(gameData.startLumberByOwner);
+        if(startLumber) out.startLumberByOwner = startLumber;
         if(gameData.mission)out.mission=wodNormalizeMission(gameData.mission);
         // Snapshots and saved maps must never retain live arrays or private
         // pathfinding/UI caches from the editor or an active match.
@@ -1216,6 +1237,8 @@ wodApplyPeriodUiLabels();
 wireShowOrdersCheckbox();
 wireOrderArrowsPathfindingCheckbox();
 wireColorBlindCheckbox();
+wireUiScaleSelect();
+wireShareStatsCheckbox();
 wodSyncViewportAndCanvas();
 if (new URLSearchParams(window.location.search).get('autostart') === '1') {
     let bo = document.getElementById('wodBootOverlay');

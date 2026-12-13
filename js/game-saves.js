@@ -153,11 +153,17 @@ const WOD_GAME_SAVE_SKIP_KEYS = new Set([
     '_soloPreviewEpoch', '_wodPreviewSpinnerCanvasIds', '_wodReuseMapGenSeed', '_launchingMission', '_lastMapFingerprint', '_wodDeepEpoch',
     // what is selected or being drawn now
     'selection', 'buildMode', 'pathStrokePreview', 'playerShiftWaypoints', '_cityUnitStackTap', '_placementPickCache',
+    'tradePick', '_tradeHighlight', '_tradeHighlightUntil',
     // caches, canvases and per-frame scratch
     '_unitSpriteCache', '_fogCanvas', '_fogCtx', '_fogCloudPattern', '_topoShadeCanvas', '_fogCanvasDirty', '_fogVisible',
     '_fogViewNextAt', '_fogVisionTimer', '_fogOwner', '_fogRevision', '_hudDomAt', '_lastUpdateMs', '_terrDirtyNext',
     '_terrDirtyPending', '_frameSimDt', '_wodPfCache', '_wodPfFrameActive', '_unitGridScratch', 'unitSpatialGrid',
-    '_cityGridScratch', 'citySpatialGrid', '_wodCombatDrawScratch', '_combatFx', '_combatFxPool', '_combatBumps', '_combatFxPeriod', '_combatFxSeq', '_aiLocalSituation',
+    '_cityGridScratch', 'citySpatialGrid', '_wodCombatDrawScratch', '_combatFx', '_combatFxPool', '_combatBumps', '_unitFallMap', '_unitFallSeen', '_combatFxPeriod', '_combatFxSeq', '_aiLocalSituation',
+    // (the computer's per-moment threat lists and combat notes: a threat entry is a view object a save can't hold, so a
+    // loaded game read the list back with empty entries and the computer's front planning threw on its first step)
+    '_aiThreatSnapshot', '_aiCombatContexts',
+    // (the computer's defence planning in progress: a step-by-step job a save cannot hold, so a loaded game starts it again)
+    '_aiDefenseWork',
     '_uiTroopCache', '_uiTankCache', '_uiShipCache', '_enemyDistField', '_aiFrontlineHexCache', '_landIncomeCache',
     '_citySupplyCache', '_healingCombatRange', '_generalAuraCache', '_aiArrivalCache', '_hdRegionGeometry',
     '_combatCamBounds', '_wodBootSettledUntil', '_wodSaveClock', '_wodSavedSlot', '_fogSeenAt',
@@ -260,7 +266,7 @@ function wodGameSaveMatchSummary(tab) {
         const shape = wodGameSaveOptionLabel('setupMapShape', gameData.mapShape) || gameData.mapShape || 'Map';
         const size = wodGameSaveOptionLabel('setupMapSize', gameData.mapRadius);
         const ai = gameData.aiCount || 1;
-        lines.push([shape, size, ai + (ai === 1 ? ' opponent' : ' opponents')].filter(Boolean).join(' · '));
+        lines.push([shape, size, ai === 1 ? '1 opponent' : ai + ' opponents'].filter(Boolean).join(' · '));
     }
     lines.push([wodGameSaveClockLabel(gameData._aiEconomyClock) + ' played', wodGameSaveTownsLabel(), period, gameData.fogOfWar ? 'Fog of war' : ''].filter(Boolean).join(' · '));
     return lines;
@@ -390,6 +396,18 @@ function wodApplySavedMatchState(state, payload) {
         gameData.hexes = {};
         for(const h of gameData.hexList) gameData.hexes[h.q + ',' + h.r] = h;
     }
+    // A battle saved before resource sites: each side gets its three empty sites and the starting lumber now.
+    if(!Array.isArray(state.resourceSites)) {
+        gameData.resourceSites = []; gameData._resourceSitesAuthored = false;
+        gameData.lumberByOwner = state.lumberByOwner && typeof state.lumberByOwner === 'object' ? state.lumberByOwner : {};
+        wodEnsureResourceSites();
+    }
+    // A battle saved before docks and trade links: its links are made again on the first step, and towns with a harbor
+    // keep it as an admiralty with a dock beside it (js/trade.js wodTradeInitNetwork).
+    if(!Array.isArray(state.docks)) {
+        gameData.docks = []; gameData.tradeLinks = null; gameData.tradeNodeOwners = null;
+        gameData.tradeFailed = {}; gameData.tradeLog = [];
+    }
     if(Array.isArray(payload.factionColors)) for(let i = 0; i < Math.min(payload.factionColors.length, factionColors.length); i++)
         if(typeof payload.factionColors[i] === 'string') factionColors[i] = payload.factionColors[i];
     if(payload.seq) {
@@ -404,7 +422,8 @@ function wodApplySavedMatchState(state, payload) {
     gameData._wodPfCache = new Map(); gameData._wodPfVer = (gameData._wodPfVer | 0) + 1;
     gameData._aiLocalSituation = new WeakMap();
     if(!(gameData._aiMoveQueue instanceof Map)) gameData._aiMoveQueue = new Map();
-    if(!(gameData._aiDefenseWork instanceof Map)) gameData._aiDefenseWork = new Map();
+    // (always empty: a save made before 2026-12-08 could hold a defence job without its steps, which threw on the first frame)
+    gameData._aiDefenseWork = new Map();
     // vision: rebuilt at once from the units; what each side has explored is kept
     gameData._fogVisible = null; gameData._fogCanvasDirty = true; gameData._fogVisionTimer = 1;
     for(const rec of Object.values(gameData._factionIntel || {})) if(rec && typeof rec === 'object') rec.at = -1e15;
@@ -680,7 +699,7 @@ async function wodGameSaveAction(act, tab, slot) {
             if(gameState === 'PLAYING' && ui.returnTo === 'game') {
                 const kept = wodGameSavedAndUnchanged();
                 const ok = await wodShowConfirmDialog({ title: 'Leave this battle?', confirmLabel: 'Load', danger: !kept,
-                    body: 'Load “' + entry.name + '”. ' + (kept ? 'This battle is saved as it stands.' : 'This battle has not been saved since it moved on, so leaving it counts as a loss.') + (tab === 'campaign' ? ' The save replaces the campaign you are fighting now.' : '') });
+                    body: 'Load “' + entry.name + '”. ' + (kept ? 'This battle is saved as it stands.' : 'This battle has changed since you last saved it, so leaving now counts as a loss.') + (tab === 'campaign' ? ' The save replaces the campaign you are fighting now.' : '') });
                 if(!ok) return;
                 const panel = wodGameSavesPanel();
                 if(panel) { panel.classList.add('hidden'); panel.classList.remove('wod-saves-ingame'); }

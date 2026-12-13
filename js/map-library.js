@@ -168,7 +168,7 @@ async function wodCmBuy(item) {
     const price = item.price || wodCmPrice(), gold = Math.max(0, gameData.gold | 0), scen = item.kind === 'scenario';
     if(gold < price) { await wodCmNoGold(item, gold); return false; }
     const ok = await wodShowConfirmDialog({ title: scen ? 'Buy the scenario "' + item.name + '"?' : 'Buy the map "' + item.name + '"?',
-        body: 'It costs ' + price + ' gold, once: then you can play it, open it in the editor and save it as often as you like. ' + wodCmShare() + ' gold goes to its maker, ' + (item.author || 'a player') + '. You have ' + gold + ' gold.',
+        body: 'It costs ' + price + ' gold, paid once. Then you can play it, open it in the editor and save it as often as you like. ' + wodCmShare() + ' gold goes to its maker, ' + (item.author || 'a player') + '. You have ' + gold + ' gold.',
         confirmLabel: 'Buy for ' + price + ' gold', cancelLabel: 'Not now' });
     if(!ok) return false;
     // (the relay takes the gold from the profile: it hears this game's gold first)
@@ -296,7 +296,7 @@ async function wodCmSave(item) {
 }
 async function wodCmRate(item, stars) {
     const s = stars === item.myRating ? 0 : stars;
-    try { const r = await wodCmRequest('map_rate', { id: item.id, stars: s }); Object.assign(item, r.item); wodCmRenderList(); wodCmRenderDetail(s ? 'Thanks for rating it.' : 'Rating taken back.'); }
+    try { const r = await wodCmRequest('map_rate', { id: item.id, stars: s }); Object.assign(item, r.item); wodCmRenderList(); wodCmRenderDetail(s ? 'Thanks for rating it.' : 'Rating removed.'); }
     catch(e) { wodCmRenderDetail(e.message); }
 }
 async function wodCmDelete(item) {

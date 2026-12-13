@@ -236,3 +236,29 @@ html.wod-rtl #mainMenu .menu-btn.wod-menu-new-player::after { margin-left: 0; ma
 /* Hidden while the pause menu or a full-screen report is open. */
 .wod-tut-panel.wod-tut-covered,
 .wod-tut-spot.wod-tut-covered { display: none !important; }
+/* ---- Screen sizes (v17.8): a long step scrolls inside the panel, which tutorial.js keeps clear of the top and bottom bars ---- */
+.wod-tut-panel:not(.hidden) {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+.wod-tut-panel > * { flex: 0 0 auto; }
+.wod-tut-panel .wod-tut-text {
+    flex: 0 1 auto;
+    min-height: 3em;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+}
+.wod-tut-panel--end { max-height: calc(100dvh - 24px); }
+.wod-tut-exit { min-height: 28px; }
+@media (hover: none) and (pointer: coarse) {
+    .wod-tut-exit { min-height: 36px; padding: 4px 8px; }
+}
+/* (a phone held sideways: a wider, tighter panel so more of the step shows at once) */
+@media (max-height: 520px) and (orientation: landscape) {
+    .wod-tut-panel { width: min(620px, calc(100vw - 24px)); padding: 8px 14px; font-size: 13px; line-height: 1.4; }
+    .wod-tut-panel h2 { font-size: 16px; margin: 2px 0 4px; }
+    .wod-tut-text { margin-bottom: 6px; }
+    .wod-tut-btn { min-height: 34px; padding: 4px 12px; }
+    .wod-tut-paused { margin-top: 4px; }
+}

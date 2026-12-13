@@ -16,6 +16,13 @@ const WOD_TUTORIAL_TOWNS = {
     red: { id: 'tut_red', name: 'Redwater', q: 7, r: 4, owner: 2 },
     iron: { id: 'tut_iron', name: 'Ironhold', q: 19, r: -1, owner: 2 },
 };
+/** Resource sites: the player's three near Fort Dawn, and an enemy mine (working from the start) past Redwater. */
+const WOD_TUTORIAL_SITES = {
+    ore: { kind: 'ore', q: -15, r: 6 },
+    wood: { kind: 'wood', q: -12, r: -4 },
+    grain: { kind: 'grain', q: -21, r: -2 },
+    enemyMine: { kind: 'ore', q: 13, r: -4 },
+};
 let wodTutorial = null;
 
 // ---------- map ----------
@@ -64,6 +71,7 @@ function wodTutorialMapData() {
         format: 'simple-wars-mission', version: 1,
         mapSize: 40, mapShape: 'rectangle', hexRadius: 20,
         hexList: [...hexes.values()], cities, roads: [], entities: [], forts: [], bridges: [], alliances: [],
+        resourceSites: Object.values(WOD_TUTORIAL_SITES).map(s => ({ kind: s.kind, q: s.q, r: s.r })),
         savedStartEconomy: true, money: 9000, manpower: 9000,
         aiMoneyByOwner: { 1: 0, 2: 0 }, aiManpowerByOwner: { 1: 0, 2: 0 },
         mission: { version: 1, title: 'Tutorial', victoryMode: 'domination', events: [] },
@@ -78,6 +86,10 @@ function wodTutorialTown(k) {
 function wodTutorialWorld(q, r) { return { x: q * WOD_TUTORIAL_CELL, y: r * WOD_TUTORIAL_CELL }; }
 function wodTutorialOwnArmy() {
     return gameData.entities.filter(u => u.owner === WOD_TUTORIAL_PLAYER && u.hp > 0 && u.type !== 'convoy');
+}
+function wodTutorialSite(k) {
+    const s = WOD_TUTORIAL_SITES[k];
+    return (gameData.resourceSites || []).find(x => x.q === s.q && x.r === s.r) || null;
 }
 function wodTutorialPlayerJob(mode) {
     return (gameData.constructionJobs || []).some(j => j.owner === WOD_TUTORIAL_PLAYER && j.mode === mode);
@@ -134,7 +146,7 @@ function wodTutorialSteps() {
     const at = k => wodTutorialWorld(T[k].q, T[k].r);
     return [
         { id: 'welcome', info: true, title: 'Welcome, Commander',
-          text: 'This short battle teaches the basics: moving troops, taking towns, recruiting and supply. It takes about ten minutes. <b>Show me</b> points the camera at what a step needs, <b>Skip step</b> moves on, and <b>Skip tutorial</b> on this panel leaves it at any time (it stays in Tutorial &amp; help).<br><br>Your goal in every battle is the same: <b>capture every enemy town</b>.' },
+          text: 'This short battle teaches the basics: moving troops, taking towns, recruiting and supply. It takes about ten minutes. <b>Show me</b> points the camera at what a step needs, <b>Skip step</b> moves on, and <b>Skip tutorial</b> on this panel leaves it at any time (you can replay it from Tutorial &amp; help).<br><br>Your goal in every battle is the same: <b>capture every enemy town</b>.' },
         { id: 'camera', title: 'Look around',
           text: touch ? 'Drag with one finger to move the map and pinch to zoom.'
               : 'Move the map with <b>W A S D</b> or the <b>arrow keys</b>, or drag it with the right mouse button (the middle button while troops are selected). Zoom with the <b>mouse wheel</b>.',
@@ -146,45 +158,71 @@ function wodTutorialSteps() {
           enter: () => wodTutorialCenterCamera(wodTutorialArmyCentre()),
           done: () => gameData.selection.some(s => s.owner === WOD_TUTORIAL_PLAYER && !s.isCity && !s.id && s.type !== 'convoy' && s.hp > 0) },
         { id: 'card', info: true, title: 'The unit card', target: ['#infoCard'],
-          text: 'The card shows the selected regiment: its <b>strength</b>, <b>manpower</b>, <b>morale</b> and experience. Morale drops under fire; a regiment whose morale breaks runs back on its own. The ground box at the top right of the card opens its <b>terrain effects</b>: how each kind of ground changes its attack and the damage it takes.' },
+          text: '<b>The card shows the selected regiment: its strength, manpower, morale and experience.</b> Morale drops under fire; a regiment whose morale breaks runs back on its own. A regiment earns experience as it deals damage, and each rank it reaches makes it hit harder, up to +10% for a veteran. The ground box at the top right of the card opens its terrain effects: how each kind of ground changes its attack and the damage it takes.' },
         { id: 'move', title: 'Give an order', worldTarget: () => at('mill'), radius: 3,
           text: touch ? 'With troops selected, tap <b>Move</b> on the unit card, then tap the ground near the highlighted town, <b>Millbrook</b>.'
-              : 'With troops selected, <b>right-click</b> the ground to move there. Send them toward the highlighted town, <b>Millbrook</b>.',
+              : 'With troops selected, right-click the ground to move there. Send them toward the highlighted town: <b>Millbrook</b>.',
           enter: () => wodTutorialCenterCamera({ x: (at('dawn').x + at('mill').x) / 2, y: (at('dawn').y + at('mill').y) / 2 }),
           done: () => wodTutorialOwnArmy().some(u => wodTutorialUnitHeadingNear(u, at('mill'), 6)) },
         { id: 'capture', title: 'Take a town', worldTarget: () => wodTutorialTownFocus('mill'), radius: 2.6,
-          text: () => 'Millbrook belongs to the enemy but nobody guards it. A town changes hands when you hold <b>every one of its streets</b>, so walk your troops into it. Towns give money and manpower, and they are where you recruit.'
-              + wodTutorialStreetsHint('mill'),
+          text: () => ['Millbrook belongs to the enemy but nobody guards it. <b>A town changes hands when you hold every one of its streets.</b> Walk your troops into Millbrook. Towns give money and manpower, and they are where you recruit.',
+              wodTutorialStreetsHint('mill')].join(''),
           enter: () => wodTutorialShowTerritory(),
           done: () => wodTutorialTown('mill')?.owner === WOD_TUTORIAL_PLAYER },
-        { id: 'economy', info: true, title: 'Money and manpower', targetAll: true,
+        { id: 'economy', info: true, title: 'Money, manpower and lumber', targetAll: true,
           target: ['.wod-hud-compact-group', '.wod-m-resource-card'],
-          text: 'Everything costs <b>money</b> and <b>manpower</b>. Both come in every second from your towns and your land; the green number is your income. Capturing more towns and ground raises it.' },
+          // (each bold part a whole sentence: the page is translated one text piece at a time)
+          text: () => wodTutorialTouch()
+              ? '<b>Units cost money and manpower; buildings cost money and lumber.</b> Your towns add all three every second, and your land adds money too. The green number under each is that income per second. The Trade line below it is what your convoys delivered in the last minute. It is counted apart because convoys pay only when they arrive. Tap a number to see where it comes from.'
+              : '<b>Units cost money and manpower; buildings cost money and lumber.</b> Your towns add all three every second, and your land adds money too. The green number under each is that income per second. The Trade line below it is what your convoys delivered in the last minute. It is counted apart because convoys pay only when they arrive. Point at a number to see where it comes from.' },
         { id: 'recruit', title: 'Recruit a regiment',
           worldTarget: () => gameData.buildMode === 'light' ? wodTutorialNearestOwnTown() : null, radius: 2.4,
           target: () => wodTutorialProductionTarget('units', "button[onclick=\"buyUnit('light')\"]"),
           text: () => gameData.buildMode === 'light'
               ? (wodTutorialTouch() ? 'Now <b>tap one of your towns</b> (they are circled). The new regiment appears beside it after 15 seconds.'
                   : 'Now <b>click one of your towns</b> (they are circled). The new regiment appears beside it after 15 seconds.')
-              : (wodTutorialTouch() ? 'Open <b>Units</b> at the bottom and tap <b>Train Infantry</b>.'
-                  : 'Open <b>Units</b> at the bottom of the screen and press <b>Train Infantry</b>.'),
+              : (wodTutorialTouch() ? 'Open <b>Units</b> at the bottom and tap <b>Infantry</b>.'
+                  : 'Open <b>Units</b> at the bottom of the screen and press <b>Infantry</b>.'),
           enter: t => { t.light0 = wodTutorialOwnArmy().filter(u => u.type === 'light').length; },
           done: t => wodTutorialPlayerJob('light') || wodTutorialOwnArmy().filter(u => u.type === 'light').length > t.light0 },
         { id: 'factory', title: 'Build a factory',
           worldTarget: () => gameData.buildMode === 'factory' ? wodTutorialNearestOwnTown() : null, radius: 2.4,
           target: () => wodTutorialProductionTarget('structures', 'button[onclick="beginFactoryBuild()"]'),
           text: () => gameData.buildMode === 'factory'
-              ? 'Now <b>' + (wodTutorialTouch() ? 'tap' : 'click') + ' one of your towns</b> to build the factory there. A town works on one order at a time, so pick one that is not training troops. Every building takes 60 seconds.'
-              : 'Factories unlock armor and motorized infantry. Open <b>Buildings</b> and press <b>Build Factory</b>.',
+              ? (wodTutorialTouch()
+                  ? 'Now <b>tap one of your towns</b> to build the factory there. A town works on one order at a time, so pick one that is not training troops. A factory takes 60 seconds.'
+                  : 'Now <b>click one of your towns</b> to build the factory there. A town works on one order at a time, so pick one that is not training troops. A factory takes 60 seconds.')
+              : 'A factory adds money every second and lets its town train armor and motorized infantry. Open <b>Buildings</b> and press <b>Factory</b>.',
           done: () => wodTutorialPlayerJob('factory') || gameData.cities.some(c => c.owner === WOD_TUTORIAL_PLAYER && c.hasFactory) },
+        { id: 'mine', title: 'Build a mine',
+          worldTarget: () => gameData.buildMode === 'mine' ? wodTutorialSite('ore') : null, radius: 1.3,
+          target: () => wodTutorialProductionTarget('structures', 'button[onclick="beginMineBuild()"]'),
+          enter: () => { const s = wodTutorialSite('ore'); if(s) wodTutorialCenterCamera(s); },
+          text: () => gameData.buildMode === 'mine'
+              ? (wodTutorialTouch()
+                  ? 'Now <b>tap the ore deposit</b> near Fort Dawn (circled). The mine costs money and lumber and takes 40 seconds.'
+                  : 'Now <b>click the ore deposit</b> near Fort Dawn (circled). The mine costs money and lumber and takes 40 seconds.')
+              : 'Your land has three resource sites near Fort Dawn: an ore deposit, timber and farmland. A mine on ore sends money, a lumber camp on timber sends lumber, and a farm on farmland sends manpower. Open <b>Buildings</b> and press <b>Mine</b>.',
+          done: () => wodTutorialPlayerJob('mine') || !!wodTutorialSite('ore')?.built },
+        { id: 'convoys', info: true, title: 'Convoys', worldTarget: () => wodTutorialSite('enemyMine'), radius: 1.6,
+          // (the mine shows below the middle of the screen, clear of this step's long panel at the top)
+          enter: () => { const s = wodTutorialSite('enemyMine'); if(s) wodTutorialCenterCamera({ x: s.x, y: s.y - 170 / (gameData.camera.zoom || 1) }); },
+          text: "Every 24 seconds a working site sends a convoy to the town or dock it is linked to: $240 from a mine, 120 lumber from a lumber camp, 240 manpower from a farm. Your towns also send money convoys to each other. The dashed lines on the map are their roads. <b>All the convoys on a link take the same road.</b> It runs tile by tile through your land and over your bridges, and they keep to it even when the enemy pushes onto it. A road is planned once, with the bridges and docks you have when it is made. Any armed enemy that reaches a convoy takes it, cargo and all, unless your own troops are beside it.<br><br>The enemy has a mine past Redwater (circled). <b>Take the ground under a site and its building is destroyed.</b> The deposit stays, so you can build your own there. Guard your sites, and cut off the enemy's convoys." },
+        { id: 'trade', info: true, title: 'Trade and docks', target: ['#wodTradeBtn', '[data-wod-mtab="trade"]'],
+          // (each bold part a whole sentence: the page is translated one text piece at a time)
+          text: () => [wodTutorialTouch()
+                  ? '<b>The Trade tab at the bottom lists your convoys, your roads and what each road has brought in.</b>'
+                  : '<b>The ship button at the top opens Trade, with your convoys, your roads and what each road has brought in.</b>',
+              ' There you can link a town, site or dock to another of your places. <b>Press Re-route on a road to plan it again for $2,000.</b> The new road goes around the fighting, so use it when the enemy keeps taking convoys on a road but the front has since settled. A road never uses a bridge or dock built after it was planned, so re-route it after you build one. On a site\'s road, Re-route plans the site\'s whole way again and sends its convoys by sea when that is clearly shorter.<br><br>Ships and marines need an admiralty, which any town can build. They are trained at a dock, which you build on your coast. Docks also carry convoys over water. <b>A site on an island sends nothing until you build a dock on that island or a bridge to it.</b>'].join('') },
         { id: 'terrain', info: true, title: 'Ground matters', worldTarget: () => at('red'), radius: 4.2,
           enter: () => wodTutorialCenterCamera(at('red')),
           text: '<b>Redwater</b> sits on hills with a wood in front of it. Troops in woods, on hills and in towns take less damage, so a defended town needs more attackers. Open ground suits fast troops; rough ground slows them.' },
         { id: 'attack', title: 'Attack Redwater', worldTarget: () => wodTutorialTownFocus('red'), radius: 2.6,
-          text: () => 'Two enemy regiments hold Redwater. Bring <b>at least three</b> of yours and take the town. Units fire on their own at enemies in range; '
-              + (wodTutorialTouch() ? 'tap an enemy with troops selected to focus fire on it.' : '<b>right-click an enemy</b> with troops selected to focus fire on it.')
-              + (wodTutorial && wodTutorial.sawFight ? '<br><br><i>Under fire, morale falls. Pull a regiment out before it breaks: select it and press Retreat.</i>' : '')
-              + wodTutorialStreetsHint('red'),
+          text: () => [wodTutorialTouch()
+                  ? 'Two enemy regiments hold Redwater. <b>Bring at least three of your regiments and take the town.</b> Units fire on their own at enemies in range. Tap an enemy with troops selected to focus fire on it.'
+                  : 'Two enemy regiments hold Redwater. <b>Bring at least three of your regiments and take the town.</b> Units fire on their own at enemies in range. <b>To focus fire on an enemy, select troops and right-click it.</b>',
+              wodTutorial && wodTutorial.sawFight ? '<br><br><i>Under fire, morale falls. Pull a regiment out before it breaks: select it and press Retreat.</i>' : '',
+              wodTutorialStreetsHint('red')].join(''),
           done: () => wodTutorialTown('red')?.owner === WOD_TUTORIAL_PLAYER },
         { id: 'supply', info: true, title: 'Supply lines', target: () => wodTutorialLayerButton('territory'),
           text: 'Troops need a <b>land route through your own ground</b> to one of your towns. A regiment that is cut off gets a warning, then a 10-second countdown, and then it loses strength every second until the route is open again.<br><br>So keep your line joined up, and do not march deep into enemy land alone. The <b>Territory</b> layer shows who owns what.' },
@@ -200,8 +238,8 @@ function wodTutorialSteps() {
           done: t => wodTutorialWaveBeaten(t) && wodTutorialTown('red')?.owner === WOD_TUTORIAL_PLAYER },
         { id: 'final', title: 'Take Ironhold', worldTarget: () => wodTutorialTownFocus('iron'), radius: 2.8,
           enter: () => wodTutorialCenterCamera(at('iron')),
-          text: () => 'Last step: capture <b>Ironhold</b>, the enemy capital. When the enemy has no towns left, you win. Recruit more troops first if you need them.'
-              + wodTutorialStreetsHint('iron'),
+          text: () => ['<b>Last step: capture Ironhold, the enemy capital.</b> When the enemy has no towns left, you win. Recruit more troops first if you need them.',
+              wodTutorialStreetsHint('iron')].join(''),
           done: () => false },
     ];
 }
@@ -236,8 +274,9 @@ function wodTutorialTownFocus(k) {
 function wodTutorialStreetsHint(k) {
     const left = wodTutorialEnemyStreets(k).length;
     if(!left || left > 4 || !wodTutorialArmyAtTown(k)) return '';
-    return '<br><br><b>Almost there:</b> ' + (left === 1 ? 'one street is' : left + ' streets are')
-        + ' still the enemy\'s (circled). Move a regiment onto ' + (left === 1 ? 'it' : 'each of them') + '.';
+    return left === 1
+        ? '<br><br><b>Almost there:</b> one street is still the enemy\'s (circled). Move a regiment onto it.'
+        : '<br><br><b>Almost there:</b> ' + left + ' streets are still the enemy\'s (circled). Move a regiment onto each of them.';
 }
 /** The player's town nearest the middle of the screen (for "click one of your towns"). */
 function wodTutorialNearestOwnTown() {
@@ -258,7 +297,7 @@ function wodTutorialShowTerritory() {
     try { syncInGameLayerToolbar(); } catch(_) {}
 }
 function wodTutorialLayerButton(layer) {
-    return ['#btnLayer' + layer[0].toUpperCase() + layer.slice(1), '[data-wod-mtab="map"]'];
+    return ['#btnLayer' + layer[0].toUpperCase() + layer.slice(1), '#wodLayersToggle', '[data-wod-mtab="map"]'];
 }
 /** The production tab first, then the button inside it once the tab is open. */
 function wodTutorialProductionTarget(pane, buttonSel) {
@@ -304,6 +343,8 @@ function wodTutorialSetupBattle(t) {
     for(const [q, r] of [[6, 4], [8, 3]]) place('light', WOD_TUTORIAL_ENEMY, q, r);
     for(const [q, r] of [[18, -2], [20, 0], [18, 1]]) place('light', WOD_TUTORIAL_ENEMY, q, r);
     for(const c of gameData.cities) { c.hasFactory = false; c.hasHarbor = false; c.hasFarm = false; }
+    const enemyMine = wodTutorialSite('enemyMine');
+    if(enemyMine && !enemyMine.built) wodPlaceSiteBuilding(enemyMine, WOD_TUTORIAL_ENEMY, { prepaid: true });
     gameData.money = 9000;
     gameData.manpower = 9000;
     if(!gameData.aiMoneyByOwner) gameData.aiMoneyByOwner = {};
@@ -349,6 +390,7 @@ async function wodStartTutorial() {
     const vic = document.getElementById('setupVictoryMode');
     if(vic) vic.value = 'domination';
     wodTutorial = { steps: wodTutorialSteps(), index: -1, ready: false, startedAt: Date.now() };
+    if(typeof wodPlayStat === 'function') wodPlayStat('tutorial_start');
     wodTutorialBuildDom();
     gameData._launchingMission = true;
     startGame('ai', { mission: true });
@@ -390,7 +432,7 @@ function wodTutorialTick(t) {
 /** The pause menu (Esc) and the full-screen report panels cover the battle: the tutorial steps aside. */
 function wodTutorialCovered() {
     if(wodEscMenuOpen()) return true;
-    for(const id of ['statsMenu', 'citiesMenu'])
+    for(const id of ['statsMenu', 'citiesMenu', 'tradeMenu'])
         if(document.getElementById(id)?.classList.contains('hidden') === false) return true;
     return false;
 }
@@ -427,6 +469,7 @@ function wodTutorialFinish(t) {
     t.finished = true;
     wodTutorialSetPaused(false);
     const won = gameData.cities.some(c => c.owner === WOD_TUTORIAL_PLAYER) && !gameData.cities.some(c => c.owner === WOD_TUTORIAL_ENEMY);
+    if(won && typeof wodPlayStat === 'function') wodPlayStat('tutorial_done');
     if(won && wodProgress) {
         wodProgress.tutorial = { completed: true, at: Date.now() };
         try { scheduleSaveWodProgress(); } catch(_) {}
@@ -462,6 +505,7 @@ function wodTutorialMarkSkipped() {
 /** Skip tutorial (on its panel): leave the battle for the main menu, and don't offer the tutorial first again. */
 function wodTutorialSkip() {
     wodTutorialMarkSkipped();
+    if(typeof wodPlayStat === 'function') wodPlayStat('tutorial_skip');
     wodTutorialExit();
     wodRefreshMainMenuOrder();
 }
@@ -469,6 +513,7 @@ function wodTutorialSkip() {
 /** Skip the tutorial from Tutorial & help, before starting it. */
 function wodTutorialSkipFromMenu() {
     wodTutorialMarkSkipped();
+    if(typeof wodPlayStat === 'function') wodPlayStat('tutorial_skip');
     wodRefreshMainMenuOrder();
     hidePanels();
 }
@@ -592,6 +637,7 @@ function wodTutorialPlaceSpot(t, step) {
     if(!rect) {
         spot.classList.add('hidden');
         panel.classList.toggle('wod-tut-panel--bottom', false);
+        wodTutorialFitPanel(panel, false);
         return;
     }
     spot.classList.remove('hidden');
@@ -605,7 +651,24 @@ function wodTutorialPlaceSpot(t, step) {
     const centreY = rect.top + rect.height / 2;
     const bottom = centreY < window.innerHeight * 0.45;
     panel.classList.toggle('wod-tut-panel--bottom', bottom);
-    panel.style.bottom = bottom ? Math.round(wodTutorialBottomInset() + 12) + 'px' : '';
+    wodTutorialFitPanel(panel, bottom);
+}
+
+// The panel sits under the top bar (a phone's is taller) or just above the bars along the bottom, and never runs past
+// either: a long step scrolls inside it. The end card is centered by its own style.
+function wodTutorialFitPanel(panel, atBottom) {
+    if(panel.classList.contains('wod-tut-panel--end')) { panel.style.top = panel.style.bottom = panel.style.maxHeight = ''; return; }
+    let top = 0;
+    for(const sel of ['#inGameUI .wod-m-status', '#inGameUI .wod-hud-top']) {
+        const el = document.querySelector(sel);
+        const r = el && el.getBoundingClientRect();
+        if(r && r.width > 2 && r.height > 2 && r.top < window.innerHeight * 0.3) top = Math.max(top, r.bottom);
+    }
+    top = Math.round(top + 8);
+    const bottom = Math.round(wodTutorialBottomInset() + 12);
+    panel.style.top = atBottom ? '' : top + 'px';
+    panel.style.bottom = atBottom ? bottom + 'px' : '';
+    panel.style.maxHeight = Math.max(140, window.innerHeight - top - bottom) + 'px';
 }
 
 // ---------- menu ----------

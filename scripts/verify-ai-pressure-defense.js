@@ -6,7 +6,10 @@ const server=http.createServer((req,res)=>{const f=path.resolve(ROOT,'.'+(req.ur
 await page.goto('http://127.0.0.1:'+server.address().port+'/?autostart=1');await page.waitForFunction(()=>gameState==='PLAYING'&&gameData._matchReadyForEndChecks);
 await page.evaluate(()=>{
  setGameSpeed(0,true);cancelAnimationFrame(animationFrameId);wodDismissChangelogPopup();
- window.world=()=>{wodPrepareForNewMatch({keepLiveMap:true});WOD.makeBlankMap(36);gameState='PLAYING';gameData.menuAttractMode=false;gameData.mp={enabled:false};gameData._campaignRun=null;gameData._matchReadyForEndChecks=false;gameData.fogOfWar=false;gameData.entities=[];gameData.nextUnitId=1;gameData.cities=[];gameData.forts=[];gameData.hospitals=[];gameData.bridges=[];gameData.constructionJobs=[];gameData.alliances=[];gameData.aiTaskForces={};gameData.aiBattlePlans={};gameData.aiCommanderProfiles={2:'balanced'};gameData._aiEconomyClock=0;gameData.aiTimer=gameData.aiStrategyTimer=gameData.convoyTimer=gameData._transportAiTimer=-1e6;gameData.aiMoneyByOwner={2:0};gameData.aiManpowerByOwner={2:100000};gameData.money=gameData.manpower=100000;gameData._aiFrontOffensives={};gameData._aiFrontOffensiveChecks={};gameData._aiDefenseByOwner={};gameData._aiCombatContexts={};for(const h of gameData.hexList){h.type='grass';h.owner=h.q<=0?2:1;h.cityId=null;}};
+ window.world=()=>{wodPrepareForNewMatch({keepLiveMap:true});WOD.makeBlankMap(36);gameState='PLAYING';gameData.menuAttractMode=false;gameData.mp={enabled:false};gameData._campaignRun=null;gameData._matchReadyForEndChecks=false;gameData.fogOfWar=false;gameData.entities=[];gameData.nextUnitId=1;gameData.cities=[];gameData.forts=[];gameData.hospitals=[];gameData.bridges=[];gameData.constructionJobs=[];gameData.alliances=[];gameData.aiTaskForces={};gameData.aiBattlePlans={};gameData.aiCommanderProfiles={2:'balanced'};gameData._aiEconomyClock=0;gameData.aiTimer=gameData.aiStrategyTimer=gameData.convoyTimer=gameData._transportAiTimer=-1e6;gameData.aiMoneyByOwner={2:0};gameData.aiManpowerByOwner={2:100000};gameData.money=gameData.manpower=100000;gameData._aiFrontOffensives={};gameData._aiFrontOffensiveChecks={};gameData._aiDefenseByOwner={};gameData._aiCombatContexts={};for(const h of gameData.hexList){h.type='grass';h.owner=h.q<=0?2:1;h.cityId=null;}
+  // 2026-12-08: these scenarios are staged mid-match. The field command's once-a-match opening rush (wodOpsOpening,
+  // js/ai/field-command.js: a regiment from every free town on the first economy pulse) would take the towns first.
+  wodOpsState(2,wodAiOperationTime()).opened=true;};
  window.h=(q,r=0)=>gameData.hexes[q+','+r];window.unit=(q,r=0,type='light',owner=2)=>{const p=h(q,r),u=createUnitAt(type,p.x,p.y,owner,{startSpawn:true});u.isGeneral=false;u.x=u._drawX=p.x;u.y=u._drawY=p.y;return u;};
  window.town=(q,r,owner,id)=>{const p=h(q,r);p.type='urban';p.cityId=id;p.owner=owner;const c={id,name:id,q,r,x:p.x,y:p.y,owner,hp:1000,maxHp:1000};gameData.cities.push(c);return c;};
  window.refresh=()=>{gameData.unitSpatialGrid=buildUnitSpatialGrid();gameData._citySupplyCache=null;gameData._aiArrivalCache=null;gameData._aiCombatContexts={};gameData._aiLocalSituation=new WeakMap();wodInvalidateAiFrontlineHexCache();};
@@ -29,7 +32,11 @@ results.twoTowns=await page.evaluate(()=>{
  return{both:counters.length===2,sizes:counters.map(j=>j.members.length),guards:guards.every(u=>!d.unitJob[u.uid]),unique:counters.flatMap(j=>j.members).length===new Set(counters.flatMap(j=>j.members)).size};
 });
 results.recruitment=await page.evaluate(()=>{
- const {army,guard,home,p}=setup(8);home.hasFactory=true;gameData.aiMoneyByOwner[2]=getUnitCost('light').money*1.2;gameData.aiManpowerByOwner[2]=100000;refresh();
+ // 2026-12-08: a starting town without its factory and granary saves for them first (the opening build order, wodAiEstablishEconomy); this check is about recruitment, so the town is built up.
+ // 2026-12-08: since 2026-11-07 an army of nine is no longer short by itself (wodAiProcurementReserve: urgent means a missing guard, a
+ // line deficit, under four ready land units, or a town at risk with under six); six of the eight attackers are battered here, so infantry
+ // is still urgent and must come before saving for a motorised regiment.
+ const {army,guard,home,p}=setup(8);home.hasFactory=home.hasFarm=true;for(const u of army.slice(0,6)){u.hp=u.maxHp*.4;u.manpower=(u.maxManpower||1000)*.4;}gameData.aiMoneyByOwner[2]=getUnitCost('light').money*1.2;gameData.aiManpowerByOwner[2]=100000;refresh();
  wodRunAiSpawnBurstForOwner('2',{2:[home]},{2:1000},{2:0});
  return{queued:gameData.constructionJobs.some(j=>j.mode==='light'),reservation:gameData._aiEconomyPlans?.[2]?.reservation?.type||null};
 });

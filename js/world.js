@@ -27,15 +27,27 @@ function canUnitEnterHex(unit, hex) {
             if (!wodIsOpenWaterHex(hex)) return false;
             return true;
         }
-        if (isBridgeHex(hex)) return true;
-        if (!isClaimableLand(hex) || hex.type === 'mountain') return false;
-        return hex.owner === 0 || wodIsFriendlyOwner(hex.owner, unit.owner);
+        return wodConvoyLandHexOk(unit, hex);
     }
     // Light / heavy: mountains blocked; may enter open water when explicitly ordered.
     if (hex.type === 'mountain' && !wodCanClimb(unit)) return false;
     if (isBridgeHex(hex)) return true;
     if (isWaterHex(hex)) return true;
     return isClaimableLand(hex);
+}
+/** Land a convoy may use: its own side's, an ally's or nobody's, and bridges. A convoy road being planned
+ *  (convoyPlan 'own', js/resources.js wodPlanConvoyRoad) keeps to its owner's own land. Only the planning asks: a convoy
+ *  on its way keeps to its road whoever holds the land by then. convoyPlan 'any' (a taken convoy, or one whose town
+ *  fell, with no way to a town of its owner through friendly or open land: rerouteConvoyAfterOwnerChange) crosses
+ *  anyone's land. */
+function wodConvoyLandHexOk(unit, hex) {
+    // ('safe', a paid re-route: its own land only, and the search keeps clear of the front, js/movement.js)
+    const plan = unit.convoyPlan, own = plan === 'own' || plan === 'safe';
+    if(isBridgeHex(hex)) return !own || !wodIsHostileOwner(hex.owner, unit.owner);
+    if(!isClaimableLand(hex) || hex.type === 'mountain') return false;
+    if(own) return hex.owner === unit.owner;
+    if(plan === 'any') return true;
+    return hex.owner === 0 || wodIsFriendlyOwner(hex.owner, unit.owner);
 }
 /** Tiles land armies may use in A* — land + bridge; open water only when allowOpenWater. */
 function wodHexWalkableForLandPath(unit, hex, allowOpenWater) {
@@ -46,11 +58,7 @@ function wodHexWalkableForLandPath(unit, hex, allowOpenWater) {
         return isWaterHex(hex) || isClaimableLand(hex);
     }
     if(unit.type === 'convoy' && unit.convoySeaRoute) return wodIsOpenWaterHex(hex);
-    if(unit.type === 'convoy') {
-        if(isBridgeHex(hex)) return true;
-        if(!isClaimableLand(hex) || hex.type === 'mountain') return false;
-        return hex.owner === 0 || wodIsFriendlyOwner(hex.owner, unit.owner);
-    }
+    if(unit.type === 'convoy') return wodConvoyLandHexOk(unit, hex);
     if(hex.type === 'mountain' && !wodCanClimb(unit)) return false;
     if(isBridgeHex(hex)) return true;
     if(isWaterHex(hex)) {
@@ -332,11 +340,11 @@ function wodExecuteCityCapture(city, newOwner) {
     }
     if(city.hasHarbor && Math.random() < 0.5) {
         city.hasHarbor = false;
-        destroyed.push('harbor');
+        destroyed.push('admiralty');
     }
     if(city.hasFarm && Math.random() < 0.45) {
         city.hasFarm = false;
-        destroyed.push('farm');
+        destroyed.push('granary');
     }
     let cityHex = wodHexAt(city.q,city.r);
     if(cityHex) setHexOwner(cityHex, newOwner);
@@ -357,7 +365,7 @@ function wodExecuteCityCapture(city, newOwner) {
         let label = city.name || 'Town';
         let uniq = [];
         for(let d of destroyed) if(uniq.indexOf(d) < 0) uniq.push(d);
-        showNotification(label + ': ' + uniq.join(', ') + ' destroyed!');
+        showNotification(label + ': ' + uniq.join(', ') + ' destroyed!', 'warning', { at: city });
     }
     wodMarkTerrainPoliticalDirty();
     wodFillUnownedPoliticalHexes(3);
@@ -389,12 +397,15 @@ function wodSyncFortCapturesAfterTerritory() {
             list.splice(i,1);wodEmitStructureDestruction(building,kind);
         }
     }
+    // (a mine, lumber camp or farm goes the same way; its deposit stays: js/resources.js)
+    wodSyncResourceSiteCaptures();
     gameData._structureCaptureDirty=false;
 }
 function wodDrawStructureDestruction(ctx,f) {
     const t=1-f.life/f.maxLife,s=f.structure,fade=Math.max(0,1-t*2.1);
     ctx.save();ctx.globalAlpha=fade;
     if(f.structureKind==='hospital')wodDrawHospital(ctx,s);
+    else if(f.structureKind==='site')wodDrawResourceSite(ctx,s,{built:s.built,ghost:true});
     else drawFortSticker(ctx,s,wodFactionColor(s.owner),false,null,wodGetRenderPeriod());
     ctx.globalAlpha=1;ctx.translate(f.x,f.y);
     // Short hot flash over the actual building, followed by debris and dust.
@@ -403,6 +414,98 @@ function wodDrawStructureDestruction(ctx,f) {
         ctx.globalAlpha=Math.max(0,(1-t)*.56);ctx.fillStyle=i%3?'#5e5d54':'#b1a389';ctx.beginPath();ctx.arc(x,y,4+t*(7+i%4),0,Math.PI*2);ctx.fill();
         if(t<.65){ctx.globalAlpha=(1-t/.65)*.85;ctx.fillStyle=i%2?'#ebaf57':'#726451';ctx.save();ctx.translate(Math.cos(a)*r*1.5,Math.sin(a)*r*1.5+t*t*22);ctx.rotate(a+t*3);ctx.fillRect(-2,-2,4,3);ctx.restore();}
     }ctx.restore();
+}
+// A destroyed unit falls where it stood: its counter flashes, tips over and fades in a puff of smoke (dust before
+// gunpowder). Until 2026-12-10 it simply stopped being drawn, and players saw their units vanish in the middle of a
+// fight. Visual only. The host sends the falls to guests and replays keep them (unitFalls, js/multiplayer.js).
+const WOD_UNIT_FALL_SECONDS = 1.6;
+function wodEmitUnitFall(unit, eventId, life, x, y) {
+    if(!unit || unit._disbanded || unit.uid == null) return;
+    // (a convoy that arrived, or gave up on a road that is gone, was not destroyed)
+    if(unit.type === 'convoy' && (unit._convoyDelivered || !(unit.lastAttackerOwner > 0))) return;
+    const id = eventId || 'fall-' + unit.uid;
+    if(gameData._unitFallMap !== gameData.hexes) { gameData._unitFallMap = gameData.hexes; gameData._unitFallSeen = new Set(); }
+    if(gameData._unitFallSeen.has(id)) return;
+    gameData._unitFallSeen.add(id);
+    if(gameData._unitFallSeen.size > 256) gameData._unitFallSeen.delete(gameData._unitFallSeen.values().next().value);
+    const atX = Number.isFinite(x) ? x : (unit._drawX != null ? unit._drawX : unit.x), atY = Number.isFinite(y) ? y : (unit._drawY != null ? unit._drawY : unit.y);
+    // (one of yours: a banner says so, js/ui.js)
+    if(typeof wodNoteUnitLost === 'function') wodNoteUnitLost(unit, atX, atY);
+    if(!gameData._combatFx) gameData._combatFx = [];
+    if(gameData._combatFx.length >= WOD_COMBAT_FX_CAP && !wodCombatFxMakeRoom()) {
+        const i = gameData._combatFx.findIndex(f => f.kind === 'tracer');
+        if(i < 0) return;
+        if(!gameData._combatFxPool) gameData._combatFxPool = [];
+        gameData._combatFxPool.push(gameData._combatFx.splice(i, 1)[0]);
+    }
+    const fx = wodCombatFxTake();
+    // (the seed from the unit's number: the effect counter seeds the other effects, and the scatter of their smoke stays as it was)
+    let seed = 0; for(const ch of String(unit.uid)) seed = (seed * 31 + ch.charCodeAt(0)) & 0xffff;
+    fx.kind = 'fall'; fx.eventId = id; fx.unit = unit; fx.seed = seed; fx.ur = unit.radius || 10;
+    fx.x = atX; fx.y = atY;
+    fx.life = life > 0 ? Math.min(life, WOD_UNIT_FALL_SECONDS) : WOD_UNIT_FALL_SECONDS; fx.maxLife = WOD_UNIT_FALL_SECONDS;
+    fx.period = gameData._combatFxPeriod || wodGetRenderPeriod();
+    if(!wodCombatFxPush(fx)) gameData._combatFxPool.push(fx);
+}
+/** The few fields a guest or a replay needs to draw a fall (wodEmitUnitFall). */
+function wodUnitFallForNet(f) {
+    const u = f.unit;
+    return { eventId: f.eventId, x: Math.round(f.x * 10) / 10, y: Math.round(f.y * 10) / 10, life: Math.round(f.life * 100) / 100,
+        unit: { uid: u.uid, type: u.type, owner: u.owner, name: u.name, isGeneral: !!u.isGeneral, radius: u.radius, hp: 0, maxHp: u.maxHp,
+            manpower: 0, maxManpower: u.maxManpower, tanks: 0, maxTanks: u.maxTanks, xp: u.xp || 0, veteran: !!u.veteran,
+            convoyCargo: u.convoyCargo || undefined, convoySeaRoute: !!u.convoySeaRoute, lastAttackerOwner: u.lastAttackerOwner || 0 } };
+}
+function wodApplyUnitFalls(list) {
+    if(!Array.isArray(list)) return;
+    for(const e of list) if(e && e.unit && e.eventId) wodEmitUnitFall(Object.assign(wodBlankUnit(), e.unit), e.eventId, e.life, e.x, e.y);
+}
+function wodDrawUnitFall(ctx, f, gfxLite) {
+    const u = f.unit;
+    if(!u) return false;
+    // (an enemy that falls out of your sight falls unseen)
+    if(wodFogActive() && !wodIsFriendlyOwner(u.owner, wodLocalPlayerOwner()) && !wodFogHexVisible(getNearestHexToPoint(f.x, f.y))) return false;
+    const t = Math.min(1, Math.max(0, 1 - f.life / f.maxLife)), ur = f.ur || 10;
+    const fire = f.period === 'modern' || f.period === 'napoleonic' || !WOD_PERIOD_IDS.includes(f.period);
+    const side = f.seed & 1 ? 1 : -1;
+    ctx.save();
+    ctx.translate(f.x, f.y);
+    // smoke (dust) billowing up from behind it, drawn first so the counter stays clean
+    const puffs = gfxLite ? 3 : 5;
+    for(let i = 0; i < puffs; i++) {
+        const k = Math.max(0, t - 0.06 - i * 0.04) / 0.9;
+        if(k <= 0 || k >= 1) continue;
+        const a = -Math.PI / 2 + (wodFxRand(f.seed, i) - 0.5) * 2.2, d = ur * (0.5 + 1.3 * Math.sqrt(k));
+        const px = Math.cos(a) * d + side * ur * 0.2 * k, py = Math.sin(a) * d * 0.8 - k * ur * (fire ? 1.6 : 0.7), r = ur * (0.45 + k * (fire ? 0.95 : 0.65));
+        ctx.globalAlpha = (1 - k) * (fire ? 0.58 : 0.48) * Math.min(1, k / 0.1);
+        ctx.fillStyle = fire ? (i % 2 ? '#5d5a52' : '#8a857a') : (i % 2 ? 'rgb(176,156,118)' : 'rgb(146,130,100)');
+        ctx.beginPath(); ctx.arc(px, py, r, 0, Math.PI * 2); ctx.fill();
+    }
+    // the counter tips over to one side, sinks, darkens and fades
+    const fade = t < 0.2 ? 1 : Math.max(0, 1 - (t - 0.2) / 0.6);
+    if(fade > 0) {
+        const tip = Math.min(1, t / 0.6), s = 1 - 0.2 * tip;
+        ctx.save();
+        ctx.translate(side * ur * 0.3 * tip, ur * 0.4 * tip * tip);
+        ctx.rotate(side * 0.55 * tip * tip);
+        ctx.scale(s, s);
+        // (the tracers drawn before it leave their own alpha set)
+        ctx.globalAlpha = fade;
+        const dark = Math.min(1, t / 0.3);
+        if(dark > 0) ctx.filter = 'brightness(' + (1 - 0.5 * dark).toFixed(2) + ') grayscale(' + (0.7 * dark).toFixed(2) + ')';
+        wodDrawUnitBody(ctx, u, ur, wodFactionColor(u.owner));
+        ctx.restore();
+    }
+    // a bright flash over it as it is struck down (a burst of dust before gunpowder)
+    if(t < 0.2) {
+        const k = t / 0.2, r = ur * (1.3 + 1.2 * k), g = ctx.createRadialGradient(0, 0, 1, 0, 0, r);
+        if(fire) { g.addColorStop(0, 'rgba(255,250,225,0.95)'); g.addColorStop(0.4, 'rgba(255,190,90,0.7)'); g.addColorStop(1, 'rgba(230,110,40,0)'); }
+        else { g.addColorStop(0, 'rgba(240,228,198,0.85)'); g.addColorStop(0.5, 'rgba(200,178,134,0.55)'); g.addColorStop(1, 'rgba(160,140,104,0)'); }
+        ctx.globalAlpha = 1 - k * k;
+        ctx.fillStyle = g;
+        ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.restore();
+    return true;
 }
 function wodEvaluateAllCityCaptures() {
     for(let city of gameData.cities) {
@@ -1297,7 +1400,7 @@ function wodGuestCombatFx(dt) {
     for(const u of ents) {
         if(!u || u.hp <= 0 || u.type === 'convoy' || u.combatTargetUid == null || (u.activeCombatVisual || 0) < .25) { if(u) u._guestShotTimer = null; continue; }
         const t = byUid.get(u.combatTargetUid);
-        if(!t || Math.hypot(t.x - u.x, t.y - u.y) > (u.range || 50) * wodGeneralStatMultiplier(u) * 1.5 + (gameData.hexRadius || 20)) continue;
+        if(!t || Math.hypot(t.x - u.x, t.y - u.y) > (u.range || 50) * 1.5 + (gameData.hexRadius || 20)) continue;
         const interval = wodCombatShotVisualInterval(u);
         if(u._guestShotTimer == null) u._guestShotTimer = wodCombatShotFirstTimer(u, interval);
         u._guestShotTimer += dt;
@@ -1385,7 +1488,7 @@ let wodDioFxOpts = null;
 function wodDioramaFxOptions(ctx, gfxLite) {
     // (kept on the page, not in gameData: it holds a function, and saved games write gameData out)
     const o = wodDioFxOpts || (wodDioFxOpts = { lite: false, volley: WOD_VOLLEY_KIND, hit: WOD_MELEE_HIT, wind: WOD_SMOKE_WIND,
-        building: (c, s, kind) => { if(kind === 'hospital') wodDrawHospital(c, s); else drawFortSticker(c, s, wodFactionColor(s.owner), false, null, wodGetRenderPeriod()); } });
+        building: (c, s, kind) => { if(kind === 'hospital') wodDrawHospital(c, s); else if(kind === 'site') wodDrawResourceSite(c, s, { built: s.built, ghost: true }); else drawFortSticker(c, s, wodFactionColor(s.owner), false, null, wodGetRenderPeriod()); } });
     o.lite = !!gfxLite;
     return o;
 }
@@ -1404,6 +1507,10 @@ function wodDrawCombatFx(ctx, camL, camR, camT, camB, culPad, gfxLite, wodCull) 
         let f = fx[i];
         if(f.kind==='structure'){if(!wodCull||f.x>=camL-pad&&f.x<=camR+pad&&f.y>=camT-pad&&f.y<=camB+pad){if(dio)WodDiorama.fx(ctx,f,dio);else wodDrawStructureDestruction(ctx,f);}continue;}
         if(gameData.layers.units===false) continue;
+        if(f.kind === 'fall') {
+            if(!wodCull || f.x >= camL - pad && f.x <= camR + pad && f.y >= camT - pad && f.y <= camB + pad) { if(wodDrawUnitFall(ctx, f, gfxLite)) drawN++; }
+            continue;
+        }
         if(f.kind !== 'tracer') {
             if(wodCull && (f.x < camL - pad || f.x > camR + pad || f.y < camT - pad || f.y > camB + pad)) continue;
             if(dio ? WodDiorama.fx(ctx, f, dio) : wodDrawEraCombatFx(ctx, f, gfxLite)) drawN++;
@@ -1482,8 +1589,8 @@ function getUnitUpkeep(unit) {
     if(unit.type === 'convoy') return 0;
     if(unit.type === 'supply')return .65;
     if(unit.type === 'transport')return .6+(unit.cargo?getUnitUpkeep(unit.cargo):0);
-    if(unit.type === 'heavy') return 4.0;
-    if(wodIsNavalUnit(unit)) return 1.5;
+    if(unit.type === 'heavy') return WOD_UPKEEP_HEAVY;
+    if(wodIsNavalUnit(unit)) return WOD_UPKEEP_SHIP;
     return 0.45;
 }
 // Both counters include passengers aboard transports (unit.cargo), counted right after their transport.
@@ -1826,7 +1933,7 @@ function openCampaignBattleSummary(outcomeKind, headline, reasonLine) {
     // (a campaign battle goes back to the war map: dismissCampaignSummaryToMenu, js/game.js)
     const menuBtn=document.getElementById('wodSummaryMenuBtn');
     if(menuBtn)menuBtn.textContent=gameData._wodReturnToCampaign?'Return to war map':'Return to main menu';
-    document.querySelector('.wod-toast-note')?.remove?.();
+    if(typeof wodClearBanners==='function')wodClearBanners();
     overlay.classList.remove('hidden');
     wodSyncSpectatorUi();
     wodPrewarmMenuBattleForSummary();
@@ -1891,6 +1998,7 @@ function getCityUrbanTerrainHexes(city) {
 /** True when the town hex / urban footprint sits in an encircled pocket. */
 function isCityEncircledForProduction(city) {
     if(!city || !city.id) return false;
+    if(city.isDock) { const dh = wodHexAt(city.q, city.r); return !!(dh && wodGetHexEncirclementState(dh)); }
     let ch = wodHexAt(city.q,city.r);
     if(ch && wodGetHexEncirclementState(ch)) return true;
     let urban = getCityUrbanTerrainHexes(city);
@@ -1906,12 +2014,14 @@ function wodShipEngagesTown(ship,city,urban=getCityUrbanTerrainHexes(city),keys=
     const inside=u=>{if(!u||!(u.hp>0)||!wodIsHostileOwner(u.owner,ship.owner)||!urban.length)return false;
         const n=getNearestHexToPoint(u.x,u.y);if(!n)return false;const k=getHexKey(n);return keys?keys.has(k):urban.some(h=>h&&getHexKey(h)===k);};
     const target=gameData.entities.find(u=>u.uid===ship.combatTargetUid)||ship._combatEngaged&&ship._combatEnemy;
-    if(ship.damage>0&&inside(target)&&Math.hypot(ship.x-target.x,ship.y-target.y)<=(ship.range||0)*wodGeneralStatMultiplier(ship))return true;
+    if(ship.damage>0&&inside(target)&&Math.hypot(ship.x-target.x,ship.y-target.y)<=(ship.range||0))return true;
     const uid=ship.uid;
-    return gameData.entities.some(u=>u.combatTargetUid===uid&&u.damage>0&&inside(u)&&Math.hypot(ship.x-u.x,ship.y-u.y)<=(u.range||0)*wodGeneralStatMultiplier(u));
+    return gameData.entities.some(u=>u.combatTargetUid===uid&&u.damage>0&&inside(u)&&Math.hypot(ship.x-u.x,ship.y-u.y)<=(u.range||0));
 }
 function isCitySiegeBlockedForProduction(city) {
     if(!city || !city.id) return false;
+    // (a dock: js/trade.js)
+    if(city.isDock) return wodDockProductionBlocked(city);
     if(isCityEncircledForProduction(city)) return true;
     const key=`${city.q},${city.r}`;
     if(gameData.cityCombatBlockForProd?.has(key)||gameData._cityCombatStagingKeys?.has(key))return true;
@@ -1973,6 +2083,17 @@ function cityHasWaterNeighbor(city) {
 function convoyCityKey(city) {
     return city && city.id != null ? String(city.id) : `${city.q},${city.r}`;
 }
+/** The first town with this convoy key (as gameData.cities.find would give), from a map made once a step: every convoy
+ *  looks up its destination each step. */
+function wodCityByConvoyKey(key) {
+    const list = gameData.cities || [], tick = gameData._wodSimTick | 0;
+    let m = gameData._convoyCityKeyCache;
+    if(!m || m.list !== list || m.n !== list.length || m.tick !== tick) {
+        m = gameData._convoyCityKeyCache = { list, n: list.length, tick, map: new Map() };
+        for(const c of list) { const k = convoyCityKey(c); if(!m.map.has(k)) m.map.set(k, c); }
+    }
+    return m.map.get(key);
+}
 function findCityNearPointForOwner(x, y, owner) {
     let best = null;
     let bestD = Infinity;
@@ -2015,17 +2136,17 @@ function wodTradeSeaDockPair(from,to,owner) {
         const dest=resolveTradeConvoyPathHex(probe,to);if(dest)return{from:h,to:dest};
     }return null;
 }
-function cityCurrentlyHasOutboundConvoy(city, seaRoute) {
-    let k = convoyCityKey(city);
-    let wantSea = !!seaRoute;
-    return gameData.entities.some(e => e.type === 'convoy' && e.hp > 0 && e.convoyFromKey === k && !!e.convoySeaRoute === wantSea);
-}
 /** After capture/interception, resume trade toward another friendly city when possible. */
 function rerouteConvoyAfterOwnerChange(convoy, avoidCityKeyOpt) {
-    const pool=gameData.cities.filter(c=>c.owner===convoy.owner&&(!convoy.convoySeaRoute||c.hasHarbor));
+    // (at sea it heads for its owner's nearest dock, on land for the nearest town; it is off its trade route now)
+    const pool=convoy.convoySeaRoute?(gameData.docks||[]).filter(d=>d.owner===convoy.owner):gameData.cities.filter(c=>c.owner===convoy.owner);
+    convoy.convoyRoute=null;
     pool.sort((a,b)=>Number(convoyCityKey(a)===avoidCityKeyOpt)-Number(convoyCityKey(b)===avoidCityKeyOpt)||
         wodAiDist2(a.x,a.y,convoy.x,convoy.y)-wodAiDist2(b.x,b.y,convoy.x,convoy.y));
     for(const city of pool)if(initConvoyRoute(convoy,city))return true;
+    // (taken deep in the other side's land, no town of its new owner can be reached through friendly or open land: it
+    // takes the quickest way across anyone's land to the nearest town instead of waiting there for good)
+    if(!convoy.convoySeaRoute)for(const city of pool)if(initConvoyRoute(convoy,city,null,null,'any'))return true;
     convoy.target=convoy.path=convoy.orderTarget=null;convoy.convoyToKey=null;
     convoy._convoyRetryAt=(gameData._aiEconomyClock||0)+3;return false;
 }

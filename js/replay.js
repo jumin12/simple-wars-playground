@@ -140,10 +140,12 @@ function wodReplayFrame(rec) {
         entities: units,
         cities: gameData.cities.map(c => ({ q: c.q, r: c.r, owner: c.owner, hasFactory: !!c.hasFactory, hasHarbor: !!c.hasHarbor, hasFarm: !!c.hasFarm, hp: c.hp != null ? Math.round(c.hp) : undefined })),
         hospitals: (gameData.hospitals || []).map(h => ({ ...h })),
+        resourceSites: (gameData.resourceSites || []).map(x => ({ id: x.id, kind: x.kind, q: x.q, r: x.r, x: x.x, y: x.y, built: x.built | 0 })),
         forts: (gameData.forts || []).map(x => ({ id: x.id, owner: x.owner, q: x.q, r: x.r, x: x.x, y: x.y })),
         bridges: (gameData.bridges || []).map(wodStripBridgeForNet).filter(Boolean),
         constructionJobs: (gameData.constructionJobs || []).map(j => ({ ...j })),
         structureDestructions: (gameData._combatFx || []).filter(x => x.kind === 'structure').map(x => ({ eventId: x.eventId, kind: x.structureKind, structure: x.structure, life: x.life })),
+        unitFalls: (gameData._combatFx || []).filter(x => x.kind === 'fall' && x.unit).map(wodUnitFallForNet),
         killsByOwner: { ...(gameData.killsByOwner || {}) }, casualtiesByOwner: { ...(gameData.casualtiesByOwner || {}) }
     };
     if(gameData.encircledHexes && gameData.encircledHexes.size) f.s.encircledKeys = [...gameData.encircledHexes];
@@ -246,7 +248,7 @@ window.addEventListener('wod-mp-Registered', () => setTimeout(wodBattleLogSendTo
 function wodReplayFrameTime(line) { const m = /^\{"t":([\d.]+)/.exec(line); return m ? +m[1] : 0; }
 /** Opens a replay from the battle log (on the menu, outside any lobby). */
 async function wodReplayOpen(id) {
-    if(gameState !== 'MENU') { showNotification('Replays play from the main menu.'); return; }
+    if(gameState !== 'MENU') { showNotification('Open replays from the main menu.'); return; }
     if(typeof WodMultiplayer !== 'undefined' && WodMultiplayer.api && WodMultiplayer.api.code) { showNotification('Leave the lobby to watch a replay.'); return; }
     if(wodReplay.play) return;
     let rec;
@@ -341,7 +343,7 @@ function wodReplayApplyFrame(play, j, seek) {
         if(f.k) { let p = 0; for(let r = 0; r < f.k.length; r += 2) for(let c = 0; c < f.k[r + 1]; c++, p++) if(list[p] && (list[p].owner | 0) !== f.k[r]) setHexOwner(list[p], f.k[r]); }
         if(f.o) for(let r = 0; r < f.o.length; r += 2) { const h = list[f.o[r]]; if(h) setHexOwner(h, f.o[r + 1]); }
     }
-    if(seek) f.s.structureDestructions = [];
+    if(seek) { f.s.structureDestructions = []; f.s.unitFalls = []; }
     wodMpApplySnapPayload(f.s);
     // (units glide over the real time to the next frame: the snapshot gap the watcher's view uses)
     const nextT = play.times[j + 1];

@@ -904,7 +904,7 @@ MISSIONS.push(function m04() {
         version: 1, title: 'Isle Campaign', victoryMode: 'domination',
         events: [
           ev('m4_brief', 'Briefing', { type: 'timer', seconds: 1 },
-            { title: 'Isle Campaign', body: 'Three enemy-held isles ring your anchorage. Marines can swim between shores, and your harbor can build more ships. Hop isle to isle — and watch for their raider.', style: 'briefing', kicker: 'Mission 4' }),
+            { title: 'Isle Campaign', body: 'Three enemy-held isles ring your anchorage. Marines can swim between shores, and your docks can train more ships. Hop from isle to isle, and watch for their raider.', style: 'briefing', kicker: 'Mission 4' }),
           ev('m4_navy', 'Enemy flotilla', { type: 'timer', seconds: 280 },
             { title: 'Enemy flotilla sighted', body: 'An enemy flotilla has slipped anchor to contest the sea lanes.', style: 'alert' },
             [{ owner: 2, type: 'ship', count: 2, anchor: 'faction_city', cityOwner: 2 }]),

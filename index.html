@@ -8,17 +8,17 @@
     <link rel="icon" type="image/png" href="branding/favicon-32.png" sizes="32x32">
     <link rel="icon" type="image/png" href="branding/favicon-192.png" sizes="192x192">
     <link rel="apple-touch-icon" href="branding/favicon-192.png">
-    <link rel="stylesheet" href="css/game.css?v=74c25080e8">
-    <link rel="stylesheet" href="css/tutorial.css?v=2e77073d01">
+    <link rel="stylesheet" href="css/game.css?v=dfdd511a51">
+    <link rel="stylesheet" href="css/tutorial.css?v=6caf28b53f">
     <link rel="stylesheet" href="css/mp-chat.css?v=956505d769">
-    <link rel="stylesheet" href="css/profile.css?v=2827c45526">
-    <link rel="stylesheet" href="css/keybinds.css?v=5a8b6d7628">
-    <link rel="stylesheet" href="css/map-library.css?v=9cbf829198">
-    <link rel="stylesheet" href="css/clans.css?v=abceae4b6c">
-    <link rel="stylesheet" href="css/admin.css?v=ab90c8ae54">
+    <link rel="stylesheet" href="css/profile.css?v=2e6946471f">
+    <link rel="stylesheet" href="css/keybinds.css?v=4a32d028e3">
+    <link rel="stylesheet" href="css/map-library.css?v=7c1b1180d9">
+    <link rel="stylesheet" href="css/clans.css?v=523ea9670c">
+    <link rel="stylesheet" href="css/admin.css?v=3f96289b57">
     <link rel="stylesheet" href="css/saves.css?v=75b8b98e34">
 <link rel="stylesheet" href="commerce-shop.css?v=778f1f8dcd">
-    <link rel="stylesheet" href="campaign-ui.css?v=251b7a8796">
+    <link rel="stylesheet" href="campaign-ui.css?v=93eb7d26bc">
 </head>
 <body>
 
@@ -135,7 +135,7 @@
                     <div class="wod-camp-titleblock">
                         <p class="wod-camp-kicker">Campaign</p>
                         <h2>The Ashen Front</h2>
-                        <p class="wod-map-lib-sub" id="wodCampSubtitle">The Remnant’s last war against the Iron Concord. One army carries the cause — every wound and loss sticks.</p>
+                        <p class="wod-map-lib-sub" id="wodCampSubtitle">The Remnant’s last war against the Iron Concord. You fight it with one army, and every wound and loss carries over.</p>
                     </div>
                     <div class="wod-camp-status" id="wodCampStatus"></div>
                 </div>
@@ -154,7 +154,7 @@
                             </div>
                             <div class="setup-row">
                                 <label for="wodCampSetDifficulty">AI difficulty</label>
-                                <select id="wodCampSetDifficulty" title="The one AI difficulty for the whole game: skirmish, missions and the campaign. How strong the computer plays. Easy and Normal get the same money and manpower as you; Hard gets 10% more and Brutal 25% more from their towns. No level sees through fog.">
+                                <select id="wodCampSetDifficulty" title="How strong the computer plays. One setting covers skirmish, missions and the campaign. Easy and Normal get the same money and manpower as you; Hard gets 10% more and Brutal 25% more from their towns. No level sees through fog.">
                                     <option value="easy">Easy</option>
                                     <option value="normal" selected>Normal</option>
                                     <option value="hard">Hard · +10% income &amp; manpower</option>
@@ -175,7 +175,7 @@
                         <div class="wod-camp-side-active" id="wodCampSideActive">
                             <div class="setup-row" id="wodCampActiveDifficultyRow">
                                 <label for="wodCampActiveDifficulty">AI difficulty</label>
-                                <select id="wodCampActiveDifficulty" title="The one AI difficulty for the whole game: skirmish, missions and the campaign. A change applies from the next battle. How strong the computer plays. Easy and Normal get the same money and manpower as you; Hard gets 10% more and Brutal 25% more from their towns. No level sees through fog.">
+                                <select id="wodCampActiveDifficulty" title="How strong the computer plays. One setting covers skirmish, missions and the campaign. A change applies from the next battle. Easy and Normal get the same money and manpower as you; Hard gets 10% more and Brutal 25% more from their towns. No level sees through fog.">
                                     <option value="easy">Easy</option>
                                     <option value="normal" selected>Normal</option>
                                     <option value="hard">Hard · +10% income &amp; manpower</option>
@@ -329,7 +329,7 @@
                                 <label for="setupFogOfWar">Fog of war</label>
                                 <span class="wod-switch-wrap">
                                     <span class="wod-switch-state" id="setupFogOfWarState" aria-hidden="true">Off</span>
-                                    <input type="checkbox" class="wod-switch" id="setupFogOfWar" role="switch" title="Hide enemy units and shroud map outside your vision">
+                                    <input type="checkbox" class="wod-switch" id="setupFogOfWar" role="switch" title="Hide enemy units and shroud the map outside your vision">
                                 </span>
                             </div>
                             <div class="setup-row hidden" id="setupGamePeriodRow">
@@ -385,7 +385,7 @@
                         <fieldset class="wod-setup-group wod-setup-group--players">
                             <legend>Players</legend>
                             <div class="setup-row" id="setupPlayerColorRow">
-                                <label for="setupPlayerColor">Your colour</label>
+                                <label for="setupPlayerColor">Your color</label>
                                 <span class="wod-setup-colorpick">
                                     <span class="wod-setup-swatch" id="setupPlayerColorSwatch" aria-hidden="true"></span>
                                     <select id="setupPlayerColor">
@@ -410,7 +410,7 @@
                             </div>
                             <div class="setup-row">
                                 <label for="setupAiDifficulty">AI difficulty</label>
-                                <select id="setupAiDifficulty" title="The one AI difficulty for the whole game: skirmish, missions and the campaign. How strong the computer plays. Easy and Normal get the same money and manpower as you; Hard gets 10% more and Brutal 25% more from their towns. No level sees through fog.">
+                                <select id="setupAiDifficulty" title="How strong the computer plays. One setting covers skirmish, missions and the campaign. Easy and Normal get the same money and manpower as you; Hard gets 10% more and Brutal 25% more from their towns. No level sees through fog.">
                                     <option value="easy">Easy</option>
                                     <option value="normal" selected>Normal</option>
                                     <option value="hard">Hard · +10% income &amp; manpower</option>
@@ -565,11 +565,11 @@
                             <div id="mpPaneFriends" class="mp-hub-pane" data-mp-pane="friends" role="tabpanel" hidden>
                                 <p class="mp-hub-pane-lead">Send a friend request by player ID. They must accept before you can invite them to lobbies.</p>
                                 <div class="mp-friends-add">
-                                    <input type="text" id="mpFriendAddInput" placeholder="WOD-XXXX-XXXX — invite code" maxlength="32" autocomplete="off">
+                                    <input type="text" id="mpFriendAddInput" placeholder="WOD-XXXX-XXXX — player ID" maxlength="32" autocomplete="off">
                                     <button type="button" class="build-btn" id="mpBtnAddFriend">Send request</button>
                                 </div>
                                 <div id="mpFriendsList"></div>
-                                <p id="mpFriendsEmpty" class="mp-hub-pane-lead" style="display:none;margin-top:8px">No friends yet — send a request using their player ID.</p>
+                                <p id="mpFriendsEmpty" class="mp-hub-pane-lead" style="display:none;margin-top:8px">No friends yet. Send a request using a player ID.</p>
                             </div>
                             <div id="mpPaneRankings" class="mp-hub-pane" data-mp-pane="rankings" role="tabpanel" hidden>
                                 <div class="mp-lb-kind" id="mpLbKind" role="tablist" aria-label="Rankings">
@@ -577,7 +577,7 @@
                                     <button type="button" class="mp-hub-tab" data-lb-kind="clans" role="tab" aria-selected="false">Clans</button>
                                 </div>
                                 <div id="mpLbPlayersView">
-                                <p class="mp-hub-pane-lead">Compare stats with friends or see global rankings. Sort by any stat — add players as friends directly from the list.</p>
+                                <p class="mp-hub-pane-lead">Compare stats with friends or see global rankings. Sort by any stat, and add players as friends straight from the list.</p>
                                 <div class="mp-lb-scope" id="mpLbScope">
                                     <button type="button" class="mp-hub-tab active" data-lb-scope="global">Global</button>
                                     <button type="button" class="mp-hub-tab" data-lb-scope="friends">Friends</button>
@@ -737,9 +737,9 @@
         <div id="mpHostRulesDlg" class="mp-host-dlg hidden" aria-hidden="true">
             <div class="panel">
                 <h3>Match rules</h3>
-                <p style="font-size:14px;opacity:0.9;margin-top:0">These mirror solo setup and are shown in the lobby browser for other players.</p>
+                <p style="font-size:14px;opacity:0.9;margin-top:0">Same options as solo setup. Other players see them in the lobby browser.</p>
                 <div class="setup-row"><label>AI players</label>
-                    <p id="mpCfgAiNote" style="flex:1;font-size:13px;opacity:0.88;margin:0;line-height:1.45">Configure each seat in the lobby: set a slot to <strong>AI bot</strong> instead of a separate AI count.</p>
+                    <p id="mpCfgAiNote" style="flex:1;font-size:13px;opacity:0.88;margin:0;line-height:1.45">Add AI players in the lobby: set a seat to <strong>AI bot</strong> for each one you want.</p>
                 </div>
                 <div class="setup-row"><label>Victory</label>
                     <select id="mpCfgVictoryMode" style="flex:1">
@@ -752,7 +752,7 @@
                     <input type="checkbox" id="mpCfgFogOfWar" style="width:auto;flex:0">
                 </div>
                 <div class="setup-row"><label for="mpCfgAiDifficulty">AI difficulty</label>
-                    <select id="mpCfgAiDifficulty" style="flex:1" title="For the AI bot seats. How strong the computer plays. Easy and Normal get the same money and manpower as you; Hard gets 10% more and Brutal 25% more from their towns. No level sees through fog.">
+                    <select id="mpCfgAiDifficulty" style="flex:1" title="How strong the AI bots play. Easy and Normal get the same money and manpower as you; Hard gets 10% more and Brutal 25% more from their towns. No level sees through fog.">
                         <option value="easy">Easy</option>
                         <option value="normal" selected>Normal</option>
                         <option value="hard">Hard · +10% income &amp; manpower</option>
@@ -889,7 +889,7 @@
         <div id="mapLibraryPanel" class="overlay hidden">
             <div class="panel panel-wide wod-map-lib-panel">
                 <h2 style="margin-top:0">Saved maps</h2>
-                <p class="wod-map-lib-sub">Maps are stored locally in your browser. Use them in solo setup, multiplayer, or the map editor. Previews match the setup view: terrain, faction borders, and town markers.</p>
+                <p class="wod-map-lib-sub">Maps are saved in this browser. Use them in solo setup, multiplayer or the Map Editor.</p>
                 <div class="wod-map-lib-layout">
                     <div class="wod-map-lib-list-column">
                         <div class="wod-map-lib-list" id="wodMapLibList" aria-label="Saved map list"></div>
@@ -1013,7 +1013,7 @@
         <div id="wodDeployBanner" class="hidden" role="status" aria-live="polite">
             <div class="wod-deploy-banner-text">
                 <strong>Deployment</strong>
-                <span>Right-click to place, or right-drag a line / stroke a path to draw formations in your territory — then Begin battle.</span>
+                <span>Right-click to place units, or right-drag a line or path to form them up in your territory. Then press Begin battle.</span>
             </div>
             <button type="button" class="wod-deploy-begin-btn" id="wodDeployBeginBtn">Begin battle</button>
         </div>
@@ -1103,8 +1103,9 @@
                     <h3><span class="help-guide-num">2</span>Your first few minutes</h3>
                     <ol class="help-guide-steps">
                         <li><strong>Start a skirmish.</strong> Choose Play vs AI, then Skirmish. The default settings (one AI opponent, Domination, $10,000 starting money, Balance on) make a good first game. With <strong>Balance</strong> on, the map is mirrored so every side gets the same land, towns, terrain, starting army and distance to its rivals; with it off, starting spots are random but land, towns and armies are still equal. Press Start Game.</li>
-                        <li><strong>Read the top bar.</strong> Economy is your money and how much it changes each second after upkeep. Manpower is the pool you recruit from, with what your towns raise each second; you begin with 5,000.</li>
-                        <li><strong>Build a factory.</strong> Open Buildings, choose Factory, then click one of your towns. It costs $4,000 and takes 60 seconds. It raises that town's money income and lets it train armor and motorized infantry (it adds no manpower: a farm does).</li>
+                        <li><strong>Read the top bar.</strong> It shows your money, manpower and lumber. The green number under each is what you gain every second, after upkeep for money. The Trade line under that is what your convoys delivered in the last minute. Convoys pay only when they arrive, so trade is counted apart from the income per second. You begin with 5,000 manpower and 600 lumber. Point at any of them, or tap it on a phone, to see where it comes from.</li>
+                        <li><strong>Build a factory.</strong> Open Buildings, choose Factory, then click one of your towns. It costs $4,000 and 600 lumber and takes 60 seconds. It raises that town's income and lets it train armor and motorized infantry. It adds no manpower; a granary or a farm does that.</li>
+                        <li><strong>Build on your resource sites.</strong> Your land has an ore deposit, timber and farmland, each marked with a colored ring. Build a mine, a lumber camp and a farm on them from Buildings: they send convoys of money, lumber and manpower to your towns.</li>
                         <li><strong>Train infantry.</strong> Open Units, choose Infantry, then click a town. The new unit appears beside the town 15 seconds later. Each town works on one order at a time, so spread your orders across your towns.</li>
                         <li><strong>Push your border.</strong> Drag a box around a few units and right-click a spot inside enemy land. Units capture ground as they move, and every land tile you own adds a little money.</li>
                         <li><strong>Stay connected.</strong> Troops need a path of your own land back to one of your towns. A yellow countdown over a unit means it is cut off. Reconnect it before the countdown runs out.</li>
@@ -1124,15 +1125,18 @@
                                 <tr><th scope="row">Line formation</th><td>With two or more units selected, right-drag a line. The units spread out along it.</td></tr>
                                 <tr><th scope="row">Waypoints</th><td>Hold <kbd>Shift</kbd> and click (or right-click) the map to add stops. <kbd>Shift</kbd>-drag a line to add a formation stop.</td></tr>
                                 <tr><th scope="row">Draw a route</th><td>Drag from one of your selected units along the path you want.</td></tr>
-                                <tr><th scope="row">Attack</th><td>With units selected, right-click an enemy unit (on a touch screen, tap it). Your units chase it while they can see it. A move to a spot beside an enemy stays a move. A left-click on an enemy selects it to show its card, which deselects your units.</td></tr>
+                                <tr><th scope="row">Attack</th><td>With units selected, right-click an enemy unit (on a touch screen, tap it). Your units chase it while they can see it. Right-clicking the ground next to an enemy only moves there. A left-click on an enemy selects it to show its card, which deselects your units.</td></tr>
                                 <tr><th scope="row">Stop</th><td>Press Stop on the unit card, or <kbd data-keybind-label="stop">H</kbd>. Your units drop their orders and hold where they stand, still firing at enemies in reach.</td></tr>
-                                <tr><th scope="row">Retreat</th><td>Press Retreat on the unit card.</td></tr>
+                                <tr><th scope="row">Retreat</th><td>Press Retreat on the unit card, or <kbd data-keybind-label="retreat">R</kbd>.</td></tr>
                                 <tr><th scope="row">Order buttons</th><td>The unit card's Move, Waypoint and Formation buttons work with the mouse too: while one is on, a left-click or left-drag gives that order. (With Formation on, a right-click on an enemy draws a line there instead of attacking.)</td></tr>
                                 <tr><th scope="row">Transports</th><td>Select a land unit and right-click your empty transport to board it. Select a loaded transport and right-click the shore to land.</td></tr>
-                                <tr><th scope="row">Groups</th><td><kbd>Ctrl</kbd> + <kbd>0</kbd>–<kbd>9</kbd> saves the selected units as a group. Press the number, or click the group's button, to select them again.</td></tr>
+                                <tr><th scope="row">Groups</th><td>To save the selected units as a group, hold Ctrl and press one of the group keys: the number keys 1 to 0, unless you change them. Press the key alone, or click the group's button, to select them again.</td></tr>
+                                <tr><th scope="row">Menus</th><td><kbd data-keybind-label="menuBuildings">B</kbd> opens or closes Buildings.<br><kbd data-keybind-label="menuUnits">U</kbd> opens or closes Units.<br><kbd data-keybind-label="menuTrade">T</kbd> opens or closes Trade.</td></tr>
+                                <tr><th scope="row">Build and train</th><td>Every building and unit has its own key, shown in the corner of its card. Pressing it does the same as clicking the card.</td></tr>
                                 <tr><th scope="row">Camera</th><td><kbd data-keybind-label="panUp">W</kbd> <kbd data-keybind-label="panLeft">A</kbd> <kbd data-keybind-label="panDown">S</kbd> <kbd data-keybind-label="panRight">D</kbd> or the arrow keys pan the map. You can also drag with the middle mouse button, or with the right button when no units are selected. The mouse wheel zooms.</td></tr>
                                 <tr><th scope="row">Pause</th><td><kbd data-keybind-label="pause">Space</kbd> pauses, and resumes at 1x. The top bar also has Pause, 1x, 2x and 3x speed buttons. Multiplayer matches always run at 1x, so pausing and speed changes are off there.</td></tr>
-                                <tr><th scope="row">Your keys</th><td>Change the keys for panning, zooming, pausing and stopping in Settings, under Controls.</td></tr>
+                                <tr><th scope="row">Your keys</th><td>Change any of these keys in Settings, under Controls, where every action and its keys are listed.</td></tr>
+                                <tr><th scope="row">Interface size</th><td>In Settings, under Accessibility, Interface size makes everything on screen bigger or smaller. In a web browser, use the browser's own zoom instead.</td></tr>
                                 <tr><th scope="row"><kbd>Esc</kbd></th><td>Cancels a building you are placing and closes Stats or Cities. In battle it opens the pause menu with this guide showing; press it again to hide the guide, and once more to return to the battle. In the main menu it closes this guide.</td></tr>
                             </tbody>
                         </table>
@@ -1159,29 +1163,54 @@
 
                 <section id="helpGuide-economy" class="help-guide-section" tabindex="-1">
                     <h3><span class="help-guide-num">4</span>Money, manpower and building</h3>
-                    <p>You have two resources. <strong>Money</strong> ($) pays for units, buildings and upkeep. <strong>Manpower</strong> (MP) is needed to recruit units and to refill damaged ones while they heal. The top bar shows your money after upkeep and the manpower your towns raise each second.</p>
+                    <p>You have three resources. <strong>Money</strong> ($) pays for units, buildings and upkeep. <strong>Manpower</strong> (MP) is needed to recruit units and to refill damaged ones while they heal. <strong>Lumber</strong> is needed for every building, along with its money. The top bar shows all three, what each gains per second, and a Trade line with what your convoys delivered in the last minute.</p>
                     <h4>Income</h4>
                     <div class="help-guide-table-wrap">
                         <table class="help-guide-table">
-                            <thead><tr><th scope="col">Source</th><th scope="col" class="num">Money / s</th><th scope="col" class="num">Manpower / s</th></tr></thead>
+                            <thead><tr><th scope="col">Source</th><th scope="col" class="num">Money / s</th><th scope="col" class="num">Manpower / s</th><th scope="col" class="num">Lumber / s</th></tr></thead>
                             <tbody>
-                                <tr><th scope="row">Holding at least one town</th><td class="num">+$12.0</td><td class="num">–</td></tr>
-                                <tr><th scope="row">Each town</th><td class="num">+$3.3</td><td class="num">+10.0</td></tr>
-                                <tr><th scope="row">Factory in a town</th><td class="num">+$10.0</td><td class="num">–</td></tr>
-                                <tr><th scope="row">Farm in a town</th><td class="num">–</td><td class="num">+10.0</td></tr>
-                                <tr><th scope="row">Harbor in a town</th><td class="num">+$2.0</td><td class="num">–</td></tr>
-                                <tr><th scope="row">Each land tile you own</th><td class="num">+$0.004</td><td class="num">–</td></tr>
+                                <tr><th scope="row">Holding at least one town</th><td class="num">–</td><td class="num">–</td><td class="num">+1.0</td></tr>
+                                <tr><th scope="row">Each town</th><td class="num">+$5.3</td><td class="num">+10.0</td><td class="num">–</td></tr>
+                                <tr><th scope="row">Factory in a town</th><td class="num">+$8.0</td><td class="num">–</td><td class="num">–</td></tr>
+                                <tr><th scope="row">Granary in a town</th><td class="num">–</td><td class="num">+6.0</td><td class="num">–</td></tr>
+                                <tr><th scope="row">Each land tile you own</th><td class="num">+$0.004</td><td class="num">–</td><td class="num">–</td></tr>
                             </tbody>
                         </table>
                     </div>
                     <p>Land income adds up: 500 tiles bring in $2 a second, so taking ground pays even before you take another town.</p>
-                    <p><strong>Trade convoys</strong> start travelling between your towns once you have two or more. Each one pays $300 when it arrives. Sea convoys need a harbor at both ends. Convoys are unarmed: an armed enemy unit that reaches one captures it, cargo and all.</p>
+                    <h4>Resource sites</h4>
+                    <p>Every side starts with three resource sites on its own land: an <strong>ore deposit</strong>, <strong>timber</strong> and <strong>farmland</strong>. Each has a colored ring and a sign (a coin, a log end or an ear of wheat), and they are listed in the map key. The Resources button among the map layers shows or hides them, along with the convoy roads.</p>
+                    <ul>
+                        <li>A site gives nothing until you build on it: a <strong>mine</strong> on ore, a <strong>lumber camp</strong> on timber, a <strong>farm</strong> on farmland. Open Buildings, choose one, and the sites it can go on light up; click one.</li>
+                        <li>Every 24 seconds a working site sends a convoy along its trade links to one of your towns. A mine's convoy carries $240, a lumber camp's 120 lumber, a farm's 240 manpower. A number rises over the town when it arrives.</li>
+                        <li>A site's way to a town is planned as soon as the site is built, with the bridges and docks you have then. Its road is the shortest way through your own land and over your finished bridges to the nearest town on the same land, drawn on the map as a dashed line that runs from tile to tile. If one of your docks on the same land gives a clearly shorter way, the road goes to that dock instead and its convoys go the rest of the way by sea. Every convoy from that site keeps to that way, straight through the front line, even after the enemy pushes onto it.</li>
+                        <li>A bridge or dock you build later does not change a site's way by itself. To use it, press Re-route on the site's road in Trade. That plans the site's whole way again with the bridges and docks you have now. Otherwise the way is only planned again if the site is lost and built again, if its town or dock falls, or if a bridge on it is gone.</li>
+                        <li>Site convoys travel at 80% of infantry speed. Anywhere along the road, an armed enemy unit that reaches one captures it, cargo and all, unless an armed unit of its own side is right beside it. It then takes a new road to the captor's nearest town, or at sea to the captor's nearest dock, and delivers its cargo there.</li>
+                        <li>A site on an island with no town of yours sends nothing until you build a dock on that island, or a bridge to land where you have a town. Its way is then planned for you, with no need to re-route. A dock takes the site's convoys and ships them to your nearest dock on the same water, so you need a dock on that shore too.</li>
+                        <li>If an enemy takes a site's tile, the building on it is destroyed. The deposit stays, so whoever holds the tile can build on it. Captured sites are worth guarding, and the enemy's are worth raiding.</li>
+                        <li>The computer does the same to you. It builds on its own sites first, sends small parties to take sites with few guards, and sends troops to wait on the road of a convoy that has no escort. Keep some troops near your sites and your convoy roads.</li>
+                    </ul>
+                    <h4>Trade</h4>
+                    <ul>
+                        <li>Trade links join your towns, docks, mines, lumber camps and farms. The game makes the first ones for you: each town is linked to the nearest town on the same land, each site to the nearest town on its land or to the nearest dock there when going by sea is clearly shorter, and each dock to the nearest town on its land and to your nearest dock on the same water. Roads show on the map as dashed lines, and sea lanes as pale blue ones.</li>
+                        <li>Every 24 seconds each of your towns sends a small money convoy to one of the towns it is linked to, taking them in turn. Each pays $55 when it arrives, however far it has to go. Convoys cross the water from dock to dock.</li>
+                        <li>A road is planned once, from tile to tile through your own land and over the bridges you have then, and every convoy on it keeps to it. A sea lane is planned the same way between two docks.</li>
+                        <li>The ship button at the top of the screen opens Trade (on a phone, the Trade tab at the bottom). At the top it shows what your convoys delivered in the last minute. Below that it lists your routes and links, with what each brought in and how many convoys were lost over the last five minutes. Click a link to see it on the map.</li>
+                        <li>To add a link, press Add a link and click two of your places. Two sites can't be linked to each other, and places on different land need a dock on each shore, linked dock to dock.</li>
+                        <li>Re-route costs $2,000 and plans a road again through the land you hold now, away from the front and enemy troops where your land allows. It also crosses bridges finished since the road was planned. On a site's road it plans the site's whole way again, so a dock built since can take its convoys by sea when that is clearly shorter. If nothing would change, nothing is charged.</li>
+                        <li>Use Re-route when the enemy was taking convoys on a road but the front has since settled, or after you build a bridge or dock that gives a shorter way. Convoys already on the old road keep to it. Sea lanes can't be re-routed.</li>
+                        <li>Convoys are unarmed. An armed enemy unit that reaches one captures it, cargo and all, unless an armed unit of your own is beside it. At sea, an enemy warship does the same.</li>
+                        <li>Exchange, also in Trade, swaps money, lumber and manpower at a poor rate: what you get is worth a quarter of what you give. $2,000 buys 250 lumber or 500 manpower, and 1,000 lumber buys $500. Use it when you run short of one, such as after losing your lumber camp.</li>
+                        <li>Now and then in a skirmish or multiplayer match, market news makes lumber or manpower worth twice or half as much in Exchange for 3 minutes. A gold banner announces it, and Trade shows the new prices and the time left.</li>
+                    </ul>
                     <p><strong>Upkeep.</strong> Every unit costs a little money each second (see the unit table). If your money runs out while your upkeep is higher than your income, your units lose 2.5% of their maximum HP every second until you can pay again. <strong>Disband</strong> on the unit card removes a unit and its upkeep, with no refund (unload a transport first).</p>
                     <h4>Recruiting</h4>
                     <ul>
                         <li>Open <strong>Units</strong>, choose a unit, then click one of your towns that can train it. Press <kbd>Esc</kbd> to cancel.</li>
+                        <li>Warships, transports, supply ships and marines are trained at your docks instead. Choose one and click a dock, or click a dock to open its card and train from there.</li>
                         <li>You pay the full cost at once. The unit appears beside the town when its training time is up, or as soon as there is room beside the town; you never lose a paid unit for lack of space.</li>
                         <li>Each town handles one order at a time: one unit or one building.</li>
+                        <li>To have a town train the same unit again and again, switch on Keep training there in the bar at the top before you click the town. It starts the next one whenever it is free and you can afford it. Select the town to stop it.</li>
                         <li>Press the small <strong>i</strong> on any unit or building button to see its details before you buy.</li>
                     </ul>
                     <h4>Buildings</h4>
@@ -1189,22 +1218,26 @@
                         <table class="help-guide-table help-guide-table--cards">
                             <thead><tr><th scope="col">Building</th><th scope="col">Cost</th><th scope="col">Where</th><th scope="col">What it does</th></tr></thead>
                             <tbody>
-                                <tr><th scope="row">Factory</th><td data-label="Cost">$4,000</td><td data-label="Where">One per town</td><td data-label="Effect">+$10/s. The town can train armor and motorized infantry.</td></tr>
-                                <tr><th scope="row">Farm</th><td data-label="Cost">$2,400</td><td data-label="Where">One per town</td><td data-label="Effect">+10 MP/s.</td></tr>
-                                <tr><th scope="row">Harbor</th><td data-label="Cost">$2,000</td><td data-label="Where">One per coastal town</td><td data-label="Effect">+$2/s. The town can build warships, transports and supply ships. Needed for sea trade.</td></tr>
-                                <tr><th scope="row">Fort</th><td data-label="Cost">$3,000</td><td data-label="Where">Your own land outside towns</td><td data-label="Effect">Protects your troops around it. See <a href="#helpGuide-supply" onclick="return wodHelpGuideJump(this)">Supply and healing</a>.</td></tr>
-                                <tr><th scope="row">Hospital</th><td data-label="Cost">$3,000</td><td data-label="Where">Your own land outside towns</td><td data-label="Effect">Heals your units around it.</td></tr>
-                                <tr><th scope="row">Bridge</th><td data-label="Cost">$1,000 per water cell</td><td data-label="Where">From your bank across water</td><td data-label="Effect">A land route over 1 to 4 water cells. See <a href="#helpGuide-navy" onclick="return wodHelpGuideJump(this)">The navy</a>.</td></tr>
+                                <tr><th scope="row">Factory</th><td data-label="Cost">$4,000 · 600 lumber</td><td data-label="Where">One per town</td><td data-label="Effect">+$8/s. The town can train armor and motorized infantry.</td></tr>
+                                <tr><th scope="row">Granary</th><td data-label="Cost">$2,400 · 400 lumber</td><td data-label="Where">One per town</td><td data-label="Effect">+6 MP/s.</td></tr>
+                                <tr><th scope="row">Admiralty</th><td data-label="Cost">$1,500 · 300 lumber</td><td data-label="Where">One per town, any town</td><td data-label="Effect">Your docks can train warships, transports, supply ships and marines. One is enough for all of them.</td></tr>
+                                <tr><th scope="row">Dock</th><td data-label="Cost">$1,500 · 300 lumber</td><td data-label="Where">Your own coast</td><td data-label="Effect">Trains ships and marines, and carries convoys over the water.</td></tr>
+                                <tr><th scope="row">Fort</th><td data-label="Cost">$3,000 · 400 lumber</td><td data-label="Where">Your own land outside towns</td><td data-label="Effect">Your troops within about 4 tiles take 20% less damage, and enemy troops there move 20% slower. See <a href="#helpGuide-supply" onclick="return wodHelpGuideJump(this)">Supply and healing</a>.</td></tr>
+                                <tr><th scope="row">Hospital</th><td data-label="Cost">$3,000 · 400 lumber</td><td data-label="Where">Your own land outside towns</td><td data-label="Effect">Your units within about 4 tiles heal 3% of their strength a second while they are not fighting.</td></tr>
+                                <tr><th scope="row">Mine</th><td data-label="Cost">$2,500 · 300 lumber</td><td data-label="Where">An ore deposit on your land</td><td data-label="Effect">$240 by convoy every 24 s.</td></tr>
+                                <tr><th scope="row">Lumber camp</th><td data-label="Cost">$1,500 · 120 lumber</td><td data-label="Where">Timber on your land</td><td data-label="Effect">120 lumber by convoy every 24 s.</td></tr>
+                                <tr><th scope="row">Farm</th><td data-label="Cost">$2,000 · 240 lumber</td><td data-label="Where">Farmland on your land</td><td data-label="Effect">240 manpower by convoy every 24 s.</td></tr>
+                                <tr><th scope="row">Bridge</th><td data-label="Cost">$1,000 · 160 lumber per water cell</td><td data-label="Where">From your bank across water</td><td data-label="Effect">A land route over 1 to 4 water cells. See <a href="#helpGuide-navy" onclick="return wodHelpGuideJump(this)">The navy</a>.</td></tr>
                             </tbody>
                         </table>
                     </div>
                     <ul>
-                        <li>Every building takes 60 seconds.</li>
-                        <li>Factories, farms and harbors take up the town's order. Forts, hospitals and bridges are built out on the map and don't.</li>
+                        <li>Mines, lumber camps and farms take 40 seconds, docks 45, and every other building 60.</li>
+                        <li>Factories, granaries and admiralties count as the town's one order. Forts, hospitals, bridges, docks, mines, lumber camps and farms are built out on the map and don't. A dock trains one ship or one regiment of marines at a time, apart from its town.</li>
                         <li>Forts and hospitals go on your own land, but not on water, mountains or town tiles.</li>
                         <li>A clock beside the town or site counts down the seconds left. Pausing stops it.</li>
-                        <li><strong>A town under attack pauses its order</strong> until the danger passes, and you keep what you paid. A town counts as under attack while there is fighting on its tiles (including fire from outside at your troops in it, warships included), while an enemy holds or stands on any of its tiles, or while it is cut off. You can't start a new order there until it clears.</li>
-                        <li>If you lose the town before the order is finished, the order is lost. A fort or hospital still being built is lost, with no refund, if the enemy takes its tile; a bridge is refunded if you lose both banks.</li>
+                        <li><strong>A town under attack pauses its order</strong> until the danger passes, and you keep what you paid. A town is under attack while there is fighting on its tiles (enemy fire from outside counts, warships too), while an enemy holds or stands on any of its tiles, or while it is cut off. You can't start a new order there until it clears.</li>
+                        <li>If you lose the town before the order is finished, the order is lost. A fort, hospital, mine, lumber camp or farm still being built is lost, with no refund, if the enemy takes its tile; a bridge is refunded if you lose both banks.</li>
                     </ul>
                 </section>
 
@@ -1217,11 +1250,11 @@
                                 <tr><th scope="row"><canvas id="menuHelpCanvasUnitLight" class="help-guide-unit-icon" width="40" height="40" aria-hidden="true"></canvas>Infantry</th><td data-label="Cost">$1,000 · 2,000 MP</td><td data-label="Time" class="num">15 s</td><td data-label="HP" class="num">100</td><td data-label="Upkeep" class="num">$0.45/s</td><td data-label="Needs">Any town</td><td data-label="Good at">Cheap and flexible. Strong cover in forest, hills and towns.</td></tr>
                                 <tr><th scope="row"><canvas id="menuHelpCanvasUnitMotorized" class="help-guide-unit-icon" width="40" height="40" aria-hidden="true"></canvas>Motorized infantry</th><td data-label="Cost">$3,000 · 2,400 MP</td><td data-label="Time" class="num">23 s</td><td data-label="HP" class="num">180</td><td data-label="Upkeep" class="num">$1.25/s</td><td data-label="Needs">Factory</td><td data-label="Good at">Stronger and 10% faster than infantry. Forest, hills, swamp and towns slow it down.</td></tr>
                                 <tr><th scope="row"><canvas id="menuHelpCanvasUnitMountaineer" class="help-guide-unit-icon" width="40" height="40" aria-hidden="true"></canvas>Mountaineers</th><td data-label="Cost">$1,600 · 2,000 MP</td><td data-label="Time" class="num">20 s</td><td data-label="HP" class="num">85</td><td data-label="Upkeep" class="num">$0.55/s</td><td data-label="Needs">Any town</td><td data-label="Good at">The only unit that can enter mountains. Very strong on hills and mountains, weak on open ground.</td></tr>
-                                <tr><th scope="row"><canvas id="menuHelpCanvasUnitMarine" class="help-guide-unit-icon" width="40" height="40" aria-hidden="true"></canvas>Marines</th><td data-label="Cost">$1,000 · 2,000 MP</td><td data-label="Time" class="num">20 s</td><td data-label="HP" class="num">100</td><td data-label="Upkeep" class="num">$0.45/s</td><td data-label="Needs">Coastal town</td><td data-label="Good at">Cross water without attrition. Full strength on water and beaches, weak inland.</td></tr>
-                                <tr><th scope="row"><canvas id="menuHelpCanvasUnitHeavy" class="help-guide-unit-icon" width="40" height="40" aria-hidden="true"></canvas>Armor</th><td data-label="Cost">$8,000 · 2,000 MP</td><td data-label="Time" class="num">25 s</td><td data-label="HP" class="num">300</td><td data-label="Upkeep" class="num">$4.00/s</td><td data-label="Needs">Factory</td><td data-label="Good at">Hits hardest and lasts longest, but 10% slower. Best on open ground; poor in forest, hills and swamp. In towns it hits less hard but takes less damage.</td></tr>
-                                <tr><th scope="row"><canvas id="menuHelpCanvasUnitShip" class="help-guide-unit-icon" width="40" height="40" aria-hidden="true"></canvas>Warship</th><td data-label="Cost">$7,600 · 10,000 MP</td><td data-label="Time" class="num">30 s</td><td data-label="HP" class="num">300</td><td data-label="Upkeep" class="num">$1.50/s</td><td data-label="Needs">Harbor</td><td data-label="Good at">The longest weapon range. Fights other ships and anything near the shore.</td></tr>
-                                <tr><th scope="row"><canvas id="menuHelpCanvasUnitTransport" class="help-guide-unit-icon" width="40" height="40" aria-hidden="true"></canvas>Transport</th><td data-label="Cost">$2,000 · 1,000 MP</td><td data-label="Time" class="num">18 s</td><td data-label="HP" class="num">50</td><td data-label="Upkeep" class="num">$0.60/s</td><td data-label="Needs">Harbor</td><td data-label="Good at">Carries one land unit across water. Fragile.</td></tr>
-                                <tr><th scope="row"><canvas id="menuHelpCanvasUnitSupply" class="help-guide-unit-icon" width="40" height="40" aria-hidden="true"></canvas>Supply ship</th><td data-label="Cost">$2,400 · 1,000 MP</td><td data-label="Time" class="num">22 s</td><td data-label="HP" class="num">50</td><td data-label="Upkeep" class="num">$0.65/s</td><td data-label="Needs">Harbor</td><td data-label="Good at">Keeps your troops near it in supply, even on an enemy shore. Fragile.</td></tr>
+                                <tr><th scope="row"><canvas id="menuHelpCanvasUnitMarine" class="help-guide-unit-icon" width="40" height="40" aria-hidden="true"></canvas>Marines</th><td data-label="Cost">$1,000 · 2,000 MP</td><td data-label="Time" class="num">20 s</td><td data-label="HP" class="num">100</td><td data-label="Upkeep" class="num">$0.45/s</td><td data-label="Needs">Dock and admiralty</td><td data-label="Good at">Cross water without attrition. Full strength on water and beaches, a little weaker inland.</td></tr>
+                                <tr><th scope="row"><canvas id="menuHelpCanvasUnitHeavy" class="help-guide-unit-icon" width="40" height="40" aria-hidden="true"></canvas>Armor</th><td data-label="Cost">$5,500 · 2,000 MP</td><td data-label="Time" class="num">25 s</td><td data-label="HP" class="num">300</td><td data-label="Upkeep" class="num">$2.50/s</td><td data-label="Needs">Factory</td><td data-label="Good at">Hits hardest and lasts longest, but 10% slower. Best on open ground; poor in forest, hills and swamp. In towns it hits less hard but takes less damage.</td></tr>
+                                <tr><th scope="row"><canvas id="menuHelpCanvasUnitShip" class="help-guide-unit-icon" width="40" height="40" aria-hidden="true"></canvas>Warship</th><td data-label="Cost">$7,000 · 4,000 MP</td><td data-label="Time" class="num">30 s</td><td data-label="HP" class="num">400</td><td data-label="Upkeep" class="num">$2.00/s</td><td data-label="Needs">Dock and admiralty</td><td data-label="Good at">Fights other ships and anything near the shore.</td></tr>
+                                <tr><th scope="row"><canvas id="menuHelpCanvasUnitTransport" class="help-guide-unit-icon" width="40" height="40" aria-hidden="true"></canvas>Transport</th><td data-label="Cost">$2,000 · 1,000 MP</td><td data-label="Time" class="num">18 s</td><td data-label="HP" class="num">50</td><td data-label="Upkeep" class="num">$0.60/s</td><td data-label="Needs">Dock and admiralty</td><td data-label="Good at">Carries one land unit across water. Fragile.</td></tr>
+                                <tr><th scope="row"><canvas id="menuHelpCanvasUnitSupply" class="help-guide-unit-icon" width="40" height="40" aria-hidden="true"></canvas>Supply ship</th><td data-label="Cost">$2,400 · 1,000 MP</td><td data-label="Time" class="num">22 s</td><td data-label="HP" class="num">50</td><td data-label="Upkeep" class="num">$0.65/s</td><td data-label="Needs">Dock and admiralty</td><td data-label="Good at">Keeps your troops near it in supply, even on an enemy shore. Fragile.</td></tr>
                             </tbody>
                         </table>
                     </div>
@@ -1236,6 +1269,7 @@
                     <h4>Fighting</h4>
                     <ul>
                         <li>Units fire on their own at the nearest enemy they can see within range.</li>
+                        <li>Land units, transports and supply ships all have a weapon range of 50. Warships reach 80. A unit that is shot at always fires back at its attacker, even at a warship beyond its own range or an enemy it can't see.</li>
                         <li>To choose a target, select units and right-click the enemy (on a touch screen, tap it). They move into range and chase it while they can see it. If it slips into the fog, they search where it was last seen. A new move order, a retreat or Clear target on the unit card ends the chase.</li>
                         <li>Units in a fight slow to a third of their speed. Retreating units, and units closing on a target you chose, keep 75%. Routed units aren't slowed by the fight.</li>
                     </ul>
@@ -1253,20 +1287,20 @@
                         <li><strong>Retreat</strong> on the unit card pulls your units back to a safer spot nearby.</li>
                     </ul>
                     <h4>Experience</h4>
-                    <p>Units earn experience (XP) by dealing damage. Gold bars above a unit show its rank. Select a unit to see its XP on the unit card.</p>
+                    <p>Units earn experience (XP) by dealing damage: 7 XP each time a unit deals as much damage as its own full HP, so bigger units need to deal more. Every rank makes a unit hit harder. Gold bars above a unit show its rank, and the unit card shows its XP and what its rank gives.</p>
                     <div class="help-guide-table-wrap">
                         <table class="help-guide-table">
                             <thead><tr><th scope="col">Rank</th><th scope="col" class="num">XP</th><th scope="col" class="num">Bars</th><th scope="col">Effect</th></tr></thead>
                             <tbody>
                                 <tr><th scope="row">Regular</th><td class="num">0</td><td class="num">0</td><td>–</td></tr>
-                                <tr><th scope="row">Trained</th><td class="num">25</td><td class="num">1</td><td>–</td></tr>
-                                <tr><th scope="row">Seasoned</th><td class="num">50</td><td class="num">2</td><td>–</td></tr>
+                                <tr><th scope="row">Trained</th><td class="num">25</td><td class="num">1</td><td>+3% damage</td></tr>
+                                <tr><th scope="row">Seasoned</th><td class="num">50</td><td class="num">2</td><td>+6% damage</td></tr>
                                 <tr><th scope="row">Veteran</th><td class="num">100</td><td class="num">3</td><td>+10% damage</td></tr>
                             </tbody>
                         </table>
                     </div>
                     <h4>Generals</h4>
-                    <p>Every side starts each battle with one general: an armor unit marked with a gold star and a purple ring. It fights like ordinary armor. Your units inside the ring get +5% attack, rate of fire, toughness, weapon range and morale, and move 10% faster. A general still commands while aboard a transport. If your general is lost, you don't get another.</p>
+                    <p>Every side starts each battle with one general: an armor unit marked with a gold star and a purple ring. It fights like ordinary armor. Your units inside the ring get +5% attack, rate of fire, toughness and morale, and move 10% faster. A general still commands while aboard a transport. If your general is lost, you don't get another.</p>
                 </section>
 
                 <section id="helpGuide-towns" class="help-guide-section" tabindex="-1">
@@ -1284,7 +1318,8 @@
                     <ul>
                         <li>Each town covers a cluster of built-up tiles.</li>
                         <li>You capture it when you own <strong>every</strong> one of those tiles and none of the defender's units stand on any of them. A single tile left in enemy hands keeps the town theirs.</li>
-                        <li>The town's tiles and the land around it then become yours. Its factory, farm and harbor each have about an even chance of being destroyed in the capture.</li>
+                        <li>The town's tiles and the land around it then become yours. Its factory, granary and admiralty each have about an even chance of being destroyed in the capture.</li>
+                        <li>Docks are never destroyed. A dock belongs to whoever holds its tile, so take the shore to take the dock. Ships still being built there are lost.</li>
                         <li>A captured town adds its income from the moment you take it, and can train units as soon as it is no longer under attack.</li>
                         <li>Towns are worth fighting for: each brings income and manpower, a place to recruit and heal, and a source of supply.</li>
                     </ul>
@@ -1303,7 +1338,7 @@
                     </ul>
                     <h4>The attrition timer</h4>
                     <ol>
-                        <li>When a unit loses supply, the game waits 2 seconds to be sure.</li>
+                        <li>When a unit loses supply, the game waits 2 seconds.</li>
                         <li>A yellow countdown from 10 then appears above the unit.</li>
                         <li>When the countdown ends, the unit loses 3.5% of its maximum HP every second, or half that near one of your forts.</li>
                     </ol>
@@ -1318,24 +1353,26 @@
                         <li>A green + above a unit means it is healing.</li>
                     </ul>
                     <h4>Hospitals</h4>
-                    <p>A hospital costs $3,000 and takes 60 seconds to build on your own land outside towns, away from water and mountains. It heals, but gives no supply and no defense. If the enemy captures its tile, it is destroyed, so keep hospitals behind the front.</p>
+                    <p>A hospital costs $3,000 and 200 lumber and takes 60 seconds to build on your own land outside towns, away from water and mountains. It heals, but gives no supply and no defense. If the enemy captures its tile, it is destroyed, so keep hospitals behind the front.</p>
                     <h4>Forts</h4>
-                    <p>A fort costs $3,000 and takes 60 seconds to build on your own land outside towns, away from water and mountains. Inside its blue ring your units take 20% less damage and enemy units move 20% slower. Overlapping forts don't add up. A fort also halves supply attrition for your cut-off units close to it (about two cells, on land). Forts don't supply or heal. If the enemy captures a fort's tile, the fort is destroyed.</p>
+                    <p>A fort costs $3,000 and 200 lumber and takes 60 seconds to build on your own land outside towns, away from water and mountains. Inside its blue ring, which reaches about 4 tiles, your units take 20% less damage and enemy units move 20% slower. Overlapping forts don't add up. A fort also halves supply attrition for your cut-off units close to it (about two cells, on land). Forts don't supply or heal. If the enemy captures a fort's tile, the fort is destroyed.</p>
                 </section>
 
                 <section id="helpGuide-navy" class="help-guide-section" tabindex="-1">
                     <h3><span class="help-guide-num">9</span>The navy</h3>
-                    <h4>Harbors</h4>
-                    <p>A town can build a harbor if its built-up tiles touch water, or touch a beach next to water. The harbor adds $2 a second and lets the town build warships, transports and supply ships, which launch into the water beside it.</p>
+                    <h4>Admiralty and docks</h4>
+                    <p>Any town can build an admiralty. While you hold one, your docks can train warships, transports, supply ships and marines. If you lose your last admiralty, your docks keep working but can't start new ships or marines.</p>
+                    <p>A dock goes on a tile of your own coast with open water beside it, not on a town center, and at least two tiles from any other dock. Ships it trains launch into the water beside it, and marines land on the shore next to it. Docks also carry your convoys over the water. A site whose way was planned before you built a dock keeps its road until you re-route it in Trade.</p>
                     <h4>Ships</h4>
                     <ul>
-                        <li><strong>Warships</strong> stay on the water and have the longest weapon range in the game. They can hit land units near the shore but never capture land.</li>
+                        <li><strong>Warships</strong> stay on the water. They can hit land units near the shore but never capture land.</li>
                         <li><strong>Transports</strong> carry one land unit. To board, select the land unit and right-click your empty transport (or press Board); the two meet at the shore. To land, select the loaded transport and right-click the coast (or press Unload). The passenger lands on a clear tile nearby and carries on to where you clicked. Passengers can't fight or heal, but they don't suffer attrition. If the transport sinks, its passenger is lost.</li>
-                        <li><strong>Supply ships</strong> keep your land units inside their ring in supply, including troops that have just landed. The ring reaches about seven cells, twice a fort's, so troops landed beside a coastal town can fight in its streets from the ship's cover. They don't help units swimming in the water. Like transports, they have only 50 HP, so escort them.</li>
+                        <li><strong>Supply ships</strong> keep your land units inside their ring in supply, including troops that have just landed. The ring reaches about seven tiles, twice a fort's, so troops landed beside a coastal town stay in supply while they fight in its streets. They don't help units swimming in the water. Like transports, they have only 50 HP, so escort them.</li>
+                        <li>Transports and supply ships carry only a very weak gun. They fire back when shot at, but they can't be sent to attack.</li>
                         <li>Ships repair near your towns: see <a href="#helpGuide-supply" onclick="return wodHelpGuideJump(this)">Healing</a>.</li>
                     </ul>
                     <h4>Marines</h4>
-                    <p>Marines train at any coastal town and don't need a harbor. They move through water at 90% speed with no attrition, fight at full strength on water and beaches, and are weak inland. They can't heal while in the water.</p>
+                    <p>Marines are trained at a dock, like ships, once you have an admiralty. They move through water at 90% speed with no attrition, fight at full strength on water and beaches, and hit a little less hard inland. They can't heal while in the water.</p>
                     <h4>Other troops in water</h4>
                     <p>Infantry, armor and the other land units can wade into water if you order them to, at 90% speed. They are out of supply there, hit about half as hard and take 40–60% more damage, so use transports or bridges instead.</p>
                     <h4>Bridges</h4>
@@ -1345,6 +1382,7 @@
                         <li>At least one bank must be your territory. The far bank can belong to the enemy.</li>
                         <li>A finished bridge works like open ground for movement and carries supply across, but a bridge never supplies anything on its own.</li>
                         <li>If neither bank is yours any more before the bridge is finished, it is cancelled and you get your money back.</li>
+                        <li>Convoy roads planned before a bridge was finished don't use it. Re-route a road in Trade to send its convoys over the new bridge.</li>
                     </ul>
                 </section>
 
@@ -1378,8 +1416,8 @@
                 <section id="helpGuide-ai" class="help-guide-section" tabindex="-1">
                     <h3><span class="help-guide-num">11</span>The AI opponents</h3>
                     <p>You can face up to three AI opponents in a skirmish. Each one is led by a commander with a style of its own: balanced, deliberate attacker, defensive, maneuver, amphibious, highland or blitz. The style is picked at random for each match and kept secret.</p>
-                    <p><strong>AI difficulty</strong> is one setting for the whole game: skirmish, missions and the campaign all play at it, and you can change it in skirmish setup or the campaign panel (a change made during a war applies from the next battle). A multiplayer lobby sets its own for the AI seats, starting from yours. <strong>Easy</strong> recruits one unit at a time, reacts slowly, attacks only with a big advantage and never uses flanking wings, supply cuts or ambushes. <strong>Normal</strong> is the full opponent, with the same money and manpower as you. <strong>Hard</strong> reacts faster, accepts thinner odds and trusts what it saw under fog for longer, and it gets <strong>10% more money and manpower</strong> than the same towns and land would give you. <strong>Brutal</strong> plays as Hard with <strong>25% more money and manpower</strong>.</p>
-                    <p>Only Hard and Brutal get that extra money and manpower; no difficulty gives the AI extra troops or vision. AI commanders otherwise play by your rules, with the same costs, build times, supply, upkeep, healing and fog of war, and every AI treats you like any other enemy. Expect them to scout, defend their towns, gather troops before they attack, finish what they start and pull back when a fight goes badly.</p>
+                    <p><strong>AI difficulty</strong> is one setting for skirmish, missions and the campaign. Change it in skirmish setup or the campaign panel; during a war, a change applies from the next battle. A multiplayer lobby sets its own for the AI seats, starting from yours. <strong>Easy</strong> recruits one unit at a time, reacts slowly, attacks only with a big advantage and never uses flanking wings, supply cuts or ambushes. <strong>Normal</strong> is the full opponent, with the same money and manpower as you. <strong>Hard</strong> reacts faster, accepts thinner odds and trusts what it saw under fog for longer, and it gets <strong>10% more money and manpower</strong> than the same towns and land would give you. <strong>Brutal</strong> plays like Hard, with <strong>25% more money and manpower</strong>.</p>
+                    <p>Only Hard and Brutal get that extra money and manpower; no difficulty gives the AI extra troops or vision. AI commanders otherwise play by your rules, with the same costs, build times, supply, upkeep, healing and fog of war, and every AI treats you like any other enemy. Expect them to scout, defend their towns, gather troops before they attack, finish what they start and pull back when a fight goes badly. They build on their own resource sites early, and go after your sites and convoys when few troops guard them (see <a href="#helpGuide-economy" onclick="return wodHelpGuideJump(this)">Money, manpower and building</a>).</p>
                     <p>In the campaign, each battle also sets the enemy's starting money, manpower and garrisons for that battle, so later battles are harder at any difficulty.</p>
                 </section>
 
@@ -1401,10 +1439,10 @@
                     <ul>
                         <li><strong>Browse games</strong>: open lobbies first, then matches in progress. If you were disconnected, rejoin from here.</li>
                         <li><strong>Host</strong>: name a lobby, add a password if you want a private game, and choose the number of human seats and AI bots. A match holds up to four players. In the lobby, set the map and rules, then press Launch match.</li>
-                        <li><strong>Clan wars</strong>: fight for your clan. Queue for <strong>1v1</strong> on your own, or for <strong>2v2</strong> as a party: press Search and invite an online clanmate; once they accept, either of you starts the search, and both of you see the same search timer. You are only ever matched against another clan, and each queue shows how many players are waiting before you join. The war lobby sets itself up on a balanced map with no AI seats and starts when everyone is in. If everyone on your side leaves, your clan loses the war.</li>
-                        <li><strong>Clan</strong>: found a clan (a name, a description and an emblem from 16 badges and the flag of every country) or join one, up to 30 members. Anyone can join a public clan straight from the list; a private clan is listed and searchable, but players apply and its leader approves them, with up to 3 applications from search and 2 invited players waiting at a time. Members can invite friends, the leader also has an invite code, and every clan has its own chat. If the leader is away for 60 days, the highest-ranked member takes over. Search clans by name, filter public or private, and page through the results.</li>
+                        <li><strong>Clan wars</strong>: fight for your clan. Queue for <strong>1v1</strong> on your own, or for <strong>2v2</strong> as a party: press Search and invite an online clanmate. Once they accept, either of you can start the search, and you both see the same timer. You are only ever matched against another clan, and each queue shows how many players are waiting before you join. The war lobby sets itself up on a balanced map with no AI seats and starts when everyone is in. If everyone on your side leaves, your clan loses the war.</li>
+                        <li><strong>Clan</strong>: found a clan (pick a name, a description and an emblem from 16 badges or any country's flag) or join one. A clan holds up to 30 members. Anyone can join a public clan straight from the list. A private clan shows in the list and in search, but players must apply and the leader approves them; it can have 3 applications and 2 invites waiting at a time. Members can invite friends, the leader also has an invite code, and every clan has its own chat. If the leader is away for 60 days, the highest-ranked member takes over. Search clans by name and filter by public or private.</li>
                         <li><strong>Friends</strong>: send a friend request using someone's player ID. Once they accept, you can invite each other to lobbies.</li>
-                        <li><strong>Rankings</strong>: compare players by wins, kills, losses and defeats, worldwide or among friends, or switch to Clans to rank clans by their clan-war results (wins, 1v1 and 2v2 wins, defeats, kills, losses) or by their members' combined multiplayer stats.</li>
+                        <li><strong>Rankings</strong>: compare players by wins, kills, losses and defeats, worldwide or among friends. Switch to Clans to rank clans by clan-war results (wins, 1v1 and 2v2 wins, defeats, kills, losses) or by their members' combined multiplayer stats.</li>
                     </ul>
                     <p>In a multiplayer match, Alt+click the map (or press Ping beside Chat and pick a kind) to ping a spot for your allies: Look here, Attack here, Defend here or Danger. In a free-for-all every player sees your pings. An arrow at the edge of the screen points to a ping out of view; click it to look there.</p>
                     <p>Multiplayer always runs at normal speed and can't be paused. If your connection drops, you have about 20 seconds to reconnect; after that the AI commands your forces until you return. Leaving or surrendering counts as a defeat. If your surrender ends the battle, your units leave the map and your towns and land become neutral; if others are still fighting, the AI takes over your side and you can watch.</p>
@@ -1430,7 +1468,7 @@
                             </tbody>
                         </table>
                     </div>
-                    <p>Only real playing time counts: time spent paused doesn't count, and playing at 2x or 3x doesn't earn time gold faster. If you leave a match before it ends, you get nothing for the result but keep the rest. Multiplayer matches, clan wars included, pay match gold by the same rules, and a multiplayer win counts as a battle won for achievements. The results screen shows the breakdown. Each achievement also pays 10 gold, once.</p>
+                    <p>Only real playing time counts: time spent paused doesn't count, and playing at 2x or 3x doesn't earn the per-minute gold any faster. If you leave a match before it ends, you get nothing for the result but keep the rest. Multiplayer matches, clan wars included, pay match gold by the same rules, and a multiplayer win counts as a battle won for achievements. The results screen shows the breakdown. Each achievement also pays 10 gold, once.</p>
                     <h4>The shop</h4>
                     <p>Spend gold in the <strong>Shop</strong> on the main menu. Everything you buy is yours to keep.</p>
                     <ul>
@@ -1450,7 +1488,7 @@
                         <table class="help-guide-table help-guide-table--cards help-guide-terrain">
                             <thead><tr><th scope="col">Terrain</th><th scope="col">Moving</th><th scope="col">Fighting</th></tr></thead>
                             <tbody>
-                                <tr><th scope="row"><span class="terrain-swatch" data-help-swatch="grass"></span>Grass</th><td data-label="Moving">Open ground.</td><td data-label="Fighting">The baseline for infantry and armor, and the best ground for armor and motorized infantry. Mountaineers are a little weaker here, and marines hit much weaker on any land but sand.</td></tr>
+                                <tr><th scope="row"><span class="terrain-swatch" data-help-swatch="grass"></span>Grass</th><td data-label="Moving">Open ground.</td><td data-label="Fighting">The baseline for infantry and armor, and the best ground for armor and motorized infantry. Mountaineers are a little weaker here, and marines are much weaker on any land but sand.</td></tr>
                                 <tr><th scope="row"><span class="terrain-swatch" data-help-swatch="sand"></span>Sand</th><td data-label="Moving">Beaches and desert.</td><td data-label="Fighting">Like grass for most units. Marines fight at full strength and take less damage.</td></tr>
                                 <tr><th scope="row"><span class="terrain-swatch" data-help-swatch="forest"></span>Forest</th><td data-label="Moving">Slows motorized infantry.</td><td data-label="Fighting">Strong cover for infantry. Armor fights badly here.</td></tr>
                                 <tr><th scope="row"><span class="terrain-swatch" data-help-swatch="hill"></span>Hill</th><td data-label="Moving">Slows motorized infantry. Mountaineers move a little faster.</td><td data-label="Fighting">Good cover for infantry. Mountaineers are very strong; armor struggles.</td></tr>
@@ -1474,6 +1512,8 @@
                         <li><strong>Pink ring</strong>: the area a hospital heals.</li>
                         <li><strong>Gold bars above a unit</strong>: its rank.</li>
                         <li><strong>Clock beside a town or site</strong>: seconds left on a building or recruit.</li>
+                        <li><strong>Colored ring with a round sign</strong>: a resource site. Gold with a coin is ore, brown with a log end is timber, green with wheat is farmland. The ring is dashed until something is built on it.</li>
+                        <li><strong>Sign over a convoy</strong>: what it carries: a coin for money, a log end for lumber, a figure for manpower.</li>
                     </ul>
                     <h4>Unit status icons</h4>
                     <p>While a condition applies, a unit shows an icon above its marker and a matching line on its unit card. The examples use your equipped troop skin.</p>
@@ -1500,22 +1540,22 @@
                 <div id="supporterPackCard" class="supporter-pack">
                     <div class="supporter-art"><canvas id="supporterPackPreview" width="312" height="144" aria-label="Eight engraved gold unit designs"></canvas></div>
                     <div class="supporter-details"><span class="supporter-eyebrow">The Patron Collection · all four eras</span><h3>Supporter Pack <span>$10</span></h3>
-                    <p id="supporterPackCopy">An exclusive ivory-and-gold skin set for every unit, plus <strong>5,000 gold</strong> and your name in the game's credits. Your support helps Simple Wars grow.</p>
-                    <p class="supporter-mobile-copy">Every unit. Every era. Exclusive gold counters + 5,000 gold + your name in the credits.</p>
+                    <p id="supporterPackCopy">An exclusive ivory-and-gold skin set for every unit, plus <strong>5,000 gold</strong> and your name in the game's credits.</p>
+                    <p class="supporter-mobile-copy">Gold counters for every unit in every era, plus 5,000 gold and your name in the credits.</p>
                     <button type="button" class="menu-btn" id="supporterPackBtn" data-steam-product="supporter" onclick="wodOpenSupporterPack()">Get the Supporter Pack · $10</button></div>
                 </div>
 
-                    <div class="gold-store-heading"><h3>A little gold. More possibilities.</h3><p>Unlock unit styles, historical missions and map cosmetics. Earn gold by playing, or top up through Steam.</p></div>
+                    <div class="gold-store-heading"><h3>Top up your gold.</h3><p>Unlock troop skins, historical missions and map skins. Earn gold by playing, or top up through Steam.</p></div>
                     <div class="gold-pack-grid">
-                        <article class="gold-pack"><span class="gold-pack-badge">A little extra</span><div class="gold-pack-coins" aria-hidden="true"><span class="wod-gold-coin"></span></div><h4>1,000 <span>gold</span></h4><p>A small boost for your collection.</p><button class="menu-btn" data-steam-product="gold1000" onclick="WodSteamStore.buy('gold1000')">Buy · $1</button></article>
-                        <article class="gold-pack gold-pack-featured"><span class="gold-pack-badge">20% bonus gold</span><div class="gold-pack-coins" aria-hidden="true"><span class="wod-gold-coin"></span><span class="wod-gold-coin"></span></div><h4>6,000 <span>gold</span></h4><p>Build out your favorite eras.</p><button class="menu-btn" data-steam-product="gold6000" onclick="WodSteamStore.buy('gold6000')">Buy · $5</button></article>
-                        <article class="gold-pack"><span class="gold-pack-badge">50% bonus gold</span><div class="gold-pack-coins" aria-hidden="true"><span class="wod-gold-coin"></span><span class="wod-gold-coin"></span><span class="wod-gold-coin"></span></div><h4>15,000 <span>gold</span></h4><p>Room for an entire collection.</p><button class="menu-btn" data-steam-product="gold15000" onclick="WodSteamStore.buy('gold15000')">Buy · $10</button></article>
+                        <article class="gold-pack"><span class="gold-pack-badge">A little extra</span><div class="gold-pack-coins" aria-hidden="true"><span class="wod-gold-coin"></span></div><h4>1,000 <span>gold</span></h4><p>The smallest gold pack.</p><button class="menu-btn" data-steam-product="gold1000" onclick="WodSteamStore.buy('gold1000')">Buy · $1</button></article>
+                        <article class="gold-pack gold-pack-featured"><span class="gold-pack-badge">20% bonus gold</span><div class="gold-pack-coins" aria-hidden="true"><span class="wod-gold-coin"></span><span class="wod-gold-coin"></span></div><h4>6,000 <span>gold</span></h4><p>A mid-sized gold pack.</p><button class="menu-btn" data-steam-product="gold6000" onclick="WodSteamStore.buy('gold6000')">Buy · $5</button></article>
+                        <article class="gold-pack"><span class="gold-pack-badge">50% bonus gold</span><div class="gold-pack-coins" aria-hidden="true"><span class="wod-gold-coin"></span><span class="wod-gold-coin"></span><span class="wod-gold-coin"></span></div><h4>15,000 <span>gold</span></h4><p>The largest gold pack.</p><button class="menu-btn" data-steam-product="gold15000" onclick="WodSteamStore.buy('gold15000')">Buy · $10</button></article>
                     </div>
                     <div class="steam-store-footer"><p id="steamStoreStatus" role="status" aria-live="polite">Purchases use Steam Wallet.</p><button type="button" class="wod-editor-btn" id="steamRestorePurchases" onclick="WodSteamStore.refresh()">Refresh purchases</button></div>
                 </div>
 
                 <div id="shopTabTroops" class="shop-tab-pane active" data-shop-pane="troops" role="tabpanel">
-                <p>Spend <strong>500 gold</strong> to permanently unlock troop styles. Equip below — <strong>Yours</strong> and <strong>AI</strong> use independent picks.</p>
+                <p>Spend <strong>500 gold</strong> to unlock a troop skin for good. Equip skins below — <strong>Yours</strong> and <strong>AI</strong> are picked separately.</p>
 
                 <select id="shopSelectPlayer" class="shop-select-hidden" tabindex="-1" aria-hidden="true"></select>
                 <select id="shopSelectAi" class="shop-select-hidden" tabindex="-1" aria-hidden="true"></select>
@@ -1623,7 +1663,7 @@
                         <p class="shop-skin-section-title">Ancient civilizations</p>
                         <button type="button" class="menu-btn shop-purchase-all-btn" id="shopBuyAllAncientCiv" onclick="purchaseAllShopSkins('ancientCiv')">Purchase all</button>
                     </div>
-                    <p class="shop-skin-section-desc">Ancient-era counter shapes with classical emblems. Dual-emblem packs include two equip styles.</p>
+                    <p class="shop-skin-section-desc">Ancient-era counter shapes with classical emblems. Packs with 2 emblems give you two styles to equip.</p>
                     <button type="button" class="skin-card skin-missing locked" id="skinCivRome" onclick="purchaseUnitSkin('civRome')">
                         <canvas class="skin-preview" id="skinCivRomePreview" width="120" height="80" aria-hidden="true"></canvas>
                         Rome — 2 emblems
@@ -1752,12 +1792,16 @@
                 </div>
 
                 <div id="shopTabMaps" class="shop-tab-pane" data-shop-pane="missions" role="tabpanel" hidden>
-                    <p class="shop-tab-lead">Buy historical missions and campaign packs with gold, then play under <strong>Missions → Store</strong>. Win campaign stages in order to unlock the next; progress saves and unlocked stages stay replayable. Defeats and surrenders allow retries. Standalone missions are consumed only on victory.</p>
-                    <div id="shopMapOptions" class="shop-codex"></div>
+                    <p class="shop-tab-lead">Buy historical battles and campaigns with gold, then play them under <strong>Missions → Store</strong>. Win each stage of a campaign to unlock the next. Everything you buy stays yours: replay any battle or unlocked stage as often as you like.</p>
+                    <nav class="shop-mission-subtabs" role="tablist" aria-label="Kinds of mission">
+                        <button type="button" class="shop-subtab active" id="shopMissionTabCampaigns" data-mission-group="campaigns" role="tab" aria-selected="true" aria-controls="shopMapOptions">Campaigns<span class="shop-subtab-count"></span></button>
+                        <button type="button" class="shop-subtab" id="shopMissionTabBattles" data-mission-group="battles" role="tab" aria-selected="false" aria-controls="shopMapOptions">Battles<span class="shop-subtab-count"></span></button>
+                    </nav>
+                    <div id="shopMapOptions" class="shop-codex" role="tabpanel"></div>
                 </div>
 
                 <div id="shopTabMapSkins" class="shop-tab-pane" data-shop-pane="mapSkins" role="tabpanel" hidden>
-                    <p class="shop-tab-lead">Choose a <strong>battlefield pack</strong>. Preview terrain, units, structures, front lines and orders in every era, then unlock and equip your favorite. Atlas HD includes its aerial unit art, and Diorama 3D turns the whole battlefield into 3D models. Default uses your chosen troop skins; the other packs style both armies automatically.</p>
+                    <p class="shop-tab-lead">Choose a <strong>battlefield pack</strong>. Preview terrain, units, structures, front lines and orders in every era, then unlock and equip your favorite. Atlas HD comes with its own aerial unit art, and Diorama 3D turns the whole battlefield into 3D models. The Default pack uses your chosen troop skins; the other packs style both armies automatically.</p>
                     <div class="shop-option-grid" id="shopMapSkinOptions">
                         <button type="button" class="shop-option-card board-pack-card active" data-map-skin="default" onclick="wodPreviewMapPack('default')" aria-label="Preview Default battlefield pack">
                             <canvas data-board-thumb="default" width="1000" height="560" aria-hidden="true"></canvas>
@@ -1777,7 +1821,7 @@
                         </button>
                         <button type="button" class="shop-option-card board-pack-card" data-map-skin="whiteboard" onclick="wodPreviewMapPack('whiteboard')" aria-label="Preview Whiteboard battlefield pack">
                             <canvas data-board-thumb="whiteboard" width="1000" height="560" aria-hidden="true"></canvas>
-                            <span class="board-pack-card-copy"><span class="board-pack-card-tag">TOTAL ART CONVERSION</span><span class="shop-option-title">Whiteboard</span><span class="board-pack-card-note">Dry-erase landscapes, marker-drawn troops and bold battle plans. A fresh look for the whole battlefield.</span><span class="shop-option-badge">2,500 gold</span><span class="board-pack-card-action">Explore the pack →</span></span>
+                            <span class="board-pack-card-copy"><span class="board-pack-card-tag">TOTAL ART CONVERSION</span><span class="shop-option-title">Whiteboard</span><span class="board-pack-card-note">Dry-erase landscapes, marker-drawn troops and bold battle plans.</span><span class="shop-option-badge">2,500 gold</span><span class="board-pack-card-action">Explore the pack →</span></span>
                         </button>
                     </div>
                 </div>
@@ -1881,7 +1925,7 @@
         <div id="mapEditorPanel" class="overlay hidden">
             <div class="panel">
                 <h2>Map Editor</h2>
-                <p>Design your own island battlegrounds. Feature in development.</p>
+                <p>Design your own island battlegrounds.</p>
                 <button class="menu-btn" onclick="hidePanels()">Back</button>
             </div>
         </div>
@@ -1959,11 +2003,11 @@
                     <p style="margin:0 0 8px 0;">Orders and map tools.</p>
                     <label style="display:flex;align-items:flex-start;gap:10px;cursor:pointer;max-width:520px;">
                         <input type="checkbox" id="optShowOrdersWhenDeselected" class="opt-show-orders-sync" checked style="margin-top:3px;" />
-                        <span>Show move arrows for your units after you click away (orders stay visible until they arrive or you give new orders).</span>
+                        <span>Keep showing your units' move arrows after you click away, until they arrive or get new orders.</span>
                     </label>
                     <label style="display:flex;align-items:flex-start;gap:10px;cursor:pointer;max-width:520px;margin-top:10px;">
                         <input type="checkbox" id="optOrderArrowsFollowPathfinding" class="opt-order-arrows-follow-pathfinding-sync" checked style="margin-top:3px;" />
-                        <span>Draw move arrows along the computed march path (pathfinding) instead of waypoint / stroke guide lines.</span>
+                        <span>Draw move arrows along the route units will actually take, not straight between waypoints.</span>
                     </label>
                     <label style="display:flex;align-items:flex-start;gap:10px;cursor:pointer;max-width:520px;margin-top:10px;">
                         <input type="checkbox" id="optMapPings" class="opt-map-pings-sync" checked style="margin-top:3px;" onchange="wodMpPingSetEnabled(this.checked)" />
@@ -1979,12 +2023,25 @@
                     <h3 style="color:#4cb2e6;margin-top:0;">Accessibility</h3>
                     <label style="display:flex;align-items:flex-start;gap:10px;cursor:pointer;max-width:520px;">
                         <input type="checkbox" id="optColorBlind" class="opt-color-blind-sync" style="margin-top:3px;" />
-                        <span>Colour-blind colours: draw every side in colours chosen to stay apart for red-green and blue-yellow colour blindness. Only your screen changes; other players keep their own setting.</span>
+                        <span>Color-blind colors: draw every side in colors chosen to stay apart for red-green and blue-yellow color blindness. Only your screen changes; other players keep their own setting.</span>
+                    </label>
+                    <div class="setup-row wod-ui-scale-row" style="max-width:420px;margin-top:10px;">
+                        <label for="optUiScale">Interface size</label>
+                        <select id="optUiScale" class="opt-ui-scale-sync" style="flex:1" aria-label="Interface size"></select>
+                    </div>
+                    <p class="wod-ui-scale-row wod-ui-scale-help">Makes everything on screen bigger or smaller: menus, buttons, text and the map. Auto makes everything bigger on a large screen. Sizes too big for your screen are grayed out.</p>
+                    <p class="wod-ui-scale-browser wod-ui-scale-help" hidden>To make everything bigger or smaller in a web browser, use the browser's own zoom: hold Ctrl (Cmd on a Mac) and press + or −.</p>
+                </div>
+                <div class="settings-section">
+                    <h3 style="color:#b39ddb;margin-top:0;">Privacy</h3>
+                    <label style="display:flex;align-items:flex-start;gap:10px;cursor:pointer;max-width:520px;">
+                        <input type="checkbox" id="optShareStats" class="opt-share-stats-sync" checked style="margin-top:3px;" />
+                        <span>Share anonymous usage stats: how many matches are played and how they end, and how far new players get with the tutorial, to help improve the game. No names, chat or other personal details are sent.</span>
                     </label>
                 </div>
                 <div class="settings-section">
                     <h3 style="color:#f1c40f;margin-top:0;">Sound</h3>
-                    <p style="margin:0 0 8px 0;">Classical playlist (main menu and in-match). Pick a track to jump there — playback continues down the list afterward. Saved in this browser.</p>
+                    <p style="margin:0 0 8px 0;">Classical music for the menus and matches. Pick a track to jump to it; the playlist carries on from there. Saved in this browser.</p>
                     <label style="display:flex;align-items:center;gap:10px;max-width:420px;">
                         <span style="min-width:70px;">Volume</span>
                         <input type="range" class="wod-music-vol" min="0" max="100" value="100" style="flex:1;" aria-label="Music volume" />
@@ -2041,7 +2098,7 @@
                     <div class="credit-card" id="playtesterCredits">
                         <div class="credit-role"><span class="credit-coin-perch" data-coin-perch="2">Playtesters</span></div>
                         <div class="credit-name">Chris Meehan<br>Bailey Carpenter</div>
-                        <p class="credit-thanks">Thank you for helping shape Simple Wars. Your thoughtful suggestions contributed to the game’s design, and your time spent testing, finding bugs and sharing feedback helped make every battle better.</p>
+                        <p class="credit-thanks">Thank you for helping shape Simple Wars. Your ideas went into the game’s design, and your testing, bug reports and feedback made every battle better.</p>
                     </div>
                     <!-- Players with the Supporter Pack put their names here (js/credits.js, server/credits.js). -->
                     <div class="credit-card credits-supporters" id="wodCreditsSupporters">
@@ -2053,9 +2110,9 @@
                     <div class="credit-card">
                         <div class="credit-role"><span class="credit-coin-perch" data-coin-perch="3">Music soundtrack</span></div>
                         <div class="credit-name credit-music-body">
-                            <p><strong class="credits-music-count">Music soundtrack</strong> · Classical BGM inspired by Hearts of Iron (2002).</p>
-                            <p>Recording credits, original sources and licenses are listed for every shipped track. Full offline attributions: <a href="sounds/music/SOURCES.txt" target="_blank" rel="noopener">Music sources</a>.</p>
-                            <ol class="credits-music-list" data-no-i18n><li>Loading soundtrack credits…</li></ol>
+                            <p><strong class="credits-music-count">Music soundtrack</strong> · Classical music inspired by Hearts of Iron (2002).</p>
+                            <p>Every track lists its recording credits, original source and license. Full attributions: <a href="sounds/music/SOURCES.txt" target="_blank" rel="noopener">Music sources</a>.</p>
+                            <ol class="credits-music-list"><li>Loading soundtrack credits…</li></ol>
                             <div class="credits-music-attr"></div>
                         </div>
                     </div>
@@ -2071,13 +2128,17 @@
                 <header class="wod-m-status">
                     <div class="wod-m-status-accent" aria-hidden="true"></div>
                     <div class="wod-m-kpis">
-                        <div class="wod-m-kpi wod-m-resource-card">
+                        <div class="wod-m-kpi wod-m-resource-card wod-hud-tip-host" data-hud-tip="economy">
                             <span class="wod-m-resource-mark" aria-hidden="true">$</span>
-                            <span class="wod-m-resource-values"><span class="wod-m-kpi-val" data-ui-sync="ui-money">0</span><span class="wod-m-resource-rate" data-ui-sync="ui-economy-net">+0/s</span></span>
+                            <span class="wod-m-resource-values"><span class="wod-m-kpi-val" data-ui-sync="ui-money">0</span><span class="wod-m-resource-rate" data-ui-sync="ui-economy-net">+0/s</span><span class="wod-hud-trade wod-m-resource-trade is-zero"><span class="wod-hud-trade-lbl">Trade</span> <span class="wod-hud-trade-val" data-ui-sync="ui-trade-money">+$0/min</span></span></span>
                         </div>
-                        <div class="wod-m-kpi wod-m-resource-card">
+                        <div class="wod-m-kpi wod-m-resource-card wod-hud-tip-host" data-hud-tip="manpower">
                             <span class="wod-m-resource-mark wod-m-resource-mark--mp" aria-hidden="true">MP</span>
-                            <span class="wod-m-resource-values"><span class="wod-m-kpi-val" data-ui-sync="ui-manpower">0</span><span class="wod-m-resource-rate" data-ui-sync="ui-manpower-net">+0/s</span></span>
+                            <span class="wod-m-resource-values"><span class="wod-m-kpi-val" data-ui-sync="ui-manpower">0</span><span class="wod-m-resource-rate" data-ui-sync="ui-manpower-net">+0/s</span><span class="wod-hud-trade wod-m-resource-trade is-zero"><span class="wod-hud-trade-lbl">Trade</span> <span class="wod-hud-trade-val" data-ui-sync="ui-trade-manpower">+0/min</span></span></span>
+                        </div>
+                        <div class="wod-m-kpi wod-m-resource-card wod-hud-tip-host" data-hud-tip="lumber">
+                            <span class="wod-m-resource-mark wod-m-resource-mark--lumber" aria-hidden="true"><svg viewBox="0 0 32 32" fill="none" stroke-linecap="round"><path d="M13.9 10.93l4 -2.5M9.55 18.47l4 -2.5M18.25 18.47l4 -2.5M5.2 26l4 -2.5M13.9 26l4 -2.5M22.6 26l4 -2.5" stroke="#24150a" stroke-width="10"/><path d="M13.9 10.93l4 -2.5M9.55 18.47l4 -2.5M18.25 18.47l4 -2.5M5.2 26l4 -2.5M13.9 26l4 -2.5M22.6 26l4 -2.5" stroke="#7a4b24" stroke-width="8.4"/><path d="M15.16 7.91l4 -2.5M10.81 15.44l4 -2.5M19.51 15.44l4 -2.5M6.46 22.98l4 -2.5M15.16 22.98l4 -2.5M23.86 22.98l4 -2.5" stroke="#a36a36" stroke-width="1.76"/><path d="M8.9 10.93a5 5 0 1 0 10 0a5 5 0 1 0 -10 0M4.55 18.47a5 5 0 1 0 10 0a5 5 0 1 0 -10 0M13.25 18.47a5 5 0 1 0 10 0a5 5 0 1 0 -10 0M0.2 26a5 5 0 1 0 10 0a5 5 0 1 0 -10 0M8.9 26a5 5 0 1 0 10 0a5 5 0 1 0 -10 0M17.6 26a5 5 0 1 0 10 0a5 5 0 1 0 -10 0" fill="#24150a"/><path d="M9.7 10.93a4.2 4.2 0 1 0 8.4 0a4.2 4.2 0 1 0 -8.4 0M5.35 18.47a4.2 4.2 0 1 0 8.4 0a4.2 4.2 0 1 0 -8.4 0M14.05 18.47a4.2 4.2 0 1 0 8.4 0a4.2 4.2 0 1 0 -8.4 0M1 26a4.2 4.2 0 1 0 8.4 0a4.2 4.2 0 1 0 -8.4 0M9.7 26a4.2 4.2 0 1 0 8.4 0a4.2 4.2 0 1 0 -8.4 0M18.4 26a4.2 4.2 0 1 0 8.4 0a4.2 4.2 0 1 0 -8.4 0" fill="#8a5628"/><path d="M10.71 10.93a3.19 3.19 0 1 0 6.38 0a3.19 3.19 0 1 0 -6.38 0M6.36 18.47a3.19 3.19 0 1 0 6.38 0a3.19 3.19 0 1 0 -6.38 0M15.06 18.47a3.19 3.19 0 1 0 6.38 0a3.19 3.19 0 1 0 -6.38 0M2.01 26a3.19 3.19 0 1 0 6.38 0a3.19 3.19 0 1 0 -6.38 0M10.71 26a3.19 3.19 0 1 0 6.38 0a3.19 3.19 0 1 0 -6.38 0M19.41 26a3.19 3.19 0 1 0 6.38 0a3.19 3.19 0 1 0 -6.38 0" fill="#f0d29a"/><path d="M12.05 10.93a1.85 1.85 0 1 0 3.7 0a1.85 1.85 0 1 0 -3.7 0M7.7 18.47a1.85 1.85 0 1 0 3.7 0a1.85 1.85 0 1 0 -3.7 0M16.4 18.47a1.85 1.85 0 1 0 3.7 0a1.85 1.85 0 1 0 -3.7 0M3.35 26a1.85 1.85 0 1 0 3.7 0a1.85 1.85 0 1 0 -3.7 0M12.05 26a1.85 1.85 0 1 0 3.7 0a1.85 1.85 0 1 0 -3.7 0M20.75 26a1.85 1.85 0 1 0 3.7 0a1.85 1.85 0 1 0 -3.7 0" stroke="#c48e52" stroke-width="0.63"/><path d="M13.35 10.93a0.55 0.55 0 1 0 1.09 0a0.55 0.55 0 1 0 -1.09 0M9 18.47a0.55 0.55 0 1 0 1.09 0a0.55 0.55 0 1 0 -1.09 0M17.7 18.47a0.55 0.55 0 1 0 1.09 0a0.55 0.55 0 1 0 -1.09 0M4.65 26a0.55 0.55 0 1 0 1.09 0a0.55 0.55 0 1 0 -1.09 0M13.35 26a0.55 0.55 0 1 0 1.09 0a0.55 0.55 0 1 0 -1.09 0M22.05 26a0.55 0.55 0 1 0 1.09 0a0.55 0.55 0 1 0 -1.09 0" fill="#a86f3a"/></svg></span>
+                            <span class="wod-m-resource-values"><span class="wod-m-kpi-val" data-ui-sync="ui-lumber">0</span><span class="wod-m-resource-rate" data-ui-sync="ui-lumber-net">+0/s</span><span class="wod-hud-trade wod-m-resource-trade is-zero"><span class="wod-hud-trade-lbl">Trade</span> <span class="wod-hud-trade-val" data-ui-sync="ui-trade-lumber">+0/min</span></span></span>
                         </div>
                     </div>
                     <div class="wod-m-objective-hud" id="hudObjectiveMobileBlock">
@@ -2116,10 +2177,13 @@
                     <button type="button" class="wod-m-tab" role="tab" data-wod-mtab="cities" aria-selected="false" aria-label="City list and buildings">
                         <span class="wod-m-tab-glyph" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 21V10l4-2 4 2 4-3 4 2v12H4zM8 21v-6h3v6m5 0v-8h3v8"/></svg></span><span class="wod-m-tab-lbl">Cities</span>
                     </button>
+                    <button type="button" class="wod-m-tab" role="tab" data-wod-mtab="trade" aria-selected="false" aria-label="Convoys, routes and trade links">
+                        <span class="wod-m-tab-glyph" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 15h18l-3 5H6l-3-5zM12 3v12M12 4l6 8h-6"/></svg></span><span class="wod-m-tab-lbl">Trade</span>
+                    </button>
                     <button type="button" class="wod-m-tab" role="tab" data-wod-mtab="map" aria-selected="false" aria-label="Terrain legend and map layers">
                         <span class="wod-m-tab-glyph" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 5.5l6-2.5 6 2.5L21 3v15.5L15 21l-6-2.5L3 21V5.5zM9 3v15.5M15 5.5V21"/></svg></span><span class="wod-m-tab-lbl">Map</span>
                     </button>
-                    <button type="button" class="wod-m-tab" role="tab" data-wod-mtab="build" aria-selected="false" aria-label="Factories, harbors, forts">
+                    <button type="button" class="wod-m-tab" role="tab" data-wod-mtab="build" aria-selected="false" aria-label="Factories, docks, forts">
                         <span class="wod-m-tab-glyph" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 21V9h5v12M10 21V3h5v18M17 21V7h4v14M5 12h1m-1 3h1m6-8h1m-1 4h1m-1 4h1m7-5h-1m1 4h-1"/></svg></span><span class="wod-m-tab-lbl">Buildings</span>
                     </button>
                     <button type="button" class="wod-m-tab" role="tab" data-wod-mtab="units" aria-selected="false" aria-label="Train combat units" id="wodMTabUnits">
@@ -2129,13 +2193,14 @@
                 </div>
             </div>
             <div class="wod-hud-top">
-                <div class="wod-hud-compact" aria-label="Economy and manpower summary">
+                <div class="wod-hud-compact" aria-label="Money, manpower and lumber">
                     <div class="wod-hud-compact-group wod-hud-tip-host" data-hud-tip="economy">
                         <span class="wod-m-resource-mark" aria-hidden="true">$</span>
                         <span class="wod-hud-compact-values">
                             <span class="wod-hud-compact-title">Economy</span>
                             <span class="wod-hud-compact-total" data-ui-sync="ui-money">0</span>
                             <span class="wod-hud-compact-rate" id="ui-economy-net" data-ui-sync="ui-economy-net">+0/s</span>
+                            <span class="wod-hud-trade is-zero"><span class="wod-hud-trade-lbl">Trade</span> <span class="wod-hud-trade-val" data-ui-sync="ui-trade-money">+$0/min</span></span>
                         </span>
                     </div>
                     <div class="wod-hud-compact-group wod-hud-tip-host" data-hud-tip="manpower">
@@ -2144,17 +2209,31 @@
                             <span class="wod-hud-compact-title">Manpower</span>
                             <span class="wod-hud-compact-total" data-ui-sync="ui-manpower">0</span>
                             <span class="wod-hud-compact-rate" id="ui-manpower-net" data-ui-sync="ui-manpower-net">+0/s</span>
+                            <span class="wod-hud-trade is-zero"><span class="wod-hud-trade-lbl">Trade</span> <span class="wod-hud-trade-val" data-ui-sync="ui-trade-manpower">+0/min</span></span>
+                        </span>
+                    </div>
+                    <div class="wod-hud-compact-group wod-hud-tip-host" data-hud-tip="lumber">
+                        <span class="wod-m-resource-mark wod-m-resource-mark--lumber" aria-hidden="true"><svg viewBox="0 0 32 32" fill="none" stroke-linecap="round"><path d="M13.9 10.93l4 -2.5M9.55 18.47l4 -2.5M18.25 18.47l4 -2.5M5.2 26l4 -2.5M13.9 26l4 -2.5M22.6 26l4 -2.5" stroke="#24150a" stroke-width="10"/><path d="M13.9 10.93l4 -2.5M9.55 18.47l4 -2.5M18.25 18.47l4 -2.5M5.2 26l4 -2.5M13.9 26l4 -2.5M22.6 26l4 -2.5" stroke="#7a4b24" stroke-width="8.4"/><path d="M15.16 7.91l4 -2.5M10.81 15.44l4 -2.5M19.51 15.44l4 -2.5M6.46 22.98l4 -2.5M15.16 22.98l4 -2.5M23.86 22.98l4 -2.5" stroke="#a36a36" stroke-width="1.76"/><path d="M8.9 10.93a5 5 0 1 0 10 0a5 5 0 1 0 -10 0M4.55 18.47a5 5 0 1 0 10 0a5 5 0 1 0 -10 0M13.25 18.47a5 5 0 1 0 10 0a5 5 0 1 0 -10 0M0.2 26a5 5 0 1 0 10 0a5 5 0 1 0 -10 0M8.9 26a5 5 0 1 0 10 0a5 5 0 1 0 -10 0M17.6 26a5 5 0 1 0 10 0a5 5 0 1 0 -10 0" fill="#24150a"/><path d="M9.7 10.93a4.2 4.2 0 1 0 8.4 0a4.2 4.2 0 1 0 -8.4 0M5.35 18.47a4.2 4.2 0 1 0 8.4 0a4.2 4.2 0 1 0 -8.4 0M14.05 18.47a4.2 4.2 0 1 0 8.4 0a4.2 4.2 0 1 0 -8.4 0M1 26a4.2 4.2 0 1 0 8.4 0a4.2 4.2 0 1 0 -8.4 0M9.7 26a4.2 4.2 0 1 0 8.4 0a4.2 4.2 0 1 0 -8.4 0M18.4 26a4.2 4.2 0 1 0 8.4 0a4.2 4.2 0 1 0 -8.4 0" fill="#8a5628"/><path d="M10.71 10.93a3.19 3.19 0 1 0 6.38 0a3.19 3.19 0 1 0 -6.38 0M6.36 18.47a3.19 3.19 0 1 0 6.38 0a3.19 3.19 0 1 0 -6.38 0M15.06 18.47a3.19 3.19 0 1 0 6.38 0a3.19 3.19 0 1 0 -6.38 0M2.01 26a3.19 3.19 0 1 0 6.38 0a3.19 3.19 0 1 0 -6.38 0M10.71 26a3.19 3.19 0 1 0 6.38 0a3.19 3.19 0 1 0 -6.38 0M19.41 26a3.19 3.19 0 1 0 6.38 0a3.19 3.19 0 1 0 -6.38 0" fill="#f0d29a"/><path d="M12.05 10.93a1.85 1.85 0 1 0 3.7 0a1.85 1.85 0 1 0 -3.7 0M7.7 18.47a1.85 1.85 0 1 0 3.7 0a1.85 1.85 0 1 0 -3.7 0M16.4 18.47a1.85 1.85 0 1 0 3.7 0a1.85 1.85 0 1 0 -3.7 0M3.35 26a1.85 1.85 0 1 0 3.7 0a1.85 1.85 0 1 0 -3.7 0M12.05 26a1.85 1.85 0 1 0 3.7 0a1.85 1.85 0 1 0 -3.7 0M20.75 26a1.85 1.85 0 1 0 3.7 0a1.85 1.85 0 1 0 -3.7 0" stroke="#c48e52" stroke-width="0.63"/><path d="M13.35 10.93a0.55 0.55 0 1 0 1.09 0a0.55 0.55 0 1 0 -1.09 0M9 18.47a0.55 0.55 0 1 0 1.09 0a0.55 0.55 0 1 0 -1.09 0M17.7 18.47a0.55 0.55 0 1 0 1.09 0a0.55 0.55 0 1 0 -1.09 0M4.65 26a0.55 0.55 0 1 0 1.09 0a0.55 0.55 0 1 0 -1.09 0M13.35 26a0.55 0.55 0 1 0 1.09 0a0.55 0.55 0 1 0 -1.09 0M22.05 26a0.55 0.55 0 1 0 1.09 0a0.55 0.55 0 1 0 -1.09 0" fill="#a86f3a"/></svg></span>
+                        <span class="wod-hud-compact-values">
+                            <span class="wod-hud-compact-title">Lumber</span>
+                            <span class="wod-hud-compact-total" data-ui-sync="ui-lumber">0</span>
+                            <span class="wod-hud-compact-rate" id="ui-lumber-net" data-ui-sync="ui-lumber-net">+0/s</span>
+                            <span class="wod-hud-trade is-zero"><span class="wod-hud-trade-lbl">Trade</span> <span class="wod-hud-trade-val" data-ui-sync="ui-trade-lumber">+0/min</span></span>
                         </span>
                     </div>
                 </div>
                 <div class="top-bar">
-                    <button type="button" class="build-btn wod-stats-btn" id="wodStatsBtn" onclick="toggleWodStatsPanel()">
+                    <button type="button" class="build-btn wod-stats-btn" id="wodStatsBtn" onclick="toggleWodStatsPanel()" title="Full stats and player standings">
                         <span class="wod-pc-prod-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="3"/><circle cx="12" cy="8" r="1.15" fill="currentColor" stroke="none"/><path d="M12 11v6m-2 0h4"/></svg></span>
                         Stats
                     </button>
                     <button type="button" class="build-btn wod-cities-btn" id="wodCitiesBtn" onclick="toggleWodCitiesPanel()" title="City list and buildings">
                         <span class="wod-pc-prod-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 21V10l4-2 4 2 4-3 4 2v12H4zM8 21v-6h3v6m5 0v-8h3v8"/></svg></span>
                         Cities
+                    </button>
+                    <button type="button" class="build-btn wod-trade-btn" id="wodTradeBtn" onclick="toggleWodTradePanel()" title="Convoys, routes and trade links">
+                        <span class="wod-pc-prod-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 15h18l-3 5H6l-3-5zM12 3v12M12 4l6 8h-6"/></svg></span>
+                        Trade
                     </button>
                     <div class="wod-hud-objective" id="hudObjectiveDesktop">
                         <span class="wod-m-objective-icon" aria-hidden="true"><span></span></span>
@@ -2191,15 +2270,18 @@
                         </div>
                         <div id="terrainKeyBody"></div>
                     </div>
-                    <div class="layer-toggles collapsed">
-                        <button type="button" class="layer-btn layer-master" onclick="toggleLayerPanel()">Layers</button>
-                        <button class="layer-btn active" id="btnLayerTerrain" onclick="toggleLayer('terrain')" title="Terrain: full color — click for white map view">Terrain</button>
-                        <button class="layer-btn active" id="btnLayerDiplomacy" onclick="toggleLayer('diplomacy')">Diplomacy</button>
-                        <button class="layer-btn" id="btnLayerTerritory" onclick="toggleLayer('territory')">Territory</button>
-                        <button class="layer-btn" id="btnLayerCities" onclick="toggleLayer('cities')">Cities</button>
-                        <button class="layer-btn active" id="btnLayerCityNames" onclick="toggleLayer('cityNames')">City Names</button>
-                        <button class="layer-btn active" id="btnLayerUnits" onclick="toggleLayer('units')">Units</button>
-                        <button class="layer-btn active" id="btnLayerStructures" onclick="toggleLayer('structures')" title="Show forts on the map and their defense aura">Structures</button>
+                    <div class="layer-toggles" id="wodLayers">
+                        <button type="button" class="layer-head" id="wodLayersToggle" onclick="toggleLayerPanel()" aria-expanded="true" aria-controls="wodLayersBody" title="Collapse layers"><span class="layer-head-box" aria-hidden="true">−</span><span class="layer-head-title">Layers</span></button>
+                        <div class="layer-body" id="wodLayersBody">
+                        <button type="button" class="layer-btn active" id="btnLayerTerrain" role="switch" aria-checked="true" onclick="toggleLayer('terrain')" title="Terrain: full color. Click for a plain map with white land and blue water."><span class="layer-ico" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M1 13.5l4.6-8 3 4.6 2-2.6 4.4 6z"/></svg></span><span class="layer-name">Terrain</span><span class="layer-switch" aria-hidden="true"></span></button>
+                        <button type="button" class="layer-btn active" id="btnLayerDiplomacy" role="switch" aria-checked="true" onclick="toggleLayer('diplomacy')"><span class="layer-ico" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M3.5 14.5V2M3.5 2.5h9l-2.2 3 2.2 3h-9"/></svg></span><span class="layer-name">Diplomacy</span><span class="layer-switch" aria-hidden="true"></span></button>
+                        <button type="button" class="layer-btn" id="btnLayerTerritory" role="switch" aria-checked="false" onclick="toggleLayer('territory')"><span class="layer-ico" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M2 5l5-3 7 2.5-1 7.5-6 2.5-5-4z" stroke-dasharray="2.2 1.6"/></svg></span><span class="layer-name">Territory</span><span class="layer-switch" aria-hidden="true"></span></button>
+                        <button type="button" class="layer-btn" id="btnLayerCities" role="switch" aria-checked="false" onclick="toggleLayer('cities')"><span class="layer-ico" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M2 14.5V6.5h2.5v2h2v-4h3v4h2v-2H14v8zM7 14.5v-3h2v3"/></svg></span><span class="layer-name">Cities</span><span class="layer-switch" aria-hidden="true"></span></button>
+                        <button type="button" class="layer-btn active" id="btnLayerCityNames" role="switch" aria-checked="true" onclick="toggleLayer('cityNames')"><span class="layer-ico" aria-hidden="true"><svg viewBox="0 0 16 16"><rect x="1.5" y="4.5" width="13" height="7" rx="1.5"/><path d="M4 8h8"/></svg></span><span class="layer-name">City Names</span><span class="layer-switch" aria-hidden="true"></span></button>
+                        <button type="button" class="layer-btn active" id="btnLayerUnits" role="switch" aria-checked="true" onclick="toggleLayer('units')"><span class="layer-ico" aria-hidden="true"><svg viewBox="0 0 16 16"><rect x="1.5" y="3.5" width="13" height="9" rx="1"/><path d="M1.5 3.5l13 9M14.5 3.5l-13 9"/></svg></span><span class="layer-name">Units</span><span class="layer-switch" aria-hidden="true"></span></button>
+                        <button type="button" class="layer-btn active" id="btnLayerStructures" role="switch" aria-checked="true" onclick="toggleLayer('structures')" title="Show forts and their blue rings on the map"><span class="layer-ico" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M3 14.5v-8h10v8M3 6.5V2.5h2v2h2v-2h2v2h2v-2h2v4M6.5 14.5v-3.5h3v3.5"/></svg></span><span class="layer-name">Structures</span><span class="layer-switch" aria-hidden="true"></span></button>
+                        <button type="button" class="layer-btn active" id="btnLayerResources" role="switch" aria-checked="true" onclick="toggleLayer('resources')" title="Show ore, timber and farmland, the mines, lumber camps and farms on them, and the convoy roads"><span class="layer-ico" aria-hidden="true"><svg viewBox="0 0 16 16"><circle cx="4.8" cy="11" r="2.6"/><circle cx="11.2" cy="11" r="2.6"/><circle cx="8" cy="5.4" r="2.6"/></svg></span><span class="layer-name">Resources</span><span class="layer-switch" aria-hidden="true"></span></button>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -2208,15 +2290,19 @@
                 <div class="wod-m-sheet wod-m-sheet--build">
                     <div class="wod-m-sheet-banner">
                         <span class="wod-m-sheet-title">Structures</span>
-                        <span class="wod-m-sheet-sub">Factories · farms · harbors · forts · bridges · tap towns / drag a bridge from bank to bank.</span>
+                        <span class="wod-m-sheet-sub">Factories, granaries and admiralties go in towns. Docks go on your coast. Mines, lumber camps and farms go on resource sites. Drag a bridge from bank to bank.</span>
                     </div>
-                    <div class="bottom-bar" id="buildStructuresBarMobile">
-                        <button class="build-btn" onclick="beginFactoryBuild()" title="Costs $4000. Requires owned city without a factory.">Build Factory ($4k)</button>
-                        <button class="build-btn" onclick="beginFarmBuild()" title="Costs $2400. Requires owned city without a farm. Boosts manpower growth.">Build Farm ($2.4k)</button>
-                        <button class="build-btn" onclick="beginHarborBuild()" title="Costs $2000. City must border water without a harbor.">Build Harbor ($2k)</button>
-                        <button class="build-btn" onclick="beginFortBuild()" title="Costs $3000. Place on owned land (not city cores). Forts may be built near each other; defense bonuses do not stack.">Build Fort ($3k)</button>
-                        <button type="button" class="build-btn" onclick="beginHospitalBuild()" title="Costs $3000 · 60s. Restores supplied units in its pink radius when safe.">Build Hospital ($3k)</button>
-                        <button class="build-btn" onclick="beginBridgeBuild()" title="Costs $1000 per water cell crossed, up to 4 cells. Press on one bank and drag to the other.">Build Bridge ($1k/cell)</button>
+                    <div class="bottom-bar wod-prod-grid" id="buildStructuresBarMobile">
+                        <button type="button" class="build-btn" onclick="beginFactoryBuild()">Factory</button>
+                        <button type="button" class="build-btn" onclick="beginFarmBuild()">Granary</button>
+                        <button type="button" class="build-btn" onclick="beginHarborBuild()">Admiralty</button>
+                        <button type="button" class="build-btn" onclick="beginMineBuild()">Mine</button>
+                        <button type="button" class="build-btn" onclick="beginLumberCampBuild()">Lumber camp</button>
+                        <button type="button" class="build-btn" onclick="beginFarmsteadBuild()">Farm</button>
+                        <button type="button" class="build-btn" onclick="beginDockBuild()">Dock</button>
+                        <button type="button" class="build-btn" onclick="beginFortBuild()">Fort</button>
+                        <button type="button" class="build-btn" onclick="beginHospitalBuild()">Hospital</button>
+                        <button type="button" class="build-btn" onclick="beginBridgeBuild()">Bridge</button>
                     </div>
                 </div>
             </div>
@@ -2225,17 +2311,17 @@
                 <div class="wod-m-sheet wod-m-sheet--units">
                     <div class="wod-m-sheet-banner">
                         <span class="wod-m-sheet-title">Army</span>
-                        <span class="wod-m-sheet-sub">Recruit from qualifying cities.</span>
+                        <span class="wod-m-sheet-sub">Most units train in your towns. Ships and marines train at your docks.</span>
                     </div>
-                    <div class="bottom-bar" id="buildUnitsBarMobile">
-                        <button class="build-btn" onclick="buyUnit('light')" title="Costs $1000, 2000 MP. Requires City.">Train Infantry ($1000, 2k MP)</button>
-                        <button type="button" class="build-btn" onclick="buyUnit('motorized')">Train Motorized Infantry ($3,000, 2.4k MP)</button>
-                        <button type="button" class="build-btn" onclick="buyUnit('mountaineer')">Train Mountaineers ($1,600, 2k MP)</button>
-                        <button class="build-btn" onclick="buyUnit('marine')" title="Costs $1000, 2000 MP. Coastal cities only.">Train Marines ($1000, 2k MP)</button>
-                        <button class="build-btn" onclick="buyUnit('heavy')" title="Costs $8000, 2000 MP. Requires Factory.">Train Armor ($8k, 2k MP)</button>
-                        <button class="build-btn" onclick="buyUnit('ship')" title="Costs $7600, 10000 MP. Requires Harbor.">Build Ship ($7.6k, 10k MP)</button>
-                            <button type="button" class="build-btn" onclick="buyUnit('transport')" title="One land unit. Harbor required. 18 seconds. Weak: 50 HP.">Build Transport ($2k, 1k MP)</button>
-                            <button type="button" class="build-btn" onclick="buyUnit('supply')" title="Supplies nearby troops on shore or aboard transports. Harbor required. 22 seconds. 50 HP.">Build Supply Ship ($2.4k, 1k MP)</button>
+                    <div class="bottom-bar wod-prod-grid" id="buildUnitsBarMobile">
+                        <button type="button" class="build-btn" onclick="buyUnit('light')">Infantry</button>
+                        <button type="button" class="build-btn" onclick="buyUnit('mountaineer')">Mountaineers</button>
+                        <button type="button" class="build-btn" onclick="buyUnit('motorized')">Motorized infantry</button>
+                        <button type="button" class="build-btn" onclick="buyUnit('heavy')">Armor</button>
+                        <button type="button" class="build-btn" onclick="buyUnit('marine')">Marines</button>
+                        <button type="button" class="build-btn" onclick="buyUnit('ship')">Warship</button>
+                        <button type="button" class="build-btn" onclick="buyUnit('transport')">Transport</button>
+                        <button type="button" class="build-btn" onclick="buyUnit('supply')">Supply ship</button>
                     </div>
                 </div>
             </div>
@@ -2243,23 +2329,27 @@
             <div class="wod-pc-prod-root wod-pc-collapsed" id="wodPcProdRoot" aria-label="Production">
                 <div class="wod-pc-prod-slide">
                     <div class="wod-pc-prod-pane-wrap">
-                        <div class="wod-pc-prod-pane active" data-wod-pc-pane="structures" role="tabpanel">
-                            <button type="button" class="build-btn" onclick="beginFactoryBuild()" title="Costs $4000. Requires owned city.">Build Factory ($4k)</button>
-                            <button type="button" class="build-btn" onclick="beginFarmBuild()" title="Costs $2400. Requires owned city. Boosts manpower growth.">Build Farm ($2.4k)</button>
-                            <button type="button" class="build-btn" onclick="beginHarborBuild()" title="Costs $2000. City bordering water.">Build Harbor ($2k)</button>
-                            <button type="button" class="build-btn" onclick="beginFortBuild()" title="Costs $3000. Place on owned terrain. Forts can be built close together; aura bonuses do not stack.">Build Fort ($3k)</button>
-                            <button type="button" class="build-btn" onclick="beginHospitalBuild()" title="Costs $3000 · 60s. Restores supplied units in its pink radius when safe.">Build Hospital ($3k)</button>
-                            <button type="button" class="build-btn" onclick="beginBridgeBuild()" title="Costs $1000 per water cell crossed, up to 4 cells. Press on one bank and drag to the other.">Build Bridge ($1k/cell)</button>
+                        <div class="wod-pc-prod-pane wod-prod-grid active" data-wod-pc-pane="structures" role="tabpanel">
+                            <button type="button" class="build-btn" onclick="beginFactoryBuild()">Factory</button>
+                            <button type="button" class="build-btn" onclick="beginFarmBuild()">Granary</button>
+                            <button type="button" class="build-btn" onclick="beginHarborBuild()">Admiralty</button>
+                            <button type="button" class="build-btn" onclick="beginMineBuild()">Mine</button>
+                            <button type="button" class="build-btn" onclick="beginLumberCampBuild()">Lumber camp</button>
+                            <button type="button" class="build-btn" onclick="beginFarmsteadBuild()">Farm</button>
+                            <button type="button" class="build-btn" onclick="beginDockBuild()">Dock</button>
+                            <button type="button" class="build-btn" onclick="beginFortBuild()">Fort</button>
+                            <button type="button" class="build-btn" onclick="beginHospitalBuild()">Hospital</button>
+                            <button type="button" class="build-btn" onclick="beginBridgeBuild()">Bridge</button>
                         </div>
-                        <div class="wod-pc-prod-pane" data-wod-pc-pane="units" role="tabpanel" id="wodPcProdPaneUnits">
-                            <button type="button" class="build-btn" onclick="buyUnit('light')" title="Train infantry ($1000).">Train Infantry ($1000, 2k MP)</button>
-                            <button type="button" class="build-btn" onclick="buyUnit('motorized')">Train Motorized Infantry ($3,000, 2.4k MP)</button>
-                            <button type="button" class="build-btn" onclick="buyUnit('mountaineer')">Train Mountaineers ($1,600, 2k MP)</button>
-                            <button type="button" class="build-btn" onclick="buyUnit('marine')" title="Train marines ($1000).">Train Marines ($1000, 2k MP)</button>
-                            <button type="button" class="build-btn" onclick="buyUnit('heavy')" title="Train armor ($8000).">Train Armor ($8k, 2k MP)</button>
-                            <button type="button" class="build-btn" onclick="buyUnit('ship')" title="Build ship ($7600).">Build Ship ($7.6k, 10k MP)</button>
-                            <button type="button" class="build-btn" onclick="buyUnit('transport')" title="One land unit. Harbor required. 18 seconds. Weak: 50 HP.">Build Transport ($2k, 1k MP)</button>
-                            <button type="button" class="build-btn" onclick="buyUnit('supply')" title="Supplies nearby troops on shore or aboard transports. Harbor required. 22 seconds. 50 HP.">Build Supply Ship ($2.4k, 1k MP)</button>
+                        <div class="wod-pc-prod-pane wod-prod-grid" data-wod-pc-pane="units" role="tabpanel" id="wodPcProdPaneUnits">
+                            <button type="button" class="build-btn" onclick="buyUnit('light')">Infantry</button>
+                            <button type="button" class="build-btn" onclick="buyUnit('mountaineer')">Mountaineers</button>
+                            <button type="button" class="build-btn" onclick="buyUnit('motorized')">Motorized infantry</button>
+                            <button type="button" class="build-btn" onclick="buyUnit('heavy')">Armor</button>
+                            <button type="button" class="build-btn" onclick="buyUnit('marine')">Marines</button>
+                            <button type="button" class="build-btn" onclick="buyUnit('ship')">Warship</button>
+                            <button type="button" class="build-btn" onclick="buyUnit('transport')">Transport</button>
+                            <button type="button" class="build-btn" onclick="buyUnit('supply')">Supply ship</button>
                         </div>
                     </div>
                 </div>
@@ -2283,7 +2373,7 @@
                 <div class="info-identity">
                     <div class="info-emblem-wrap">
                         <div id="infoEmblem" class="unit-emblem">?</div>
-                        <span id="infoVeteranBadge" class="info-veteran-badge" hidden title="Veteran unit — +10% combat stats">★</span>
+                        <span id="infoVeteranBadge" class="info-veteran-badge" hidden title="Veteran: +10% damage">★</span>
                     </div>
                     <div class="info-name-block">
                         <div class="info-name-row">
@@ -2383,8 +2473,8 @@
                         <div class="info-record-item"><span>Losses</span><strong id="infoRecordLosses">0</strong></div>
                         <div class="info-record-item" id="infoRecordTankKillsRow" hidden><span>Tanks killed</span><strong id="infoRecordTankKills">0</strong></div>
                         <div class="info-record-item" id="infoRecordTankLossesRow" hidden><span>Tanks lost</span><strong id="infoRecordTankLosses">0</strong></div>
-                        <div class="info-record-item"><span>Attrition personnel</span><strong id="infoRecordAttritionPersonnel">0</strong></div>
-                        <div class="info-record-item"><span>Attrition armor</span><strong id="infoRecordAttritionArmor">0</strong></div>
+                        <div class="info-record-item"><span>Personnel lost to attrition</span><strong id="infoRecordAttritionPersonnel">0</strong></div>
+                        <div class="info-record-item"><span>Armor lost to attrition</span><strong id="infoRecordAttritionArmor">0</strong></div>
                         <div class="info-record-item info-record-item--wide"><span>Experience</span><strong id="infoRecordXp">0</strong></div>
                         <div class="info-record-item info-record-item--wide"><span>Status</span><strong id="infoRecordRank">Regular</strong></div>
                     </div>
@@ -2408,7 +2498,7 @@
                     <button type="button" class="info-card-page-btn" id="infoCardPageNext" aria-label="Next page">&#8250;</button>
                 </div>
                 </div>
-                <button type="button" id="wodInfoCardToggle" class="info-card-edge-toggle" hidden aria-hidden="true" tabindex="-1" aria-expanded="true" aria-controls="infoCardBody" title="Tuck unit sheet">
+                <button type="button" id="wodInfoCardToggle" class="info-card-edge-toggle" hidden aria-hidden="true" tabindex="-1" aria-expanded="true" aria-controls="infoCardBody" title="Collapse unit card">
                     <span class="info-card-edge-glyph" aria-hidden="true">&#9650;</span>
                 </button>
             </div>
@@ -2417,12 +2507,25 @@
         <div id="citiesMenu" class="overlay esc-menu cities-menu hidden">
             <div class="panel cities-menu-panel">
                 <h2>Cities</h2>
-                <p class="cities-menu-sub">Your towns, buildings, and yields — build directly from the list.</p>
+                <p class="cities-menu-sub">Your towns, their buildings and income. Build straight from the list.</p>
                 <div class="cities-chart-wrap" id="citiesChartWrap">
                     <div class="cities-empty">No owned cities.</div>
                 </div>
                 <div class="cities-menu-actions">
                     <button type="button" class="menu-btn" onclick="toggleWodCitiesPanel(false)">Back to game</button>
+                </div>
+            </div>
+        </div>
+
+        <div id="tradeMenu" class="overlay esc-menu cities-menu hidden">
+            <div class="panel cities-menu-panel">
+                <h2>Trade</h2>
+                <p class="cities-menu-sub">Your convoys, their routes and what they bring in. Link your towns, sites and docks to build your network.</p>
+                <div class="cities-chart-wrap" id="tradePanelBody">
+                    <div class="cities-empty">No trade yet.</div>
+                </div>
+                <div class="cities-menu-actions">
+                    <button type="button" class="menu-btn" onclick="toggleWodTradePanel(false)">Back to game</button>
                 </div>
             </div>
         </div>
@@ -2512,16 +2615,16 @@
                 </div>
                 <div id="settingsSection" class="esc-section">
                     <h3>Settings</h3>
-                    <p>Use the <strong>Layers</strong> strip during play to toggle terrain style, borders, territory overlay, cities, city names, and units.</p>
+                    <p>Use the <strong>Layers</strong> panel during play to change the terrain style and show or hide borders, territory shading, cities, city names and units.</p>
                     <div class="settings-section" style="margin-top:12px;padding:0;border:none;background:transparent;">
                         <h4 style="color:#3498db;margin:0 0 8px 0;">Gameplay</h4>
                         <label style="display:flex;align-items:flex-start;gap:10px;cursor:pointer;max-width:520px;">
                             <input type="checkbox" class="opt-show-orders-sync" checked style="margin-top:3px;" />
-                            <span>Show move arrows for your units after you click away (orders stay visible until they finish or you issue new orders).</span>
+                            <span>Keep showing your units' move arrows after you click away, until they arrive or get new orders.</span>
                         </label>
                         <label style="display:flex;align-items:flex-start;gap:10px;cursor:pointer;max-width:520px;margin-top:10px;">
                             <input type="checkbox" class="opt-order-arrows-follow-pathfinding-sync" checked style="margin-top:3px;" />
-                            <span>Draw move arrows along the computed march path instead of waypoint lines from painted strokes or shift-waypoint paths.</span>
+                            <span>Draw move arrows along the route units will actually take, not straight between waypoints.</span>
                         </label>
                         <label style="display:flex;align-items:flex-start;gap:10px;cursor:pointer;max-width:520px;margin-top:10px;">
                             <input type="checkbox" class="opt-map-pings-sync" checked style="margin-top:3px;" onchange="wodMpPingSetEnabled(this.checked)" />
@@ -2532,6 +2635,19 @@
                         <h4 style="color:#2ecc71;margin:0 0 8px 0;">Controls</h4>
                         <p style="margin:0 0 8px 0;">Click a key, then press the new one. Backspace clears it, Esc cancels. Saved in this browser.</p>
                         <div class="wod-keybinds"></div>
+                    </div>
+                    <div class="settings-section wod-settings-access" style="margin-top:14px;padding:0;border:none;background:transparent;">
+                        <h4 style="color:#4cb2e6;margin:0 0 8px 0;">Accessibility</h4>
+                        <label style="display:flex;align-items:flex-start;gap:10px;cursor:pointer;max-width:520px;">
+                            <input type="checkbox" class="opt-color-blind-sync" style="margin-top:3px;" />
+                            <span>Color-blind colors: draw every side in colors chosen to stay apart for red-green and blue-yellow color blindness. Only your screen changes; other players keep their own setting.</span>
+                        </label>
+                        <div class="setup-row wod-ui-scale-row" style="max-width:420px;margin-top:10px;">
+                            <label>Interface size</label>
+                            <select class="opt-ui-scale-sync" style="flex:1" aria-label="Interface size"></select>
+                        </div>
+                        <p class="wod-ui-scale-row wod-ui-scale-help">Makes everything on screen bigger or smaller: menus, buttons, text and the map. Auto makes everything bigger on a large screen. Sizes too big for your screen are grayed out.</p>
+                        <p class="wod-ui-scale-browser wod-ui-scale-help" hidden>To make everything bigger or smaller in a web browser, use the browser's own zoom: hold Ctrl (Cmd on a Mac) and press + or −.</p>
                     </div>
                     <div class="settings-section" style="margin-top:14px;padding:0;border:none;background:transparent;">
                         <h4 style="color:#f1c40f;margin:0 0 8px 0;">Sound</h4>
@@ -2612,78 +2728,81 @@
             window.WOD_MP_WS_URL = 'wss://simple-wars.onrender.com';
     })();
     </script>
-<script src="js/errors.js?v=1af9822b8c"></script>
+<script src="js/errors.js?v=5b663a8c4d"></script>
 <script src="store-catalog.js?v=6a021657e1"></script>
 <script src="map-gen-worker.js?v=dfa8860cff"></script>
 <script src="premium-unit-art.js?v=393b6dd3cc"></script>
-<script src="diorama-3d.js?v=9890595c1b"></script>
-<script src="board-art.js?v=6f21d3f9e9"></script>
+<script src="diorama-3d.js?v=bc89cbdba6"></script>
+<script src="board-art.js?v=9de9302453"></script>
 <script src="hd-relief.js?v=6e7d9a7607"></script>
 <link rel="stylesheet" href="board-art.css?v=8c5d282b68">
 <script src="commerce-client.js?v=c4c8ef20e9"></script>
-<script src="multiplayer-client.js?v=c6769cda43"></script>
+<script src="multiplayer-client.js?v=2c86792590"></script>
     <script src="ancient-civ-emblems.js?v=5c7b33e5a1"></script>
-    <script src="music-player.js?v=8353d4012b"></script>
+    <script src="music-player.js?v=b4fbba5985"></script>
     <script src="battle-audio.js?v=a7356989e2"></script>
     <script src="campaign-ui.js?v=1654292d2f"></script>
     <!-- Game script, in load order: functions and constants per area first, js/main.js (startup) last. -->
-    <script src="js/changelog.js?v=a597b51ff9"></script>
-    <script src="js/i18n.js?v=82f3734bb4"></script>
-    <script src="js/core.js?v=20ac941ee2"></script>
-    <script src="js/world.js?v=45bdcbbf20"></script>
-    <script src="js/units.js?v=4e9b5a2800"></script>
-    <script src="js/eras.js?v=4a6371f8e8"></script>
+    <script src="js/changelog.js?v=40f9179b9c"></script>
+    <script src="js/i18n.js?v=654651ac0c"></script>
+    <script src="js/core.js?v=698f60dc07"></script>
+    <script src="js/world.js?v=6795cc9fcc"></script>
+    <script src="js/units.js?v=f895abbe81"></script>
+    <script src="js/eras.js?v=313f5b465b"></script>
     <script src="js/mapgen-sym.js?v=8dabd40e18"></script>
-    <script src="js/mapgen.js?v=6a7e4115f1"></script>
-    <script src="js/workers.js?v=4cc01484d2"></script>
-    <script src="js/territory.js?v=a50d7a4f79"></script>
-    <script src="js/movement.js?v=faf8bb5c69"></script>
-    <script src="js/orders.js?v=cd7e9d5189"></script>
-    <script src="js/deploy.js?v=ed0932165c"></script>
-    <script src="js/economy.js?v=df5f8059ae"></script>
-    <script src="js/production.js?v=262622e583"></script>
-    <script src="js/sim.js?v=bb50edc655"></script>
+    <script src="js/mapgen.js?v=a31bc2f9c2"></script>
+    <script src="js/workers.js?v=7c5e70aa64"></script>
+    <script src="js/territory.js?v=2d26bc73c0"></script>
+    <script src="js/movement.js?v=e22b3c525a"></script>
+    <script src="js/orders.js?v=142a84fa9d"></script>
+    <script src="js/deploy.js?v=852bfb5d41"></script>
+    <script src="js/economy.js?v=242cac153d"></script>
+    <script src="js/production.js?v=e6974e69fc"></script>
+    <script src="js/resources.js?v=2b2fd82c89"></script>
+    <script src="js/trade.js?v=bb3f353aab"></script>
+    <script src="js/sim.js?v=69a6e89159"></script>
     <script src="js/fog.js?v=1202a9511b"></script>
     <!-- The AI, by concern (js/ai/brain.js explains the parts and the engine's entry points). -->
     <script src="js/ai/brain.js?v=77a01c4d7a"></script>
-    <script src="js/ai/knowledge.js?v=c26e854c7a"></script>
-    <script src="js/ai/orders.js?v=6c935bd649"></script>
-    <script src="js/ai/economy.js?v=1128505e66"></script>
-    <script src="js/ai/defence.js?v=5f0d9be1da"></script>
+    <script src="js/ai/knowledge.js?v=b97fd5be92"></script>
+    <script src="js/ai/orders.js?v=b098629e3f"></script>
+    <script src="js/ai/economy.js?v=39a5c128ae"></script>
+    <script src="js/ai/defence.js?v=b0f3f0bda6"></script>
     <script src="js/ai/task-forces.js?v=4d8a3b6239"></script>
-    <script src="js/ai/fronts.js?v=f36ce4da76"></script>
-    <script src="js/ai/navy.js?v=7bbff4ff45"></script>
+    <script src="js/ai/fronts.js?v=914fdf7c08"></script>
+    <script src="js/ai/navy.js?v=a0c87b6c7f"></script>
     <script src="js/ai/medical.js?v=2dc0fce4c2"></script>
-    <script src="js/ai/field-command.js?v=ba3ed73171"></script>
-    <script src="js/render-terrain.js?v=0c8c0c6f9d"></script>
-    <script src="js/render-units.js?v=547e976270"></script>
+    <script src="js/ai/field-command.js?v=af48537539"></script>
+    <script src="js/render-terrain.js?v=63a9c73ee3"></script>
+    <script src="js/render-units.js?v=175f463a55"></script>
     <script src="js/render-orders.js?v=dd9c691ac4"></script>
-    <script src="js/render.js?v=e5631bf60f"></script>
-    <script src="js/ui.js?v=3374edabd6"></script>
-    <script src="js/report.js?v=4ee7468b2d"></script>
-    <script src="js/keybinds.js?v=8a1a551490"></script>
-    <script src="js/input.js?v=111770abc9"></script>
-    <script src="js/saves.js?v=0bc6cfa6f9"></script>
-    <script src="js/game-saves.js?v=b1e9d83513"></script>
-    <script src="js/progress.js?v=5f8456e9d4"></script>
-    <script src="js/shop.js?v=30cb57242a"></script>
+    <script src="js/render.js?v=a68f5a8e21"></script>
+    <script src="js/ui.js?v=cb4bd70034"></script>
+    <script src="js/report.js?v=e021dcb488"></script>
+    <script src="js/keybinds.js?v=12ea3f5132"></script>
+    <script src="js/input.js?v=c317ef205c"></script>
+    <script src="js/saves.js?v=8c50d638cc"></script>
+    <script src="js/game-saves.js?v=5d73f96b99"></script>
+    <script src="js/progress.js?v=532f6e148a"></script>
+    <script src="js/shop.js?v=1a35316925"></script>
     <script src="js/audio.js?v=e47e9ed124"></script>
-    <script src="js/missions.js?v=765a589957"></script>
-    <script src="js/campaign.js?v=e64a9713af"></script>
-    <script src="js/multiplayer.js?v=9ee1eb6df9"></script>
-    <script src="js/clans.js?v=1a8e4d0584"></script>
-    <script src="js/admin.js?v=77a339bc8f"></script>
+    <script src="js/missions.js?v=2badf10122"></script>
+    <script src="js/campaign.js?v=30e424432e"></script>
+    <script src="js/multiplayer.js?v=f48d5edc52"></script>
+    <script src="js/clans.js?v=e195d12c05"></script>
+    <script src="js/admin.js?v=58830c2a30"></script>
     <script src="js/mp-chat.js?v=cc4082fca5"></script>
     <script src="js/mp-ping.js?v=b2754a6369"></script>
-    <script src="js/quests.js?v=a842ea211b"></script>
-    <script src="js/replay.js?v=882fb73443"></script>
-    <script src="js/profile.js?v=47840ad92e"></script>
+    <script src="js/quests.js?v=bb1ad81cfc"></script>
+    <script src="js/play-stats.js?v=b353baced9"></script>
+    <script src="js/replay.js?v=4cef2b1243"></script>
+    <script src="js/profile.js?v=783481e819"></script>
     <script src="js/credits.js?v=a3f2a76368"></script>
-    <script src="js/map-library.js?v=bf7ad632dc"></script>
-    <script src="js/game.js?v=7af10f7095"></script>
-    <script src="js/dev.js?v=8099438850"></script>
-    <script src="js/tutorial.js?v=93a9f52c2e"></script>
-    <script src="js/main.js?v=46847c1ea6"></script>
-    <script src="map-editor.js?v=2698524208"></script>
+    <script src="js/map-library.js?v=5a21fb25d2"></script>
+    <script src="js/game.js?v=6d47330a6a"></script>
+    <script src="js/dev.js?v=1fec22765c"></script>
+    <script src="js/tutorial.js?v=18c0293503"></script>
+    <script src="js/main.js?v=f832e2b29a"></script>
+    <script src="map-editor.js?v=4c0a2f3c87"></script>
 </body>
 </html>

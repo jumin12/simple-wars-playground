@@ -33,7 +33,7 @@ results.distribution=await page.evaluate(()=>[9,10,12,72].map(n=>{
 results.joint=await page.evaluate(()=>[1,4].map(enemies=>{
  world();const home=town(-26,0,2,'Home');town(28,0,1,'Enemy');const army=[];for(const r of [-6,0,6])for(let i=0;i<6;i++)army.push(unit(-4-i%2,r+Math.floor(i/2)-1));const{p,guard}=makePlan(army,home);refresh();
  for(let slot=0;slot<3;slot++){const ids=army.slice(slot*6,slot*6+6).map(u=>u.uid),op={id:'force-'+slot,slot,frontOwner:0,hexes:gameData.hexes,at:0,until:180000,anchor:h(-4,(slot-1)*6),goal:h(3,(slot-1)*12),hostile:1,members:ids,initialN:6,capacity:6,phase:'advance',mode:'breakthrough',jobs:[]};op.jobs=[{id:op.id+'-main',kind:'main',role:'breakthrough',response:true,members:ids.slice(),frontOperation:op,holdHex:op.anchor,bound:0}];gameData._aiFrontOffensives[slot?'2:group-'+slot:2]=op;}
- for(let i=0;i<enemies;i++)unit(3,(i-(enemies-1)/2)*2,'light',1);refresh();wodAiCoordinateJointAssaults(2,p);const ops=wodAiActiveFrontOperations(2),joint=ops.find(o=>o.joint)?.joint,joined=ops.filter(o=>o.joint&&o.joint===joint);return{enemies,joined:joined.length,independent:ops.filter(o=>!o.joint).length,anchors:new Set(joined.map(o=>getHexKey(o.jobs[0].holdHex))).size,roles:joined.flatMap(o=>o.jobs.map(j=>j.role)),guard:!joined.some(o=>o.members.includes(guard.uid))};
+ for(let i=0;i<enemies;i++)unit(3,(i-(enemies-1)/2)*2,'light',1);refresh();wodAiCoordinateJointAssaults(2,p);const ops=wodAiActiveFrontOperations(2),joint=ops.find(o=>o.joint)?.joint,joined=ops.filter(o=>o.joint&&o.joint===joint);return{enemies,joined:joined.length,independent:ops.filter(o=>!o.joint).length,anchors:new Set(joined.map(o=>getHexKey(o.jobs[0].holdHex))).size,thirdStaging:ops.filter(o=>!o.joint).every(o=>!joined.some(j=>getHexKey(j.jobs[0].holdHex)===getHexKey(o.jobs[0].holdHex))),roles:joined.flatMap(o=>o.jobs.map(j=>j.role)),guard:!joined.some(o=>o.members.includes(guard.uid))};
 }));
 await page.evaluate(()=>{
  const p=gameData.aiTaskForces[2],guard=gameData.entities.find(u=>p.jobs.find(j=>j.id===p.unitJob[u.uid])?.city),army=gameData.entities.filter(u=>u.owner===2&&u!==guard),foes=gameData.entities.filter(u=>u.owner===1);
@@ -59,7 +59,10 @@ if(!process.env.OBSERVE_ONLY){
  assert(results.approach.every(r=>r.initial.phase==='advance'&&r.advanced>=3&&r.contacted&&r.guard&&r.alive>=4),'a supported group closes a terrain-slowed approach and engages in fog and clear');
  assert(results.distribution.every(r=>r.committed===r.n&&r.disjoint&&r.guard&&r.counts.every(n=>n>=3&&n<=8)&&r.goals>=2),'small remnants and large armies all receive distinct viable attacking forces');
  assert(results.joint.find(r=>r.enemies===1).joined===0,'one weak opponent does not consume three attack groups');
- const j=results.joint.find(r=>r.enemies===4);assert(j.joined===2&&j.independent===1&&j.anchors===2&&j.roles.includes('pin')&&j.roles.some(r=>r==='left'||r==='right')&&j.guard,'two squads fix and flank while a third retains its own mission and distinct staging');
+ // 2026-12-08: since 2026-11-08 squads that are more than 7 cells apart (these three are 8) stage a joint assault at
+ // one shared rally (wodAiCoordinateJointAssaults, `separated`), so the pin and the wing share one staging cell; the
+ // third squad must still keep its own staging cell.
+ const j=results.joint.find(r=>r.enemies===4);assert(j.joined===2&&j.independent===1&&j.anchors===1&&j.thirdStaging&&j.roles.includes('pin')&&j.roles.some(r=>r==='left'||r==='right')&&j.guard,'two squads fix and flank while a third retains its own mission and distinct staging');
  assert(results.battle.damage>50&&results.battle.advanced.every(n=>n>=2)&&results.battle.guard&&results.battle.land>10,'separate squads physically advance, engage and capture while the garrison holds');
  assert(results.reinforcements.rearSquad&&results.reinforcements.source==='Home','additional attacking squads receive reachable reinforcements instead of falling outside the old recruitment scan');
  assert(Object.values(results.banks).every(Boolean),'unreachable bank contacts do not freeze another objective, but cross-river firing threats still count');

@@ -23,8 +23,9 @@ const server=http.createServer((req,res)=>{
   results.random=await page.evaluate(()=>{
    const styles=new Set(),seeds=new Set();for(let i=0;i<120;i++){gameData.aiCommanderProfiles={};gameData.aiCommanderStyle='defensive';const p=wodAiCommander(2);styles.add(p.id);seeds.add(p.seed);if(wodAiCommander(2).id!==p.id||wodAiCommander(2).seed!==p.seed)throw Error('unstable commander');}
    const old=gameData.aiCommanderProfiles;wodPrepareForNewMatch({keepLiveMap:true});const fresh=gameData.aiCommanderProfiles!==old&&Object.keys(gameData.aiCommanderProfiles).length===0;
-   document.getElementById('setupAI').value='3';wodSyncSetupOpponentsBrief();return{styles:[...styles],unique:seeds.size,fresh,hidden:!document.getElementById('setupCommanderStyle')&&!/Traits:|Balanced|Defensive|General|Admiral/.test(document.getElementById('setupOpponentsBrief').textContent)};
-  });assert(results.random.styles.length===6&&results.random.unique>110&&results.random.fresh&&results.random.hidden);console.log('random',JSON.stringify(results.random));
+   document.getElementById('setupAI').value='3';wodSyncSetupOpponentsBrief();return{styles:[...styles],commanders:Object.keys(WOD_AI_COMMANDERS).length,unique:seeds.size,fresh,hidden:!document.getElementById('setupCommanderStyle')&&!/Traits:|Balanced|Defensive|General|Admiral/.test(document.getElementById('setupOpponentsBrief').textContent)};
+  });// 2026-12-08: every commander must be drawn; the roster has 7 since this test was written (WOD_AI_COMMANDERS, js/core.js), so count it instead of a fixed 6.
+  assert(results.random.commanders>=7&&results.random.styles.length===results.random.commanders&&results.random.unique>110&&results.random.fresh&&results.random.hidden);console.log('random',JSON.stringify(results.random));
   results.bridges=await page.evaluate(()=>{
    const rows=[];for(const kind of['coast','shortInlet','riverDetour','islands','enemyOnly']){
     resetWaterTest(2);gameData.aiCommanderProfiles={2:'balanced'};for(const h of gameData.hexList){h.type='grass';h.owner=2;}

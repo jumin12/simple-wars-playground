@@ -23,6 +23,7 @@ function syncBuildPlacementMobileUi() {
 function exitBuildPlacementMode() {
     gameData.buildMode = null;
     gameData.bridgePlacement = null;
+    wodSyncTrainPickBar();
     if(UI.wrapper) UI.wrapper.style.cursor = 'default';
     let root = document.getElementById('inGameUI');
     if(root) {
@@ -49,6 +50,7 @@ function hexEligibleForFortTerrain(hex, owner) {
     if(isWaterHex(hex) || hex.type === 'mountain') return false;
     if(!isClaimableLand(hex)) return false;
     if(hex.cityId && hex.type === 'urban') return false;
+    if(wodSiteAtHex(hex.q, hex.r)) return false;
     return true;
 }
 function hexEligibleForFortPlacementForOwner(hex, owner) {
@@ -56,7 +58,7 @@ function hexEligibleForFortPlacementForOwner(hex, owner) {
     if((gameData.hospitals||[]).some(h=>h.q===hex.q&&h.r===hex.r))return false;
     if(fortAtHexKey(hex.q, hex.r)) return false;
     if((gameData.constructionJobs || []).some(j => j.mode === 'fort' && j.q === hex.q && j.r === hex.r)) return false;
-    return wodPlayerTreasury(owner) >= WOD_PRICE_FORT;
+    return wodPlayerTreasury(owner) >= WOD_PRICE_FORT && wodHasLumberFor(owner, 'fort');
 }
 function wodFortCombatAuraRadiusPx() {
     return (gameData.hexRadius || 10) * WOD_FORT_DEFENSE_TILES;
@@ -558,12 +560,14 @@ function wodFortPlacementRingRadiusSq() {
 function wodFortPlacementError(hex,owner,opts={}) {
     if(!hex||!owner)return 'Choose an owned land tile for the fort.';
     if(hex.owner!==owner)return 'You can only fortify your own territory.';
-    if(!hexEligibleForFortTerrain(hex,owner))return 'Forts require open land outside water, mountains and town centers.';
+    if(wodSiteAtHex(hex.q,hex.r))return 'A resource site is here. Build the fort on other ground.';
+    if(!hexEligibleForFortTerrain(hex,owner))return 'Forts need open land, away from water, mountains and town centers.';
     if(fortAtHexKey(hex.q,hex.r))return 'There is already a fort here.';
     if((gameData.hospitals||[]).some(h=>h.q===hex.q&&h.r===hex.r)||(gameData.constructionJobs||[]).some(j=>j.mode==='hospital'&&j.q===hex.q&&j.r===hex.r))return 'A hospital already occupies this site.';
     if(!opts.editor&&!opts.prepaid) {
         if((gameData.constructionJobs||[]).some(j=>j.mode==='fort'&&j.q===hex.q&&j.r===hex.r))return 'A fort is already under construction here.';
         if(wodPlayerTreasury(owner)<WOD_PRICE_FORT)return wodExplainBuildBlockReason('fort',owner,null);
+        if(!wodHasLumberFor(owner,'fort'))return wodLumberShortText('fort',owner);
     }
     return null;
 }
@@ -575,6 +579,7 @@ function placeFortAtHex(hex, owner, opts) {
     if(error){if(noisy)showNotification(error);return false;}
     if(!opts.editor&&!opts.prepaid) {
         wodDeductPlayerMoney(owner, WOD_PRICE_FORT);
+        wodDeductPlayerLumber(owner, wodBuildLumberCost('fort'));
         return wodQueueProduction('fort', owner, { q: hex.q, r: hex.r, x: hex.x, y: hex.y });
     }
     wodFortPlacementSeq++;
@@ -589,9 +594,9 @@ function placeFortAtHex(hex, owner, opts) {
     });
     if(noisy && !opts.editor) {
         if(wodFortInsideFriendlyAura(hex, owner))
-            showNotification('Fort built. You may place forts close together — overlapping auras do not stack (+20% defense once).');
+            showNotification('Fort built. Overlapping forts don\'t add up: troops get +20% defense once.', 'success', { at: hex });
         else
-            showNotification('+20% defense aura for allied troops surrounding this fort.');
+            showNotification('+20% defense for friendly troops around this fort.', 'success', { at: hex });
     }
     if(!opts.editor && wodProgress && gameState === 'PLAYING' && !gameData.menuAttractMode) {
         wodRecordOwnerLifetime(owner,'fortsBuilt',1);
@@ -612,7 +617,7 @@ function tryApplyFortBuildAtWorld(worldPos) {
     let dx = worldPos.x - hex.x,
         dy = worldPos.y - hex.y;
     if(dx * dx + dy * dy > tol * tol) {
-        showNotification('Click closer to a land tile to pave a fort footprint.');
+        showNotification('Click on or next to a land tile to place the fort.');
         return true;
     }
     let lo = wodLocalPlayerOwner();
@@ -785,6 +790,8 @@ function placeBridgeAt(owner, x, y, angle, w, h, opts) {
     // A planned span brings its cell count; any other deck is measured where it lies.
     const cells = opts.cells > 0 ? Math.round(opts.cells) : wodBridgeRecordCells(br), cost = cells * WOD_PRICE_BRIDGE_PER_CELL;
     let err = wodBridgePlacementError(br, opts.editor ? null : owner, !!opts.prepaid, cost);
+    const lumber = wodBuildLumberCost('bridge', cells);
+    if(!err && !opts.editor && !opts.prepaid && wodPlayerLumber(owner) < lumber) err = wodLumberShortText('bridge', owner, cells);
     if(err) {
         if(noisy) showNotification(err);
         return false;
@@ -792,8 +799,9 @@ function placeBridgeAt(owner, x, y, angle, w, h, opts) {
     if(!opts.editor && !opts.prepaid) {
         if(wodBridgePendingJobConflict(br)){if(noisy)showNotification('A bridge is already under construction at this crossing.');return false;}
         wodDeductPlayerMoney(owner, cost);
+        wodDeductPlayerLumber(owner, lumber);
         // The job remembers what was paid so a cancelled bridge refunds exactly that.
-        return wodQueueProduction('bridge', owner, { x, y, angle, w, h, cells, cost });
+        return wodQueueProduction('bridge', owner, { x, y, angle, w, h, cells, cost, lumber });
     }
     br = wodNormalizeBridgeRecord(br);
     if(opts.cells > 0) br.cells = cells;
@@ -810,7 +818,7 @@ function placeBridgeAt(owner, x, y, angle, w, h, opts) {
         for(const u of gameData.entities)if(u&&u.hp>0&&wodUnitUsesLandBridges(u)&&u.orderTarget&&!u.path?.length&&
             (u._needsTransport||u.stuckTimer>.5||u.target?.landGreedy||u.target?.ampGreedy))refresh.push({unit:u,hexes:gameData.hexes});
     }
-    if(noisy) showNotification('Bridge built — troops cross it like open ground.','success');
+    if(noisy) showNotification('Bridge built — troops cross it like open ground.','success',{at:{x,y}});
     return true;
 }
 function wodStepBridgeRouteRefresh() {
@@ -856,6 +864,9 @@ function wodHandleProductionPlacementClick(worldPos) {
     if(gameData.mp && gameData.mp.enabled && !wodMpMatchCanPlay()) return false;
     let mode = gameData.buildMode;
     if(!mode) return false;
+    if(wodIsSiteMode(mode)) return wodHandleSitePlacementClick(worldPos, mode);
+    if(mode === 'dock') return wodHandleDockPlacementClick(worldPos);
+    if(mode === 'tradelink') return wodHandleTradeLinkClick(worldPos);
     if(mode==='hospital') {
         const hex=getNearestHexToPoint(worldPos.x,worldPos.y),owner=wodLocalPlayerOwner();
         const error=wodHospitalPlacementError(hex,owner);if(error){showNotification(error);return true;}
@@ -869,6 +880,14 @@ function wodHandleProductionPlacementClick(worldPos) {
     }
     if(mode === 'bridge') {
         tryApplyBridgeBuildAtWorld(worldPos);
+        return true;
+    }
+    // (ships and marines come out of docks: a click on one of your docks, or on a town with a dock of yours beside it)
+    if(wodIsDockMode(mode)) {
+        const lo = wodLocalPlayerOwner(), town = pickPlayerCityAtWorld(worldPos);
+        const dock = wodPickDockAt(worldPos, lo) || town && (wodTownDockFor(town, mode, lo) || wodTownDocks(town, lo)[0]);
+        if(dock) tryApplyBuildPlacementAtCity(dock);
+        else showNotification(town ? 'This town has no dock of yours beside it. Click one of your docks.' : 'Click one of your docks.');
         return true;
     }
     let city = pickPlayerCityAtWorld(worldPos);
@@ -892,6 +911,13 @@ function pickPlayerCityAtWorld(worldPos) {
     return best;
 }
 function cityEligibleForBuildPlacementForOwner(city, mode, owner) {
+    // Ships and marines are trained at docks (js/trade.js). A town stands for its nearest free dock, so the computer and
+    // a click on a town both work.
+    if(city && wodIsDockMode(mode)) {
+        if(city.isDock) return wodDockEligibleForMode(city, mode, owner);
+        return !!(city.id && city.owner === owner && wodTownDockFor(city, mode, owner));
+    }
+    if(city && city.isDock) return false;
     if(!city || city.owner !== owner || !city.id || !mode || wodCityProductionJob(city)) return false;
     if(isCitySiegeBlockedForProduction(city))return false;
     const reserveType=wodCampaignReserveType(mode);
@@ -902,30 +928,24 @@ function cityEligibleForBuildPlacementForOwner(city, mode, owner) {
     if(owner===1 && gameData._campaignRun && !gameData._campaignRun.battleLive)return false;
     if(mode === 'factory') {
         if(city.hasFactory) return false;
-        return wodPlayerTreasury(owner) >= WOD_PRICE_FACTORY;
+        return wodPlayerTreasury(owner) >= WOD_PRICE_FACTORY && wodHasLumberFor(owner, 'factory');
     }
     if(mode === 'farm') {
         if(city.hasFarm) return false;
-        return wodPlayerTreasury(owner) >= WOD_PRICE_FARM;
+        return wodPlayerTreasury(owner) >= WOD_PRICE_FARM && wodHasLumberFor(owner, 'farm');
     }
+    // (the admiralty: any town, coastal or not)
     if(mode === 'harbor') {
         if(city.hasHarbor) return false;
-        if(wodPlayerTreasury(owner) < WOD_PRICE_HARBOR) return false;
-        return cityHasWaterNeighbor(city);
+        return wodPlayerTreasury(owner) >= WOD_PRICE_HARBOR && wodHasLumberFor(owner, 'harbor');
     }
     let cost = getUnitCost(mode);
     if(wodPlayerTreasury(owner) < cost.money || wodPlayerMpPool(owner) < cost.manpower) return false;
     if(isCitySiegeBlockedForProduction(city) && (mode === 'light' || mode === 'marine' || mode === 'heavy' || mode === 'ship' || mode === 'transport'))
         return false;
     if(['light','mountaineer','motorized'].includes(mode))return (mode!=='motorized'||city.hasFactory)&&!!findSpawnHex(mode,city,owner);
-    if(mode === 'marine')
-        return !!(cityHasWaterNeighbor(city) && !!findSpawnHex('marine', city, owner));
     if(mode === 'heavy')
         return !!city.hasFactory && !!findSpawnHex('heavy', city, owner);
-    if(mode === 'supply')return !!city.hasHarbor && !!findSpawnHex('supply',city,owner);
-    if(mode === 'transport')return !!city.hasHarbor && !!findSpawnHex('transport',city,owner);
-    if(mode === 'ship')
-        return !!city.hasHarbor && !!findSpawnHex('ship', city, owner);
     return false;
 }
 function cityEligibleForBuildPlacement(city, mode) {
@@ -934,9 +954,18 @@ function cityEligibleForBuildPlacement(city, mode) {
 /** Human-readable reason a train/build action is blocked (money, MP, city requirements). */
 function wodExplainBuildBlockReason(mode, owner, city) {
     if(!mode) return 'That action is not available right now.';
-    if(mode==='hospital')return wodPlayerTreasury(owner)<WOD_PRICE_HOSPITAL?'Not enough money for a hospital — needs $'+WOD_PRICE_HOSPITAL+'.':'Hospitals require a free owned land tile outside towns, mountains and water.';
+    if(mode==='hospital')return wodPlayerTreasury(owner)<WOD_PRICE_HOSPITAL?'Not enough money for a hospital: needs $'+WOD_PRICE_HOSPITAL+'.':!wodHasLumberFor(owner,'hospital')?wodLumberShortText('hospital',owner):'Hospitals need a free tile of your own land, away from towns, mountains and water.';
+    if(wodIsSiteMode(mode)){
+        const kind=WOD_SITE_MODE_KIND[mode],def=wodSiteDef(kind),price=wodSiteModePrice(mode);
+        if(Math.floor(wodPlayerTreasury(owner))<price)return 'Not enough money for a '+def.building.toLowerCase()+': needs $'+formatFullCount(price)+' (you have $'+formatFullCount(Math.floor(wodPlayerTreasury(owner)))+').';
+        if(!wodHasLumberFor(owner,mode))return wodLumberShortText(mode,owner);
+        const mine=(gameData.resourceSites||[]).filter(s=>s.kind===kind&&wodSiteTileOwner(s)===owner);
+        if(!mine.length)return 'You hold no '+def.deposit.toLowerCase()+'. Take one from the enemy to build a '+def.building.toLowerCase()+'.';
+        if(mine.every(s=>wodSiteActive(s)))return 'Every '+def.deposit.toLowerCase()+' you hold already has a '+def.building.toLowerCase()+'.';
+        return 'A '+def.building.toLowerCase()+' is already going up on your '+def.deposit.toLowerCase()+'.';
+    }
     if(city&&(!city.id||city.owner!==owner))return 'Choose one of your own towns.';
-    if(city&&isCitySiegeBlockedForProduction(city))return 'This town is under attack — construction and mobilization pause until the siege clears.';
+    if(city&&isCitySiegeBlockedForProduction(city))return 'This town is under attack. Building and training pause until the fighting stops.';
     if(city && wodCityProductionJob(city)) return 'This town is busy: ' + wodProductionLabel(wodCityProductionJob(city).mode) + ' · ' + Math.ceil(wodCityProductionJob(city).remaining) + 's remaining.';
     const reserveType=wodCampaignReserveType(mode);
     if(reserveType) {
@@ -947,42 +976,56 @@ function wodExplainBuildBlockReason(mode, owner, city) {
     if(owner===1&&gameData._campaignRun&&!gameData._campaignRun.battleLive)return 'Begin the battle before recruiting or building.';
     let money = Math.floor(wodPlayerTreasury(owner) || 0);
     let mp = Math.floor(wodPlayerMpPool(owner) || 0);
-    if(!city&&['factory','farm','harbor'].includes(mode)) {
+    if(!city&&mode==='harbor') {
+        const towns=gameData.cities.filter(c=>c.id&&c.owner===owner);
+        if(money<WOD_PRICE_HARBOR)return 'Not enough money for an admiralty: needs $'+WOD_PRICE_HARBOR+' (you have $'+money+').';
+        if(!wodHasLumberFor(owner,mode))return wodLumberShortText(mode,owner);
+        if(!towns.length)return 'Capture a town before building an admiralty.';
+        const available=towns.filter(c=>!c.hasHarbor);
+        if(!available.length)return 'All your towns already have an admiralty.';
+        if(available.every(isCitySiegeBlockedForProduction))return 'All eligible towns are under attack. Construction resumes when the siege clears.';
+        if(available.filter(c=>!isCitySiegeBlockedForProduction(c)).every(c=>wodCityProductionJob(c)))return 'All eligible towns are busy. Wait for their current orders to finish.';
+    }
+    if(!city&&['factory','farm'].includes(mode)) {
         const towns=gameData.cities.filter(c=>c.id&&c.owner===owner),field={factory:'hasFactory',farm:'hasFarm',harbor:'hasHarbor'}[mode];
         const price={factory:WOD_PRICE_FACTORY,farm:WOD_PRICE_FARM,harbor:WOD_PRICE_HARBOR}[mode],name=wodProductionLabel(mode).toLowerCase();
-        if(money<price)return 'Not enough money for a '+name+' — needs $'+price+' (you have $'+money+').';
+        if(money<price)return 'Not enough money for a '+name+': needs $'+price+' (you have $'+money+').';
+        if(!wodHasLumberFor(owner,mode))return wodLumberShortText(mode,owner);
         if(!towns.length)return 'Capture a town before building a '+name+'.';
         let available=towns.filter(c=>!c[field]);
         if(!available.length)return 'All your towns already have a '+name+'.';
-        if(mode==='harbor') {available=available.filter(cityHasWaterNeighbor);if(!available.length)return 'Harbors require a coastal town with water next to it.';}
         if(available.every(isCitySiegeBlockedForProduction))return 'All eligible towns are under attack. Construction resumes when the siege clears.';
         if(available.filter(c=>!isCitySiegeBlockedForProduction(c)).every(c=>wodCityProductionJob(c)))return 'All eligible towns are busy. Wait for their current orders to finish.';
     }
     if(mode === 'factory') {
         if(city && city.hasFactory) return 'This town already has a factory.';
         if(money < WOD_PRICE_FACTORY)
-            return 'Not enough money for a factory — needs $' + WOD_PRICE_FACTORY + ' (you have $' + money + ').';
+            return 'Not enough money for a factory: needs $' + WOD_PRICE_FACTORY + ' (you have $' + money + ').';
+        if(!wodHasLumberFor(owner, 'factory')) return wodLumberShortText('factory', owner);
         return 'No town can build a factory right now.';
     }
     if(mode === 'farm') {
-        if(city && city.hasFarm) return 'This town already has a farm.';
+        if(city && city.hasFarm) return 'This town already has a granary.';
         if(money < WOD_PRICE_FARM)
-            return 'Not enough money for a farm — needs $' + WOD_PRICE_FARM + ' (you have $' + money + ').';
-        return 'No town can build a farm right now.';
+            return 'Not enough money for a granary: needs $' + WOD_PRICE_FARM + ' (you have $' + money + ').';
+        if(!wodHasLumberFor(owner, 'farm')) return wodLumberShortText('farm', owner);
+        return 'No town can build a granary right now.';
     }
     if(mode === 'harbor') {
-        if(city && city.hasHarbor) return 'This town already has a harbor.';
+        if(city && city.hasHarbor) return 'This town already has an admiralty.';
         if(money < WOD_PRICE_HARBOR)
-            return 'Not enough money for a harbor — needs $' + WOD_PRICE_HARBOR + ' (you have $' + money + ').';
-        if(city && !cityHasWaterNeighbor(city)) return 'Harbors require water next to the town.';
-        return 'No coastal town can build a harbor right now.';
+            return 'Not enough money for an admiralty: needs $' + WOD_PRICE_HARBOR + ' (you have $' + money + ').';
+        if(!wodHasLumberFor(owner, 'harbor')) return wodLumberShortText('harbor', owner);
+        return 'No town can build an admiralty right now.';
     }
     if(mode === 'fort') return money<WOD_PRICE_FORT
-        ? 'Not enough money for a fort — needs $'+WOD_PRICE_FORT+' (you have $'+money+').'
-        : 'No free owned land for a fort. Choose ground outside water, mountains and town centers.';
+        ? 'Not enough money for a fort: needs $'+WOD_PRICE_FORT+' (you have $'+money+').'
+        : !wodHasLumberFor(owner,'fort') ? wodLumberShortText('fort',owner)
+        : 'No free land of yours for a fort. Choose ground away from water, mountains and town centers.';
     if(mode === 'bridge') {
         if(money < WOD_PRICE_BRIDGE_PER_CELL)
-            return 'Not enough money for a bridge — needs $' + WOD_PRICE_BRIDGE_PER_CELL + ' per water cell crossed (you have $' + money + ').';
+            return 'Not enough money for a bridge: needs $' + WOD_PRICE_BRIDGE_PER_CELL + ' per water cell crossed (you have $' + money + ').';
+        if(!wodHasLumberFor(owner, 'bridge', 1)) return wodLumberShortText('bridge', owner, 1);
         return 'Drag from one bank to the other across clear water, with both bridge ends on land.';
     }
     let cost = getUnitCost(mode);
@@ -1003,12 +1046,23 @@ function wodExplainBuildBlockReason(mode, owner, city) {
             + ' — needs ' + formatPeople(cost.manpower) + ' MP (you have ' + formatPeople(mp) + ' MP).';
     }
     if(city) {
+        if(wodIsDockMode(mode)) {
+            if(city.isDock) return wodDockBlockReason(city, mode, owner);
+            const near=wodTownDocks(city,owner);
+            return near.length ? wodDockBlockReason(near[0], mode, owner) : 'Ships and marines are trained at docks. This town has no dock of yours beside it.';
+        }
         if((mode === 'heavy'||mode==='motorized') && !city.hasFactory) return wodProductionLabel(mode)+' requires a factory in this town.';
-        if(wodIsNavalType(mode) && !city.hasHarbor) return 'Ships require a harbor in this town.';
-        if(mode === 'marine' && !cityHasWaterNeighbor(city)) return 'Marines train only at coastal towns (water adjacent).';
-        if(isCityEncircledForProduction(city)) return 'This town is encircled — training and shipbuilding are cut off until a corridor reopens.';
-        if(isCitySiegeBlockedForProduction(city)) return 'Urban combat at this town — training and shipbuilding are paused until the battle clears.';
+        if(isCityEncircledForProduction(city)) return 'This town is cut off. Training and shipbuilding stop until it is reconnected.';
+        if(isCitySiegeBlockedForProduction(city)) return 'There is fighting in this town. Training and shipbuilding pause until it ends.';
         return wodIsNavalType(mode) ? 'No water nearby to launch a ship from this town.' : 'No clear spawn area near this town.';
+    }
+    if(wodIsDockMode(mode)) {
+        if(!wodOwnerHasAdmiralty(owner)) return 'Build an admiralty in one of your towns first. Ships and marines then train at your docks.';
+        const docks = wodOwnerDocks(owner);
+        if(!docks.length) return 'Build a dock on your coast first. Ships and marines train there.';
+        if(docks.every(d => wodCityProductionJob(d))) return 'All your docks are busy. Wait for their current orders to finish.';
+        if(docks.every(d => wodCityProductionJob(d) || wodDockProductionBlocked(d))) return 'All your free docks are under attack or cut off. Training resumes when they are safe.';
+        return mode === 'marine' ? 'No clear ground next to your docks.' : 'No clear water next to your docks.';
     }
     // Global: resources OK but no city can host this unit type.
     let owned = 0, factoryOk = 0, harborOk = 0, coastOk = 0, clearOk = 0, blocked = 0;
@@ -1029,18 +1083,122 @@ function wodExplainBuildBlockReason(mode, owner, city) {
     if(eligible.length&&eligible.every(c=>wodCityProductionJob(c)))return 'All eligible towns are busy. Wait for their current orders to finish.';
     if(!owned) return 'You need a town before you can train ' + unitName + '.';
     if(['heavy','motorized'].includes(mode) && !factoryOk) return wodProductionLabel(mode)+' requires a factory — build one in a town first.';
-    if(wodIsNavalType(mode) && !harborOk) return 'Ships require a harbor — build one at a coastal town first.';
-    if(mode === 'marine' && !coastOk) return 'Marines need a coastal town (water adjacent).';
-    if(blocked && !clearOk) return 'All eligible towns are under attack — mobilization resumes when the siege clears.';
+    if(blocked && !clearOk) return 'All eligible towns are under attack. Training resumes when the fighting stops.';
     if(!clearOk) return 'No clear spawn area near your towns for ' + unitName + '.';
     return 'No towns can train ' + unitName + ' right now.';
 }
-const WOD_PRODUCTION_SECONDS = { factory: 60, harbor: 60, farm: 60, fort: 60, hospital:60, bridge: 60, light: 15, motorized:23,mountaineer:20,marine: 20, heavy: 25, ship: 30, transport: 18, supply: 22 };
+const WOD_PRODUCTION_SECONDS = { factory: 60, harbor: 60, farm: 60, fort: 60, hospital:60, bridge: 60, mine: 40, lumbercamp: 40, farmstead: 40, light: 15, motorized:23,mountaineer:20,marine: 20, heavy: 25, ship: 30, transport: 18, supply: 22 };
 function wodProductionLabel(mode) {
     const reserve=wodCampaignReserveType(mode);if(reserve)return 'Call '+wodProductionLabel(reserve)+' reserves';
+    return wodProductionBaseLabel(mode);
+}
+/** A building's or unit's own name in the period being played (Settings, Controls lists them by it). */
+function wodProductionBaseLabel(mode) {
     let f = wodActivePeriodFlavor();
-    return ({factory:f.factory, harbor:f.harbor, farm:f.farm || 'Farm', fort:f.fort || 'Fort', hospital:'Hospital', bridge:'Bridge',
-        light:f.light,motorized:wodSpecialistLabel('motorized'),mountaineer:wodSpecialistLabel('mountaineer'),marine:f.marine, heavy:f.heavy, ship:f.ship, transport:'Transport', supply:wodSupplyShipLabel()})[mode] || mode;
+    return ({factory:f.factory, harbor:f.harbor, farm:f.farm || 'Granary', fort:f.fort || 'Fort', hospital:'Hospital', bridge:'Bridge', dock:'Dock', tradelink:'Trade link', mine:'Mine', lumbercamp:'Lumber camp', farmstead:'Farm',
+        light:f.light,motorized:wodSpecialistLabel('motorized'),mountaineer:wodSpecialistLabel('mountaineer'),marine:f.marine, heavy:f.heavy, ship:f.ship, transport:wodTransportLabel(), supply:wodSupplyShipLabel()})[mode] || mode;
+}
+// ---------- repeat training ----------
+// A town (or a dock) can keep training one kind of unit (user, 2026-12-10). Pick a unit, switch on "Keep training there"
+// on the bar at the top, and click the town: from then on it starts the next one whenever it is free and the money and
+// manpower are there, and waits for them when they aren't. Selecting the town (or the dock) shows a Stop button. Kept in
+// gameData.repeatTrain as { key, owner, mode } (key 'c:q,r' for a town, 'd:id' for a dock); the host runs it, and it
+// ends when the place is lost. A badge with a loop marks the place on the map (js/render.js wodDrawRepeatBadges).
+const WOD_REPEAT_TYPES = ['light', 'motorized', 'mountaineer', 'marine', 'heavy', 'ship', 'transport', 'supply'];
+let wodRepeatPick = false, wodRepeatQuiet = false;
+function wodRepeatKeyOf(place) { return place.isDock ? 'd:' + place.id : 'c:' + place.q + ',' + place.r; }
+function wodRepeatPlace(key) {
+    if(typeof key !== 'string') return null;
+    if(key.startsWith('d:')) return (gameData.docks || []).find(d => 'd:' + d.id === key) || null;
+    const m = /^c:(-?\d+),(-?\d+)$/.exec(key);
+    return m ? gameData.cities.find(c => c.q === +m[1] && c.r === +m[2]) || null : null;
+}
+/** The unit `owner` keeps training at `place`, as { key, owner, mode }, or null. */
+function wodRepeatAt(place, owner) {
+    if(!place || !Array.isArray(gameData.repeatTrain)) return null;
+    const key = wodRepeatKeyOf(place);
+    return gameData.repeatTrain.find(r => r.key === key && r.owner === owner) || null;
+}
+/** Why `place` could never train `mode` for `owner` (money, manpower and a busy town aside), or null. */
+function wodRepeatFitError(place, mode, owner) {
+    if(!place || place.owner !== owner || !place.id) return 'Choose one of your towns on the map.';
+    if(!WOD_REPEAT_TYPES.includes(mode)) return 'Only units can be trained again and again.';
+    if(wodIsDockMode(mode)) {
+        if(!wodOwnerHasAdmiralty(owner)) return 'Ships and marines need an admiralty in one of your towns.';
+        if(!place.isDock && !wodTownDocks(place, owner).length) return 'This town has no dock of yours beside it. Click one of your docks.';
+        return null;
+    }
+    if(place.isDock) return 'Docks train only ships and marines.';
+    if((mode === 'heavy' || mode === 'motorized') && !place.hasFactory) return 'This town needs a factory to train ' + wodProductionLabel(mode) + '.';
+    return null;
+}
+/** Sets (a mode) or ends (null) the repeat training at a place. */
+function wodSetRepeatTraining(place, mode, owner) {
+    const key = wodRepeatKeyOf(place);
+    if(!Array.isArray(gameData.repeatTrain)) gameData.repeatTrain = [];
+    gameData.repeatTrain = gameData.repeatTrain.filter(r => r.key !== key);
+    if(mode) gameData.repeatTrain.push({ key, owner, mode });
+}
+/** The click on a town (or dock) with "Keep training there" on. */
+function wodPickRepeatTraining(place, mode, owner) {
+    const error = wodRepeatFitError(place, mode, owner);
+    if(error) { showNotification(error); return true; }
+    if(gameData.mp && gameData.mp.enabled && !gameData.mp.isHost) {
+        if(!wodMpSendCmd({ kind: 'repeat', mode, cq: place.q, cr: place.r })) return true;
+        wodSetRepeatTraining(place, mode, owner);
+    } else {
+        wodSetRepeatTraining(place, mode, owner);
+        if(cityEligibleForBuildPlacementForOwner(place, mode, owner)) wodApplyBuildAtCityForOwner(place, mode, owner);
+    }
+    exitBuildPlacementMode();
+    showNotification((place.name || 'This town') + ' keeps training ' + wodProductionLabel(mode) + ' whenever it can. Select it to stop.', 'success', { at: place, quick: true });
+    return true;
+}
+/** The Stop button on a town's card or a dock's card. */
+function wodStopRepeatTraining(place) {
+    if(!place) return;
+    const lo = wodLocalPlayerOwner();
+    if(gameData.mp && gameData.mp.enabled && !gameData.mp.isHost) wodMpSendCmd({ kind: 'repeat', mode: null, cq: place.q, cr: place.r });
+    wodSetRepeatTraining(place, null, lo);
+    showNotification((place.name || 'This town') + ' stopped training.', 'info', { at: place, quick: true });
+}
+/** The host: each repeat starts its next unit when its place is free and the money and manpower are there. */
+function wodStepRepeatTraining() {
+    const list = gameData.repeatTrain;
+    if(!list || !list.length || gameData.mp && gameData.mp.enabled && !gameData.mp.isHost) return;
+    const now = gameData._aiEconomyClock || 0;
+    if(now - (gameData._repeatAt || 0) < 0.25 && now >= (gameData._repeatAt || 0)) return;
+    gameData._repeatAt = now;
+    for(const r of list.slice()) {
+        const place = wodRepeatPlace(r.key);
+        if(!place || place.owner !== r.owner) { gameData.repeatTrain = gameData.repeatTrain.filter(x => x !== r); continue; }
+        if(!cityEligibleForBuildPlacementForOwner(place, r.mode, r.owner)) continue;
+        // (quietly: a "queued" note each time the town starts the next one would never stop)
+        wodRepeatQuiet = true;
+        try { wodApplyBuildAtCityForOwner(place, r.mode, r.owner); } finally { wodRepeatQuiet = false; }
+    }
+}
+/** The bar at the top while you pick where a unit is trained, with the "Keep training there" switch. */
+function wodSyncTrainPickBar() {
+    let bar = document.getElementById('wodTrainPick');
+    const mode = gameData.buildMode;
+    if(gameState !== 'PLAYING' || gameData._spectator || !WOD_REPEAT_TYPES.includes(mode)) { if(bar && !bar.hidden) bar.hidden = true; return; }
+    if(!bar) {
+        bar = document.createElement('div');
+        bar.id = 'wodTrainPick'; bar.className = 'wod-train-pick'; bar.hidden = true;
+        bar.innerHTML = '<span class="wod-train-pick-text"></span><label class="wod-train-pick-switch" title="The town starts another one whenever it is free and you can afford it">' +
+            '<input type="checkbox"><span class="wod-switch" aria-hidden="true"></span><span>Keep training there</span></label>';
+        bar.querySelector('input').addEventListener('change', e => { wodRepeatPick = e.target.checked; e.target.blur(); });
+        document.body.appendChild(bar);
+    }
+    const unit = wodProductionLabel(mode);
+    const text = wodIsDockMode(mode) ? 'Click one of your docks, or a town with a dock, to train ' + unit + '.' : 'Click one of your towns to train ' + unit + '.';
+    const label = bar.querySelector('.wod-train-pick-text');
+    if(label._wodText !== text) { label._wodText = text; label.textContent = text; }
+    const box = bar.querySelector('input');
+    if(box.checked !== wodRepeatPick) box.checked = wodRepeatPick;
+    if(bar.hidden) { bar.hidden = false; wodPlaceTrainPickBar(bar); }
+    else wodKeepTrainPickBarClear(bar);
 }
 function wodCityProductionJob(city) {
     return (gameData.constructionJobs || []).find(j => j.cq === city.q && j.cr === city.r);
@@ -1050,11 +1208,16 @@ function wodQueueProduction(mode, owner, location) {
     let total = WOD_PRODUCTION_SECONDS[mode];
     if(!total) return false;
     gameData.constructionJobs.push(Object.assign({ mode, owner, remaining: total, total }, location));
-    if(owner === wodLocalPlayerOwner()) showNotification(wodProductionLabel(mode) + (location.rosterId ? ' reinforcements called · ' : ' queued · ') + (mode === 'bridge' && location.cost ? location.cells + (location.cells === 1 ? ' cell · $' : ' cells · $') + location.cost.toLocaleString('en-US') + ' · ' : '') + total + 's','info');
+    if(owner === wodLocalPlayerOwner() && !wodRepeatQuiet) showNotification(wodProductionLabel(mode) + (location.rosterId ? ' reinforcements called · ' : ' queued · ') + (mode === 'bridge' && location.cost ? location.cells + (location.cells === 1 ? ' cell · $' : ' cells · $') + location.cost.toLocaleString('en-US') + ' · ' : '') + total + 's','info',{at:location,quick:true});
     wodRefreshCommandHud(true);
     return true;
 }
 function wodApplyBuildAtCityForOwner(city, mode, owner) {
+    // (ships and marines asked of a town are trained at its dock)
+    if(city && !city.isDock && wodIsDockMode(mode)) {
+        const dock = wodTownDockFor(city, mode, owner);
+        return !!dock && wodApplyBuildAtCityForOwner(dock, mode, owner);
+    }
     if(!cityEligibleForBuildPlacementForOwner(city, mode, owner)) return false;
     const reserveType=wodCampaignReserveType(mode);
     if(reserveType) {
@@ -1063,7 +1226,7 @@ function wodApplyBuildAtCityForOwner(city, mode, owner) {
         return wodQueueProduction(reserveType, owner, { cq:city.q, cr:city.r, x:city.x, y:city.y, rosterId:reserve.id });
     }
     let price = { factory: WOD_PRICE_FACTORY, harbor: WOD_PRICE_HARBOR, farm: WOD_PRICE_FARM }[mode];
-    if(price != null) wodDeductPlayerMoney(owner, price);
+    if(price != null) { wodDeductPlayerMoney(owner, price); wodDeductPlayerLumber(owner, wodBuildLumberCost(mode)); }
     else if(!spendForUnit(owner, mode)) return false;
     return wodQueueProduction(mode, owner, { cq: city.q, cr: city.r, x: city.x, y: city.y });
 }
@@ -1072,15 +1235,15 @@ function wodUpdateConstruction(dt) {
     let jobs = gameData.constructionJobs || [];
     for(let i = jobs.length - 1; i >= 0; i--) {
         let j = jobs[i];
-        let city = j.cq != null ? gameData.cities.find(c => c.q === j.cq && c.r === j.cr) : null;
+        let city = j.cq != null ? (gameData.cities.find(c => c.q === j.cq && c.r === j.cr) || wodDockAtHex(j.cq, j.cr)) : null;
         let hex = getNearestHexToPoint(j.x, j.y);
         if(j.mode==='bridge'&&!wodBridgeEndTouchesLand(j,-1,j.owner)&&!wodBridgeEndTouchesLand(j,1,j.owner)){
             // Refund what this bridge cost. Jobs saved before per-cell pricing paid the flat price.
             const paid=j.cost>0?j.cost:WOD_PRICE_BRIDGE;
             if(j.owner===1)gameData.money+=paid;
             else{gameData.aiMoneyByOwner||={};gameData.aiMoneyByOwner[j.owner]=wodPlayerTreasury(j.owner)+paid;}
-            wodBattleMetric(j.owner,'moneySpent',-paid);jobs.splice(i,1);
-            if(j.owner===wodLocalPlayerOwner())showNotification('Bridge cancelled and refunded: neither bank is still yours.','info');continue;
+            wodBattleMetric(j.owner,'moneySpent',-paid);if(j.lumber>0)wodAddPlayerLumber(j.owner,j.lumber);jobs.splice(i,1);
+            if(j.owner===wodLocalPlayerOwner())showNotification('Bridge cancelled and refunded: neither bank is still yours.','info',{at:j});continue;
         }
         if((j.cq != null && (!city || city.owner !== j.owner)) || (!city && j.mode!=='bridge' && (!hex || hex.owner !== j.owner))) {
             jobs.splice(i, 1); continue;
@@ -1090,11 +1253,16 @@ function wodUpdateConstruction(dt) {
         if(j.remaining > 0) continue;
         let done = true;
         if(j.mode === 'hospital') done = placeHospitalAtHex(hex,j.owner,{prepaid:true});
+        else if(wodIsSiteMode(j.mode)) { const site = wodSiteAtHex(j.q, j.r); done = !!site && wodPlaceSiteBuilding(site, j.owner, { prepaid: true }); if(!done) { jobs.splice(i, 1); continue; } }
+        else if(j.mode === 'dock') { done = wodCompleteDock(j); if(!done) { jobs.splice(i, 1); continue; } }
         else if(j.mode === 'fort') done = placeFortAtHex(hex, j.owner, { prepaid: true, suppressNotes: true });
         else if(j.mode === 'bridge') done = placeBridgeAt(j.owner, j.x, j.y, j.angle, j.w, j.h, { prepaid: true, suppressNotes: true, cells: j.cells });
         else if(['factory', 'harbor', 'farm'].includes(j.mode)) {
             city[{ factory: 'hasFactory', harbor: 'hasHarbor', farm: 'hasFarm' }[j.mode]] = true;
-            wodRecordOwnerLifetime(j.owner,{factory:'factoriesBuilt',harbor:'harborsBuilt',farm:'farmsBuilt'}[j.mode],1);
+            // (an admiralty built in play comes without a dock: js/trade.js wodEnsureDocksFromHarbors)
+            if(j.mode === 'harbor') city._admiraltyDocked = true;
+            // (docks count as harborsBuilt: js/trade.js)
+            if(j.mode !== 'harbor') wodRecordOwnerLifetime(j.owner,{factory:'factoriesBuilt',farm:'farmsBuilt'}[j.mode],1);
         } else if(j.rosterId) {
             let run = gameData._campaignRun, r = wodRogueLoad()?.roster.find(r => r.id === j.rosterId);
             if(!run || !r || run.deployedRosterIds.includes(r.id)) { jobs.splice(i,1); continue; }
@@ -1113,7 +1281,7 @@ function wodUpdateConstruction(dt) {
         // Training waits at zero for a free spawn slot rather than losing paid troops.
         if(!done) continue;
         jobs.splice(i, 1);
-        if(j.owner === wodLocalPlayerOwner() && done) showNotification(wodProductionLabel(j.mode) + (j.rosterId ? ' reinforcements ready' : ' ready'),'success');
+        if(j.owner === wodLocalPlayerOwner() && done) showNotification(wodProductionLabel(j.mode) + (j.rosterId ? ' reinforcements ready' : ' ready'),'success',{at:j});
     }
 }
 function enterBuildPlacementMode(mode) {
@@ -1125,11 +1293,13 @@ function enterBuildPlacementMode(mode) {
     }
     let lo = wodLocalPlayerOwner();
     let any = false;
-    if(mode==='hospital') {
-        if(wodPlayerTreasury(lo)<WOD_PRICE_HOSPITAL){showNotification(wodExplainBuildBlockReason(mode,lo));return;}
+    if(wodIsSiteMode(mode)) {
+        any=wodSitesOpenForMode(lo,mode).length>0&&wodPlayerTreasury(lo)>=wodSiteModePrice(mode)&&wodHasLumberFor(lo,mode);
+    } else if(mode==='hospital') {
+        if(wodPlayerTreasury(lo)<WOD_PRICE_HOSPITAL||!wodHasLumberFor(lo,'hospital')){showNotification(wodExplainBuildBlockReason(mode,lo));return;}
         any=gameData.hexList.some(h=>!wodHospitalPlacementError(h,lo));
     } else if(mode === 'fort') {
-        if(wodPlayerTreasury(lo)<WOD_PRICE_FORT){showNotification(wodExplainBuildBlockReason(mode,lo,null));return;}
+        if(wodPlayerTreasury(lo)<WOD_PRICE_FORT||!wodHasLumberFor(lo,'fort')){showNotification(wodExplainBuildBlockReason(mode,lo,null));return;}
         if(!gameData.hexList || !gameData.hexList.length) {
             showNotification('No usable map yet.');
             return;
@@ -1147,8 +1317,18 @@ function enterBuildPlacementMode(mode) {
             showNotification('Not enough money for a bridge ($' + WOD_PRICE_BRIDGE_PER_CELL.toLocaleString('en-US') + ' per water cell).');
             return;
         }
+        if(!wodHasLumberFor(lo, 'bridge', 1)) { showNotification(wodLumberShortText('bridge', lo, 1)); return; }
         wodInitBridgePlacementPreview();
         any = true;
+    } else if(mode === 'dock') {
+        const err = Math.floor(wodPlayerTreasury(lo)) < WOD_PRICE_DOCK ? 'Not enough money for a dock: needs $' + formatFullCount(WOD_PRICE_DOCK) + '.' : !wodHasLumberFor(lo, 'dock') ? wodLumberShortText('dock', lo) : null;
+        if(err) { showNotification(err); return; }
+        if(!wodOwnerHasDockSpot(lo)) { showNotification('You hold no free tile for a dock. A dock needs a tile of your land with open water next to it, two tiles from any other dock.'); return; }
+        any = true;
+    } else if(mode === 'tradelink') {
+        any = true;
+    } else if(wodIsDockMode(mode)) {
+        any = wodOwnerDocks(lo).some(d => wodDockEligibleForMode(d, mode, lo));
     } else {
         for(let i = 0, cl = gameData.cities.length; i < cl; i++) {
             let c = gameData.cities[i];
@@ -1164,6 +1344,10 @@ function enterBuildPlacementMode(mode) {
         return;
     }
     gameData.buildMode = mode;
+    wodSyncTrainPickBar();
+    if(wodIsSiteMode(mode)) showNotification('Click a highlighted ' + wodSiteDef(WOD_SITE_MODE_KIND[mode]).deposit.toLowerCase() + ' on your land.', 'info');
+    if(mode === 'dock') showNotification('Click a highlighted tile on your coast to place the dock.', 'info');
+    if(wodIsDockMode(mode)) showNotification('Click one of your docks.', 'info');
     if(mode === 'bridge') showNotification('Press on one bank and drag to the other: $' + WOD_PRICE_BRIDGE_PER_CELL.toLocaleString('en-US') + ' per water cell, up to ' + WOD_BRIDGE_MAX_CELLS + ' cells. At least one bank must be yours · '
         + (typeof wodUsesVisualViewportLayout === 'function' && wodUsesVisualViewportLayout() ? 'tap a menu tab to cancel.' : 'Esc or right-click cancels.'),'info');
     if(UI.wrapper) UI.wrapper.style.cursor = 'crosshair';
@@ -1177,8 +1361,9 @@ function tryApplyBuildPlacementAtCity(city) {
         showNotification('Choose one of your towns on the map.');
         return true;
     }
+    if(wodRepeatPick && WOD_REPEAT_TYPES.includes(mode)) return wodPickRepeatTraining(city, mode, lo);
     if(!cityEligibleForBuildPlacementForOwner(city, mode, lo)) {
-        showNotification(wodExplainBuildBlockReason(mode, lo, city));
+        showNotification(wodExplainBuildBlockReason(mode, lo, city), 'warning', { at: city, quick: true });
         return true;
     }
     if(gameData.mp && gameData.mp.enabled && !gameData.mp.isHost) {
@@ -1187,7 +1372,7 @@ function tryApplyBuildPlacementAtCity(city) {
             return true;
         }
     }
-    if(!wodApplyBuildAtCityForOwner(city,mode,lo)){showNotification(wodExplainBuildBlockReason(mode,lo,city));return true;}
+    if(!wodApplyBuildAtCityForOwner(city,mode,lo)){showNotification(wodExplainBuildBlockReason(mode,lo,city),'warning',{at:city,quick:true});return true;}
     exitBuildPlacementMode();
     return true;
 }
@@ -1204,18 +1389,22 @@ function beginFortBuild() {
     enterBuildPlacementMode('fort');
 }
 function beginHospitalBuild() {enterBuildPlacementMode('hospital');}
+function beginMineBuild() {enterBuildPlacementMode('mine');}
+function beginLumberCampBuild() {enterBuildPlacementMode('lumbercamp');}
+function beginFarmsteadBuild() {enterBuildPlacementMode('farmstead');}
 function wodHospitalPlacementError(hex,owner,opts={}) {
-    if(!hexEligibleForFortTerrain(hex,owner))return 'Place the hospital on owned land outside towns, water and mountains.';
-    if(fortAtHexKey(hex.q,hex.r)||(gameData.hospitals||[]).some(h=>h.q===hex.q&&h.r===hex.r))return 'A structure already occupies this tile.';
+    if(!hexEligibleForFortTerrain(hex,owner))return 'Place the hospital on your own land, away from towns, water and mountains.';
+    if(fortAtHexKey(hex.q,hex.r)||(gameData.hospitals||[]).some(h=>h.q===hex.q&&h.r===hex.r)||wodSiteAtHex(hex.q,hex.r))return 'A structure already occupies this tile.';
     if(!opts.prepaid&&!opts.editor){
         if((gameData.constructionJobs||[]).some(j=>['fort','hospital'].includes(j.mode)&&j.q===hex.q&&j.r===hex.r))return 'Construction is already underway here.';
         if(wodPlayerTreasury(owner)<WOD_PRICE_HOSPITAL)return wodExplainBuildBlockReason('hospital',owner);
+        if(!wodHasLumberFor(owner,'hospital'))return wodLumberShortText('hospital',owner);
     }
     return null;
 }
 function placeHospitalAtHex(hex,owner,opts={}) {
     if(wodHospitalPlacementError(hex,owner,opts))return false;
-    if(!opts.prepaid&&!opts.editor){wodDeductPlayerMoney(owner,WOD_PRICE_HOSPITAL);return wodQueueProduction('hospital',owner,{q:hex.q,r:hex.r,x:hex.x,y:hex.y});}
+    if(!opts.prepaid&&!opts.editor){wodDeductPlayerMoney(owner,WOD_PRICE_HOSPITAL);wodDeductPlayerLumber(owner,wodBuildLumberCost('hospital'));return wodQueueProduction('hospital',owner,{q:hex.q,r:hex.r,x:hex.x,y:hex.y});}
     gameData.hospitals||=[];gameData.hospitals.push({id:'hospital_'+owner+'_'+hex.q+'_'+hex.r,owner,q:hex.q,r:hex.r,x:hex.x,y:hex.y});
     if(!opts.editor)wodRecordOwnerLifetime(owner,'hospitalsBuilt',1);
     return true;
@@ -1249,10 +1438,10 @@ function beginBridgeBuild() {
     enterBuildPlacementMode('bridge');
 }
 function wodRecruitUnitSpec(type) {
-    const hp=type==='heavy'||type==='ship'?300:['transport','supply'].includes(type)?50:100;
-    const mp=type==='ship'?5000:['transport','supply'].includes(type)?500:1000;
+    const hp=type==='ship'?WOD_SHIP_HP:type==='heavy'?300:['transport','supply'].includes(type)?50:100;
+    const mp=type==='ship'?WOD_MANPOWER_SHIP:['transport','supply'].includes(type)?500:1000;
     return {type,owner:-1,x:1e9,y:1e9,hp,maxHp:hp,manpower:mp,maxManpower:mp,morale:100,maxMorale:100,xp:0,
-        damage:({heavy:18,ship:14,transport:0,supply:0})[type]??8,range:({heavy:60,ship:80})[type]||50,
+        damage:({heavy:18,ship:WOD_SHIP_DAMAGE,transport:WOD_SMALL_BOAT_DAMAGE,supply:WOD_SMALL_BOAT_DAMAGE})[type]??8,range:wodUnitWeaponRange({type}),
         attackCooldown:({heavy:2.8,ship:2.4})[type]||2,radius:({heavy:16,ship:16,transport:16,supply:16})[type]||12,
         tanks:type==='heavy'?500:0,maxTanks:type==='heavy'?500:0,...(wodSpecialistStats(type)||{}),speed:wodUnitBaseSpeed({type})};
 }
@@ -1261,9 +1450,9 @@ function wodInitRecruitInfoButtons(root) {
         (wodInitRecruitInfoButtons.buttons||=[...document.querySelectorAll('button[onclick^="buyUnit"],button[onclick^="begin"]')]);
     for(const button of buttons){
         const action=button.getAttribute('onclick')||'',type=/buyUnit\('([^']+)'\)/.exec(action)?.[1];
-        const building=button.dataset.mode||({beginFactoryBuild:'factory',beginHarborBuild:'harbor',beginFarmBuild:'farm',beginFortBuild:'fort',beginHospitalBuild:'hospital',beginBridgeBuild:'bridge'})[/^(\w+)\(/.exec(action)?.[1]];
+        const building=button.dataset.mode||({beginFactoryBuild:'factory',beginHarborBuild:'harbor',beginDockBuild:'dock',beginFarmBuild:'farm',beginFortBuild:'fort',beginHospitalBuild:'hospital',beginBridgeBuild:'bridge',beginMineBuild:'mine',beginLumberCampBuild:'lumbercamp',beginFarmsteadBuild:'farmstead'})[/^(\w+)\(/.exec(action)?.[1]];
         const mode=type||building;if(!mode)continue;
-        const label=(type?'Unit':'Building')+' information: '+wodProductionLabel(mode);
+        const label=type?'Unit information: '+wodProductionLabel(mode):'Building information: '+wodProductionLabel(mode);
         const existing=button.closest('.unit-recruit-tile')?.querySelector('.unit-recruit-info');
         if(existing){if(existing.getAttribute('aria-label')!==label)existing.setAttribute('aria-label',label);continue;}
         const tile=document.createElement('div');tile.className='unit-recruit-tile';button.before(tile);tile.append(button);
@@ -1271,32 +1460,125 @@ function wodInitRecruitInfoButtons(root) {
         info.textContent='i';info.setAttribute('aria-label',label);info.setAttribute('aria-haspopup','dialog');info.setAttribute('aria-controls','wodRecruitInfo');
         info.addEventListener('click',ev=>{ev.preventDefault();ev.stopPropagation();if(type)wodOpenRecruitInfo(type);else wodOpenBuildingInfo(building);});tile.append(info);
     }
+    if(!root)wodWatchProductionGrids();
 }
+/** The Buildings and Units menus lay their cards out in even rows: as many columns as fit, then fewer when that
+ *  would leave the last row short (ten buildings on a wide screen: two rows of five, not seven and three). */
+function wodBalanceProductionGrids() {
+    for(const box of document.querySelectorAll('.wod-prod-grid')) {
+        const host = box.parentElement;
+        if(!host || !host.clientWidth) continue;
+        const cs = getComputedStyle(host), w = host.clientWidth - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0);
+        let n = 0;
+        for(const c of box.children) if(c.classList.contains('unit-recruit-tile') && c.style.display !== 'none' && !c.hidden) n++;
+        if(!n || w <= 0) continue;
+        const min = box.classList.contains('wod-pc-prod-pane') ? 158 : 140, gap = 8;
+        const fit = Math.max(1, Math.floor((w + gap) / (min + gap))), rows = Math.ceil(n / fit), cols = Math.ceil(n / rows);
+        if(box.style.getPropertyValue('--prod-cols') !== String(cols)) box.style.setProperty('--prod-cols', String(cols));
+    }
+    // (the unit card sits just above the open menu, however tall its rows came out)
+    const slide = document.querySelector('#wodPcProdRoot:not(.wod-pc-collapsed) .wod-pc-prod-slide');
+    const h = slide ? Math.round(slide.getBoundingClientRect().height) : 0;
+    if(UI.inGameUI && h > 0 && UI.inGameUI.style.getPropertyValue('--wod-pc-prod-h') !== h + 'px') UI.inGameUI.style.setProperty('--wod-pc-prod-h', h + 'px');
+}
+function wodWatchProductionGrids() {
+    if(wodWatchProductionGrids.done || typeof ResizeObserver === 'undefined') { wodBalanceProductionGrids(); return; }
+    wodWatchProductionGrids.done = true;
+    // (balanced on the next frame: changing the columns inside the callback would resize what is being watched,
+    // and the browser reports that as a ResizeObserver loop error)
+    let queued = false;
+    const ro = new ResizeObserver(() => {
+        if(queued) return;
+        queued = true;
+        requestAnimationFrame(() => { queued = false; wodBalanceProductionGrids(); });
+    });
+    for(const box of document.querySelectorAll('.wod-prod-grid')) { if(box.parentElement) ro.observe(box.parentElement); ro.observe(box); }
+    const slide = document.querySelector('.wod-pc-prod-slide');
+    if(slide) ro.observe(slide);
+    wodBalanceProductionGrids();
+}
+/** Cards whose cost you can't pay right now show it in red (money, manpower or lumber). */
+function wodMarkProductionCosts() {
+    if(gameState !== 'PLAYING' || !UI.inGameUI) return;
+    const open = document.querySelector('#wodPcProdRoot:not(.wod-pc-collapsed)') || /^(build|units)$/.test(UI.inGameUI.getAttribute('data-mtab') || '');
+    if(!open) return;
+    const owner = wodLocalPlayerOwner(), money = Math.floor(wodPlayerTreasury(owner)), lumber = wodPlayerLumber(owner), men = wodHudManpower();
+    const price = { factory: WOD_PRICE_FACTORY, farm: WOD_PRICE_FARM, harbor: WOD_PRICE_HARBOR, dock: WOD_PRICE_DOCK, fort: WOD_PRICE_FORT, hospital: WOD_PRICE_HOSPITAL,
+        bridge: WOD_PRICE_BRIDGE_PER_CELL, mine: WOD_PRICE_MINE, lumbercamp: WOD_PRICE_LUMBERCAMP, farmstead: WOD_PRICE_FARMSTEAD };
+    for(const btn of document.querySelectorAll('.wod-prod-grid .build-btn[data-production-mode]')) {
+        const mode = btn.dataset.productionMode;
+        let short;
+        if(mode in price) short = money < price[mode] || lumber < wodBuildLumberCost(mode, 1);
+        else { const c = getUnitCost(mode); short = money < c.money || men < c.manpower; }
+        if(btn.classList.contains('is-short') !== short) btn.classList.toggle('is-short', short);
+    }
+}
+setInterval(() => { try { wodMarkProductionCosts(); } catch(e) { /* tried again next time */ } }, 500);
 function wodProductionInfoDialog() {
     let dialog=document.getElementById('wodRecruitInfo');
     if(!dialog){dialog=document.createElement('dialog');dialog.id='wodRecruitInfo';dialog.setAttribute('aria-labelledby','wodRecruitInfoTitle');document.body.append(dialog);dialog.addEventListener('keydown',e=>e.stopPropagation());dialog.addEventListener('click',e=>{if(e.target===dialog)dialog.close();});}
     return dialog;
 }
+/** A fort's or hospital's ring in tiles, rounded (tiles sit 1.35 hex radii apart). */
+function wodFortRingTiles() { return Math.round(WOD_FORT_DEFENSE_TILES / 1.35); }
+/** What a building does, in one or two plain sentences, from the game's own numbers. Shown when the pointer rests on
+ *  its button and at the top of its information card. */
+function wodBuildingBlurb(mode) {
+    const cash = flag => getCityIncome({ [flag]: true }) - getCityIncome({}), mp = flag => getCityManpowerIncome({ [flag]: true }) - getCityManpowerIncome({});
+    const perSec = n => formatFullCount(Math.round(n * 10) / 10), tiles = wodFortRingTiles();
+    switch(mode) {
+        case 'factory': return 'Adds $' + perSec(cash('hasFactory')) + ' a second to one town. That town can then train armor and motorized infantry.';
+        case 'farm': return 'Adds ' + perSec(mp('hasFarm')) + ' manpower a second to one town.';
+        case 'harbor': return 'Lets all your docks train warships, transports, supply ships and marines. One is enough for your whole side.';
+        case 'dock': return 'Built on your coast. Trains ships and marines and carries convoys over the water.';
+        case 'fort': return 'Your troops within about ' + tiles + ' tiles take 20% less damage, and enemy troops there move 20% slower.';
+        case 'hospital': return 'Your units within about ' + tiles + ' tiles heal 3% of their strength a second while they are not fighting.';
+        case 'mine': return 'Built on an ore deposit. Sends $' + formatFullCount(WOD_SITE_DEFS.ore.amount) + ' by convoy every ' + WOD_SITE_CONVOY_SECONDS + ' seconds.';
+        case 'lumbercamp': return 'Built on timber. Sends ' + formatFullCount(WOD_SITE_DEFS.wood.amount) + ' lumber by convoy every ' + WOD_SITE_CONVOY_SECONDS + ' seconds.';
+        case 'farmstead': return 'Built on farmland. Sends ' + formatFullCount(WOD_SITE_DEFS.grain.amount) + ' manpower by convoy every ' + WOD_SITE_CONVOY_SECONDS + ' seconds.';
+        case 'bridge': return 'A land crossing over 1 to ' + WOD_BRIDGE_MAX_CELLS + ' water cells. Drag it from one bank to the other.';
+    }
+    return '';
+}
+/** What a unit is for, in one plain sentence (its button's hover text and the top of its information card). */
+function wodUnitBlurb(type) {
+    return ({
+        light: 'Flexible infantry for holding ground and towns.',
+        motorized: 'Stronger than infantry and faster on open ground, but rough ground slows it. Needs a factory in the town.',
+        mountaineer: 'Light infantry that can cross mountains and fights best on hills and mountains.',
+        marine: 'Infantry that lands from the sea and loses no strength in the water, but can\'t heal there. Trained at a dock.',
+        heavy: 'Armor for breaking through, weak in rough ground. Needs a factory in the town.',
+        ship: 'A warship as tough as armor. It repairs near your towns or inside a hospital ring. Trained at a dock.',
+        transport: 'Carries one land unit across the water. It has only 50 HP. Trained at a dock.',
+        supply: 'Keeps your landed troops within about ' + Math.round(WOD_FORT_DEFENSE_TILES * WOD_SUPPLY_SHIP_RADIUS_MULT / 1.35) + ' tiles in supply, but not troops in the water. It has only 50 HP. Trained at a dock.'
+    })[type] || '';
+}
 function wodOpenBuildingInfo(mode) {
     const cash=flag=>getCityIncome({[flag]:true})-getCityIncome({}),mp=flag=>getCityManpowerIncome({[flag]:true})-getCityManpowerIncome({});
+    const tiles=wodFortRingTiles(),siteNote='Its convoys follow its trade link to a town, or to a dock that ships them on. What they carry is paid when they arrive, and the top bar counts it as trade.';
+    const caught='An armed enemy that reaches a convoy takes it, cargo and all, unless your own troops are beside it.';
     const cards={
-        factory:{price:WOD_PRICE_FACTORY,role:'An industrial upgrade for a town. Unlocks armor and motorized infantry, and improves its economy.',values:[['Money income',formatDollarRate(cash('hasFactory'))]],notes:['Build once in an owned town. Armor and motorized infantry still need their own money, manpower and mobilization time.','The town can process one production order at a time. Hostile troops or combat in the town pause its queue.']},
-        harbor:{price:WOD_PRICE_HARBOR,role:'A coastal town upgrade for recruiting a fleet and establishing sea trade.',values:[['Money income',formatDollarRate(cash('hasHarbor'))],['Unlocks','Warships, transports, supply ships']],notes:['Requires an owned coastal town with accessible water. New vessels launch into water.','Transports carry one land unit; supply ships support beachheads. A harbor does not supply ordinary troops swimming in water.']},
-        farm:{price:WOD_PRICE_FARM,role:'A town upgrade that raises the flow of replacement manpower and supports a larger army.',values:[['Manpower income',formatManpowerRate(mp('hasFarm'))],['Limit','One per town']],notes:['Build in an owned town. Extra manpower funds recruits and replaces losses at safe towns and hospitals.','A farm does not heal troops or create another supply source.']},
-        fort:{price:WOD_PRICE_FORT,role:'A defended position that protects nearby friendly troops and slows hostile movement.',values:[['Combat damage taken','80% of normal'],['Coverage','Fort radius']],notes:['Place on eligible owned land near troops and behind the front. Its blue ring shows coverage.','A fort does not replace a city for supply or provide medical care. It is destroyed with an explosion when captured.']},
-        hospital:{price:WOD_PRICE_HOSPITAL,role:'A field medical site for restoring friendly units inside its pink ring.',values:[['HP / manpower recovery','3% of maximum per second'],['Coverage','Same radius as a fort']],notes:['Patients need supply and replacement manpower. Treatment stops for a patient while it fights or receives enemy fire.','Safe patients elsewhere in the radius can still heal. Infantry and marines cannot heal afloat; ships can repair in coverage.','Hospitals give no defense or supply bonus and are destroyed when captured. Keep them safely behind the front.']},
-        bridge:{price:WOD_PRICE_BRIDGE_PER_CELL,cost:'$'+WOD_PRICE_BRIDGE_PER_CELL.toLocaleString()+' per water cell',role:'A land corridor across water, connecting routes and extending an existing city supply network.',values:[['Length','1 to '+WOD_BRIDGE_MAX_CELLS+' water cells'],['Crossing','Land movement and supply'],['Placement','At least one friendly bank']],notes:['Press on one bank and drag to the other, in any direction. The preview shows the cells crossed, the length and the price; release to build, Esc or right-click to cancel. Tapping one bank and then the other works too.','A bridge costs $'+WOD_PRICE_BRIDGE_PER_CELL.toLocaleString()+' for each water cell it crosses and spans at most '+WOD_BRIDGE_MAX_CELLS+' water cells in any direction. At least one bank must be yours; the far bank can be hostile.','A construction ghost counts down before the bridge opens. An unfinished bridge cannot carry units.','The bridge never produces supply. Its land route must reach a city your side controls, and units still need friendly territory beyond it.']}
+        factory:{price:WOD_PRICE_FACTORY,values:[['Money income',formatDollarRate(cash('hasFactory'))],['Limit','One per town']],notes:['Build it in one of your towns. While it is being built it is that town\'s one order, so the town trains nothing else.','Armor and motorized infantry still cost money and manpower, and only towns with a factory can train them.','If an enemy takes the town, the factory has about an even chance of being destroyed.']},
+        farm:{price:WOD_PRICE_FARM,values:[['Manpower income',formatManpowerRate(mp('hasFarm'))],['Limit','One per town']],notes:['Build it in one of your towns. While it is being built it is that town\'s one order, so the town trains nothing else.','Manpower pays for new units and brings damaged units back up to strength.','If an enemy takes the town, the granary has about an even chance of being destroyed.']},
+        harbor:{price:WOD_PRICE_HARBOR,values:[['Unlocks','Warships, transports, supply ships, marines'],['Where','Any town of yours']],notes:['The ships and marines are trained at your docks, not in the town. Build a dock on your coast as well.','While it is being built it is that town\'s one order, so the town trains nothing else.','If an enemy takes the town, the admiralty has an even chance of being destroyed. Without one, your docks can\'t train ships or marines.']},
+        dock:{price:WOD_PRICE_DOCK,values:[['Where','Your coast']],notes:['Place it on a tile of your land with open water next to it, with two tiles between it and any other dock.','Ships and marines are trained here once you have an admiralty in one of your towns. A dock trains one at a time and doesn\'t use its town\'s order.','A dock is never destroyed. Whoever takes its tile takes the dock.','A mine, lumber camp or farm on an island needs a dock on that island, linked by sea to a dock that leads to a town.']},
+        mine:{price:WOD_PRICE_MINE,values:[['Each convoy','$'+formatFullCount(WOD_SITE_DEFS.ore.amount)],['How often','Every '+WOD_SITE_CONVOY_SECONDS+' seconds']],notes:['Build it on an ore deposit on your land, marked with a coin. Each side starts with one.',siteNote,caught,'If the enemy takes the tile, the mine is destroyed but the deposit stays. Retake it to build again.']},
+        lumbercamp:{price:WOD_PRICE_LUMBERCAMP,values:[['Each convoy',formatFullCount(WOD_SITE_DEFS.wood.amount)+' lumber'],['How often','Every '+WOD_SITE_CONVOY_SECONDS+' seconds']],notes:['Build it on timber on your land, marked with a log end. Each side starts with one.',siteNote,'Every building costs lumber as well as money. While you hold a town you also get '+WOD_COMMAND_LUMBER+' lumber a second, so a lost camp can always be rebuilt.','If the enemy takes the tile, the camp is destroyed but the timber stays. Retake it to build again.']},
+        farmstead:{price:WOD_PRICE_FARMSTEAD,values:[['Each convoy',formatFullCount(WOD_SITE_DEFS.grain.amount)+' manpower'],['How often','Every '+WOD_SITE_CONVOY_SECONDS+' seconds']],notes:['Build it on farmland on your land, marked with an ear of wheat. Each side starts with one.',siteNote,caught,'If the enemy takes the tile, the farm is destroyed but the farmland stays. Retake it to build again.']},
+        fort:{price:WOD_PRICE_FORT,values:[['Damage your troops take','80% of normal'],['Enemy speed in the ring','80% of normal'],['Ring','About '+tiles+' tiles']],notes:['Place it on your own land, but not on water, mountains, town tiles or resource sites. Its blue ring shows the area it protects.','Overlapping forts don\'t add up. A fort also halves the strength your cut-off troops lose when they are within about two tiles of it.','A fort doesn\'t supply or heal troops. If the enemy takes its tile, it is destroyed.']},
+        hospital:{price:WOD_PRICE_HOSPITAL,values:[['Healing','3% of strength a second'],['Ring','About '+tiles+' tiles']],notes:['Place it on your own land, but not on water, mountains, town tiles or resource sites. Its pink ring shows the area it heals.','Units heal only while in supply, and each man they get back costs manpower. A unit stops healing while it is fighting; the others in the ring keep healing.','Ships repair inside the ring too. Land units in the water don\'t heal.','It gives no defense and no supply. If the enemy takes its tile, it is destroyed, so keep it behind the front.']},
+        bridge:{price:WOD_PRICE_BRIDGE_PER_CELL,cost:'$'+formatFullCount(WOD_PRICE_BRIDGE_PER_CELL)+' per water cell',values:[['Length','1 to '+WOD_BRIDGE_MAX_CELLS+' water cells'],['Crossing','Land movement and supply'],['Placement','At least one bank of yours']],notes:['Press on one bank and drag to the other, in any direction. The preview shows the cells crossed, the length and the price; release to build, or press Esc or right-click to cancel. Tapping one bank and then the other works too.','Each water cell it crosses costs $'+formatFullCount(WOD_PRICE_BRIDGE_PER_CELL)+' and '+WOD_BUILD_LUMBER.bridge+' lumber, up to '+WOD_BRIDGE_MAX_CELLS+' cells. The far bank can be the enemy\'s.','A faint outline counts down until the bridge opens. Units can\'t cross an unfinished bridge, and if neither bank is yours before it opens, you get your money back.','A bridge doesn\'t supply troops by itself. Its road must lead to a town of yours.']}
     },card=cards[mode];if(!card)return;
-    const dialog=wodProductionInfoDialog(),values=[['Cost',card.cost||'$'+card.price.toLocaleString()],['Construction',WOD_PRODUCTION_SECONDS[mode]+' seconds'],...card.values];
-    dialog.innerHTML='<header><h3 id="wodRecruitInfoTitle">'+wodEscapeEffectInner(wodProductionLabel(mode))+'</h3><button type="button" onclick="this.closest(\'dialog\').close()" aria-label="Close building information">×</button></header><p>'+card.role+'</p><div class="info-record-grid">'+values.map(([k,v])=>'<div class="info-record-item"><span>'+wodEscapeEffectInner(k)+'</span><strong>'+wodEscapeEffectInner(v)+'</strong></div>').join('')+'</div><h4>Using this building</h4>'+card.notes.map(note=>'<p>'+note+'</p>').join('');
+    const lumberCost=wodBuildLumberCost(mode,1),dialog=wodProductionInfoDialog(),values=[['Cost',(card.cost||'$'+formatFullCount(card.price))+(mode==='bridge'?' · '+formatFullCount(lumberCost)+' lumber per water cell':' · '+formatFullCount(lumberCost)+' lumber')],['Construction',WOD_PRODUCTION_SECONDS[mode]+' seconds'],...card.values];
+    dialog.innerHTML='<header><h3 id="wodRecruitInfoTitle">'+wodEscapeEffectInner(wodProductionLabel(mode))+'</h3><button type="button" onclick="this.closest(\'dialog\').close()" aria-label="Close building information">×</button></header><p>'+wodEscapeEffectInner(wodBuildingBlurb(mode))+'</p><div class="info-record-grid">'+values.map(([k,v])=>'<div class="info-record-item"><span>'+wodEscapeEffectInner(k)+'</span><strong>'+wodEscapeEffectInner(v)+'</strong></div>').join('')+'</div><h4>Using this building</h4>'+card.notes.map(note=>'<p>'+note+'</p>').join('');
     if(!dialog.open)dialog.showModal();
 }
 function wodOpenRecruitInfo(type) {
     if(!['light','motorized','mountaineer','marine','heavy','ship','transport','supply'].includes(type))return;
     const dialog=wodProductionInfoDialog();
-    const unit=wodRecruitUnitSpec(type),cost=getUnitCost(type),role={light:'Flexible infantry for holding ground and towns.',motorized:'Stronger than infantry, faster on open ground; rough ground slows it.',mountaineer:'A light specialist that crosses mountains and excels on hills and mountains.',marine:'Amphibious infantry: no water attrition, but vulnerable afloat and unable to heal in water.',heavy:'Heavy armor for breakthroughs; vulnerable in rough terrain.',ship:'Warship with armor-like toughness. Repairs near friendly towns or hospitals.',transport:'Fragile landing craft carrying one land unit safely across water.',supply:'Fragile support ship supplying landed troops within twice a fort\'s radius (about six cells); cannot supply ordinary swimmers.'}[type];
+    const unit=wodRecruitUnitSpec(type),cost=getUnitCost(type),role=wodUnitBlurb(type);
     const rows=['grass','sand','forest','hill','mountain','swamp','urban','water'].map(type=>{const h={type},blocked=wodIsNavalUnit(unit)?!isWaterHex(h):type==='mountain'&&!wodCanClimb(unit),probe={...unit,inWater:isWaterHex(h)&&!wodIsNavalUnit(unit),amphibInWater:isWaterHex(h)&&unit.type==='marine'};return '<tr><th>'+terrainLabel(type)+'</th><td>'+(blocked?'Blocked':Math.round(getTerrainAttackModifier(probe,h)*100)+'%')+'</td><td>'+(blocked?'—':Math.round(getTerrainDefenseModifier(probe,h)*100)+'%')+'</td><td>'+(blocked?'—':(getUnitSpeedMultiplier(probe,h)*wodUnitBaseSpeed(probe)/WOD_UNIT_BASE_SPEED).toFixed(2)+'×')+'</td></tr>';}).join('');
-    dialog.innerHTML='<header><h3 id="wodRecruitInfoTitle">'+wodEscapeEffectInner(wodProductionLabel(type))+'</h3><button type="button" onclick="this.closest(\'dialog\').close()" aria-label="Close unit information">×</button></header><p>'+role+'</p><p class="recruit-cost">$'+cost.money.toLocaleString()+' · '+formatPeople(cost.manpower)+' manpower · '+WOD_PRODUCTION_SECONDS[type]+'s mobilization</p><div class="info-record-grid">'+wodUnitCombatStatsMarkup(unit,true)+'</div><p>Speed is relative to infantry on open ground. Morale, terrain, combat, enemy forts and a general can change current speed. General command: +5% attack, firing rate, toughness, range and morale capacity/recovery; +10% speed.</p><div class="recruit-terrain"><table><thead><tr><th>Terrain</th><th>Attack</th><th>Damage taken</th><th>Speed</th></tr></thead><tbody>'+rows+'</tbody></table></div><p>HP and manpower recover only at a supplied, safe town or hospital. Morale can recover away from towns when out of combat.</p>';
+    dialog.innerHTML='<header><h3 id="wodRecruitInfoTitle">'+wodEscapeEffectInner(wodProductionLabel(type))+'</h3><button type="button" onclick="this.closest(\'dialog\').close()" aria-label="Close unit information">×</button></header><p>'+role+'</p><p class="recruit-cost">$'+cost.money.toLocaleString()+' · '+formatPeople(cost.manpower)+' manpower · '+WOD_PRODUCTION_SECONDS[type]+'s mobilization</p><div class="info-record-grid">'+wodUnitCombatStatsMarkup(unit,true)+'</div><p>Speed is relative to infantry on open ground. Morale, terrain, combat, enemy forts and a general can change current speed. General command: +5% attack, firing rate, toughness and morale capacity/recovery; +10% speed.</p><div class="recruit-terrain"><table><thead><tr><th>Terrain</th><th>Attack</th><th>Damage taken</th><th>Speed</th></tr></thead><tbody>'+rows+'</tbody></table></div><p>HP and manpower recover only at a supplied, safe town or hospital. Morale can recover away from towns when out of combat.</p>';
     if(!dialog.open)dialog.showModal();
 }
 function buyUnit(type) {
@@ -1331,12 +1613,15 @@ function snapUnitApartFromNeighbors(unit) {
     ensureUnitPixelOnWalkableHex(unit, 24);
 }
 function wodNormalizeNavalStats(u) {
-    if(u?.type==='ship'&&u.maxHp===200){u.hp=u.hp*1.5;u.maxHp=300;}
+    // (warships had 200 HP until 2026-11, then 300, damage 14 and a crew of 5,000 until 2026-12-09)
+    if(u?.type==='ship'&&(u.maxHp===200||u.maxHp===300)&&u.maxHp!==WOD_SHIP_HP){u.hp=u.hp*WOD_SHIP_HP/u.maxHp;u.maxHp=WOD_SHIP_HP;}
+    if(u?.type==='ship'&&u.damage===14)u.damage=WOD_SHIP_DAMAGE;
+    if(u?.type==='ship'&&u.maxManpower===5000&&WOD_MANPOWER_SHIP!==5000){u.manpower=(u.manpower??5000)*WOD_MANPOWER_SHIP/5000;u.maxManpower=WOD_MANPOWER_SHIP;}
     // (warships are the size of armour, 16; saves and mission files from before 2026-11-18 have them at 20, a card a
     // quarter larger)
     if(u?.type==='ship'&&u.radius===20)u.radius=16;
-    // (transports and supply ships carry no guns since 2026-11-19: they ran up to warships and traded shots)
-    if((u?.type==='transport'||u?.type==='supply')&&u.damage>0)u.damage=0;
+    // (transports and supply ships had a gun of 4 until 2026-11-19, none until 2026-12-09, a very weak one since)
+    if(wodIsSmallBoat(u)&&u.damage!==WOD_SMALL_BOAT_DAMAGE){u.damage=WOD_SMALL_BOAT_DAMAGE;u.range=WOD_UNIT_RANGE;}
     if(u?.cargo)wodNormalizeNavalStats(u.cargo);
 }
 function wodSupplyShipLabel() {
@@ -1546,11 +1831,11 @@ function wodTransportBoardSelected() {
     const units=getMovableSelectedUnits().filter(u=>!wodIsNavalUnit(u));let n=0;
     const boats=gameData.entities.filter(t=>t.owner===wodLocalPlayerOwner()&&t.type==='transport'&&t.hp>0&&!t.cargo&&!t.pickupUid);
     for(const u of units){boats.sort((a,b)=>wodAiDist2(a.x,a.y,u.x,u.y)-wodAiDist2(b.x,b.y,u.x,u.y));const t=boats.shift();if(t&&wodSendTransportCommand('boardTransport',u,t))n++;}
-    showNotification(n?'Boarding transports':'No empty transport with a reachable shore');
+    showNotification(n?'Boarding transports':'No empty transport with a reachable shore',n?'info':'warning',n?{at:units[0],quick:true}:null);
 }
 function wodTransportUnloadSelected() {
-    let n=0;for(const t of getMovableSelectedUnits())if(t.type==='transport'&&t.cargo&&wodSendTransportCommand('unloadTransport',null,t))n++;
-    showNotification(n?'Unloading at the nearest clear shore':'No accessible landing site');
+    let n=0,first=null;for(const t of getMovableSelectedUnits())if(t.type==='transport'&&t.cargo&&wodSendTransportCommand('unloadTransport',null,t)){n++;first=first||t;}
+    showNotification(n?'Unloading at the nearest clear shore':'No accessible landing site',n?'info':'warning',n?{at:first,quick:true}:null);
 }
 function wodSyncTransportControls() {
     const card=document.getElementById('infoCard');if(!card)return;
@@ -1581,17 +1866,17 @@ function createUnitAt(type, x, y, owner, opts) {
     if(WOD_SPECIALIST_UNITS[type]) {
         Object.assign(unit,wodSpecialistStats(type));
     } else if(type === 'transport'||type === 'supply') {
-        unit.hp=unit.maxHp=50;unit.manpower=unit.maxManpower=500;unit.speed=WOD_UNIT_BASE_SPEED;unit.damage=0;unit.range=50;unit.attackCooldown=2;unit.radius=16;
+        unit.hp=unit.maxHp=50;unit.manpower=unit.maxManpower=500;unit.speed=WOD_UNIT_BASE_SPEED;unit.damage=WOD_SMALL_BOAT_DAMAGE;unit.range=WOD_UNIT_RANGE;unit.attackCooldown=2;unit.radius=16;
     } else if(type === 'light') {
-        unit.speed = WOD_UNIT_BASE_SPEED; unit.damage = 8; unit.range = 50; unit.attackCooldown = 2.0; unit.radius = 12;
+        unit.speed = WOD_UNIT_BASE_SPEED; unit.damage = 8; unit.range = WOD_UNIT_RANGE; unit.attackCooldown = 2.0; unit.radius = 12;
     } else if(type === 'marine') {
-        unit.speed = WOD_UNIT_BASE_SPEED; unit.damage = 8; unit.range = 50; unit.attackCooldown = 2.0; unit.radius = 12;
+        unit.speed = WOD_UNIT_BASE_SPEED; unit.damage = 8; unit.range = WOD_UNIT_RANGE; unit.attackCooldown = 2.0; unit.radius = 12;
     } else if(type === 'heavy') {
-        unit.hp = 300; unit.maxHp = 300; unit.speed = WOD_UNIT_BASE_SPEED; unit.damage = 18; unit.range = 60; unit.attackCooldown = 2.8; unit.radius = 16;
+        unit.hp = 300; unit.maxHp = 300; unit.speed = WOD_UNIT_BASE_SPEED; unit.damage = 18; unit.range = WOD_UNIT_RANGE; unit.attackCooldown = 2.8; unit.radius = 16;
         unit.manpower = 1000; unit.maxManpower = 1000; unit.tanks = 500; unit.maxTanks = 500;
     } else if(['ship','transport','supply'].includes(type)) {
-        unit.hp = 300; unit.maxHp = 300; unit.speed = WOD_UNIT_BASE_SPEED; unit.damage = 14; unit.range = 80; unit.attackCooldown = 2.4; unit.radius = 16;
-        unit.manpower = 5000; unit.maxManpower = 5000;
+        unit.hp = WOD_SHIP_HP; unit.maxHp = WOD_SHIP_HP; unit.speed = WOD_UNIT_BASE_SPEED; unit.damage = WOD_SHIP_DAMAGE; unit.range = WOD_NAVAL_RANGE; unit.attackCooldown = 2.4; unit.radius = 16;
+        unit.manpower = WOD_MANPOWER_SHIP; unit.maxManpower = WOD_MANPOWER_SHIP;
     }
     unit.morale = WOD_MORALE_MAX;
     unit.maxMorale = WOD_MORALE_MAX;
@@ -1633,16 +1918,16 @@ function createUnitAt(type, x, y, owner, opts) {
 }
 function spawnUnit(type, city, owner) {
     if(isCityEncircledForProduction(city)) {
-        if(owner === 1) showNotification('This town is encircled — cannot produce combat units until a corridor reopens.');
+        if(owner === 1) showNotification('This town is encircled and cannot recruit combat units until a route reopens.', 'warning', { at: city });
         return;
     }
     if(isCitySiegeBlockedForProduction(city)) {
-        if(owner === 1) showNotification('Urban combat at this town — cannot produce combat units until the plaza is clear.');
+        if(owner === 1) showNotification('Fighting in this town: it cannot recruit combat units until its streets are clear.', 'warning', { at: city });
         return;
     }
     let spawnHex = findSpawnHex(type, city, owner);
     if(!spawnHex) {
-        if(owner === 1) showNotification(['ship','transport','supply'].includes(type) ? "No water nearby!" : "No clear spawn area near this city!");
+        if(owner === 1) showNotification(['ship','transport','supply'].includes(type) ? "No water nearby!" : "No clear spawn area near this city!", 'warning', { at: city });
         return;
     }
 

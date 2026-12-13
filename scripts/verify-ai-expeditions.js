@@ -49,12 +49,19 @@ try{
  const missionFiles=['missions','custom-maps'].flatMap(dir=>fs.readdirSync(path.join(ROOT,dir)).filter(f=>f.endsWith('.json')&&f!=='manifest.json').map(f=>({file:dir+'/'+f,map:JSON.parse(fs.readFileSync(path.join(ROOT,dir,f)))}))).filter(row=>row.map.entities&&row.map.mission);
  results.missions=[];
  for(const row of missionFiles){
-  assert.equal(row.map.mission.rosterRevision,2);const labels={ancient:['Cavalry detachment','Skirmisher detachment'],medieval:['Mounted men-at-arms','Ranger detachment'],napoleonic:['Dragoon detachment','Chasseur detachment']};
-  for(const u of row.map.entities.filter(u=>['motorized','mountaineer'].includes(u.type))){if(labels[row.map.gamePeriod])assert(labels[row.map.gamePeriod].includes(u.name));assert.equal(u.maxHp,u.type==='motorized'?180:85);}
+  // 2026-12-08: only the ten built-in missions still go through scripts/mission-rosters.js (roster revision 2, generic era
+  // labels). The store battles and campaign packs in custom-maps are authored with their own named units since late
+  // November (scripts/era-battles.js, modern-battles.js, historical-campaigns.js), so those two checks are the missions' alone.
+  const rostered=row.file.startsWith('missions/');
+  if(rostered)assert.equal(row.map.mission.rosterRevision,2,row.file+' roster revision');const labels={ancient:['Cavalry detachment','Skirmisher detachment'],medieval:['Mounted men-at-arms','Ranger detachment'],napoleonic:['Dragoon detachment','Chasseur detachment']};
+  for(const u of row.map.entities.filter(u=>['motorized','mountaineer'].includes(u.type))){if(rostered&&labels[row.map.gamePeriod])assert(labels[row.map.gamePeriod].includes(u.name),row.file+' '+u.name);assert.equal(u.maxHp,u.type==='motorized'?180:85,row.file+' '+u.name+' max HP');}
   const loaded=await page.evaluate(map=>{cancelAnimationFrame(animationFrameId);wodPrepareForNewMatch({keepLiveMap:true});WOD.loadMapData(map);gameData._matchReadyForEndChecks=false;gameData.menuAttractMode=false;gameData.fogOfWar=false;gameState='PLAYING';gameData.unitSpatialGrid=buildUnitSpatialGrid();return{units:gameData.entities.filter(u=>u.hp>0).length,specialists:gameData.entities.filter(u=>['motorized','mountaineer'].includes(u.type)).map(u=>({type:u.type,hp:u.hp,maxHp:u.maxHp,name:u.name})),dryBoats:gameData.entities.filter(u=>wodIsNavalUnit(u)&&!wodIsOpenWaterHex(getNearestHexToPoint(u.x,u.y))).length};},row.map);
   assert.equal(loaded.dryBoats,0,row.file+' boats must start afloat');assert(loaded.units>=row.map.entities.length,row.file+' roster must survive import');if(row.file.startsWith('missions/')){const opening=await page.evaluate(()=>{gameData._selectedMissionEntry=null;const wanted=gameData.entities.filter(u=>['motorized','mountaineer','transport','supply'].includes(u.type)).map(u=>u.owner+':'+u.type);wodReduceAuthoredStartingArmy([...new Set(gameData.entities.map(u=>u.owner))]);const present=new Set(gameData.entities.map(u=>u.owner+':'+u.type));return{roles:wanted.every(k=>present.has(k)),dryBoats:gameData.entities.filter(u=>wodIsNavalUnit(u)&&!wodIsOpenWaterHex(getNearestHexToPoint(u.x,u.y))).length};});assert(opening.roles&&opening.dryBoats===0,row.file+' keeps useful specialists and logistical boats after its opening reduction');loaded.opening=opening;}results.missions.push({file:row.file,...loaded});
  }
- assert.equal(results.missions.length,34);
+ // (every built-in mission and every mission file in custom-maps is checked: 34 when this was written, many more since the
+ // store battles and campaign packs, so the count follows the folders rather than a fixed number; 2026-12-08)
+ assert.equal(results.missions.filter(r=>r.file.startsWith('missions/')).length,JSON.parse(fs.readFileSync(path.join(ROOT,'missions/manifest.json'))).missions.length,'every built-in mission is checked');
+ assert.equal(results.missions.filter(r=>r.file.startsWith('custom-maps/')).length,fs.readdirSync(path.join(ROOT,'custom-maps')).filter(f=>f.endsWith('.json')&&f!=='manifest.json').length,'every custom-maps mission file is checked');
  fs.writeFileSync(path.join(OUT,'results.json'),JSON.stringify(results,null,2));assert.deepEqual(errors,[]);
 }finally{fs.writeFileSync(path.join(OUT,'partial.json'),JSON.stringify(results,null,2));fs.writeFileSync(path.join(OUT,'errors.json'),JSON.stringify(errors,null,2));await browser.close();server.close();for(const s of relay.clients)s.terminate();relay.close();}
 })().catch(e=>{console.error(e);server.close();process.exitCode=1;});

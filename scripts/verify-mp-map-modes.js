@@ -198,6 +198,7 @@ async function waitSim(c, seconds) {
     return null;
 }
 const positions = page =>page.evaluate(() => { const m = {}; for(const u of gameData.entities) if(u.hp > 0) m[u.uid] = { o: u.owner, x: Math.round(u.x), y: Math.round(u.y) }; return m; });
+const WOD_LUMBER_START_TEST = 600;
 function moved(a, b) { const by = {}; for(const k in b) { const p = a[k], q = b[k]; if(!p) { by[q.o] = (by[q.o] || 0) + 1; continue; } if(p.x !== q.x || p.y !== q.y) by[q.o] = (by[q.o] || 0) + 1; } return by; }
 async function match(spec, idx) {
     const tag = '#' + idx + ' ' + spec.humans + 'h+' + spec.bots + 'ai ' + spec.shape + ' ' + spec.size + ' towns ' + spec.towns + ' balance ' + (spec.balance ? 'on' : 'off');
@@ -246,6 +247,9 @@ async function match(spec, idx) {
     for(const s of sigs) assert.deepEqual(s, sigs[0], tag + ': every client has the host map');
     const live = await previewStats(host, spec.humans + spec.bots);
     checkStats(live, spec, tag + ' launched');
+    // every side starts with its lumber stock (before 2026-12-08 the host sent the lobby preview's near-empty stocks)
+    const lumberAt = await Promise.all([host, ...guests].map(c => c.page.evaluate(() => { const o = {}; for(const c of gameData.cities) if(c.owner > 0) o[c.owner] = Math.round(wodPlayerLumber(c.owner)); return o; })));
+    for(const l of lumberAt) assert(Object.keys(l).length === spec.humans + spec.bots && Object.values(l).every(v => v >= WOD_LUMBER_START_TEST), tag + ': every side starts with its lumber ' + JSON.stringify(lumberAt));
     const p0 = await Promise.all([host, ...guests].map(c => positions(c.page)));
     // every human orders a few troops across their own land (a guest's order travels to the host)
     const orders = await Promise.all([host, ...guests].map(orderTroops));
@@ -270,8 +274,22 @@ async function match(spec, idx) {
     }
     for(let g = 0; g < guests.length; g++)
         assert(st1[g + 1].applies > st[g + 1].applies + 5, tag + ': guest ' + (g + 1) + ' keeps receiving the battle ' + JSON.stringify(st1));
-    // AI seats play (their troops move or new ones appear)
-    for(let s = spec.humans + 1; s <= spec.humans + spec.bots; s++) assert((hostMoved[s] || 0) > 0, tag + ': AI seat ' + s + ' plays ' + JSON.stringify(hostMoved));
+    // AI seats play: their troops move, new ones appear, or they order buildings and recruits. On an island of its own
+    // with no enemy in reach, a computer keeps $1,000 back and saves about two minutes for its first resource site, so
+    // a seat that has done nothing yet is watched on, up to 150 s of match time in all.
+    const aiOrders = () => host.page.evaluate(() => { const o = {}; for(const [k, v] of Object.entries(gameData._aiDecisionLog?.owners || {})) o[k] = (v.counts.investment || 0) + (v.counts.recruit || 0); for(const j of gameData.constructionJobs || []) o[j.owner] = (o[j.owner] || 0) + 1; for(const s of gameData.resourceSites || []) if(s.built > 0) o[s.built] = (o[s.built] || 0) + 1; return o; });
+    const aiIdle = (mv, ord) => { const idle = []; for(let s = spec.humans + 1; s <= spec.humans + spec.bots; s++) if(!((mv[s] || 0) + (ord[s] || 0) > 0)) idle.push(s); return idle; };
+    let watched = res.simSeconds, aiMoved = hostMoved, hostOrders = await aiOrders();
+    while(aiIdle(aiMoved, hostOrders).length && watched < 150) {
+        const more = await waitSim(host, 15);
+        if(!more) break;
+        watched += more;
+        aiMoved = moved(p0[0], await positions(host.page));
+        hostOrders = await aiOrders();
+    }
+    res.hostOrders = hostOrders;
+    if(watched > res.simSeconds) res.aiWatchedSeconds = Math.round(watched);
+    for(const s of aiIdle(aiMoved, hostOrders)) assert.fail(tag + ': AI seat ' + s + ' plays within ' + Math.round(watched) + ' s ' + JSON.stringify({ moved: aiMoved, orders: hostOrders }));
     if(spec.guestLeaves && guests.length) {
         // a guest leaves mid-match: the AI takes its seat and the battle goes on for the rest
         const leaver = guests[guests.length - 1], slot = (await playing(leaver)).slot;

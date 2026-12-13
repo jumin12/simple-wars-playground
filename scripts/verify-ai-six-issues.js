@@ -18,10 +18,12 @@ await page.evaluate(()=>{
 });
 if(wanted('procurement')){
  results.procurement=await page.evaluate(()=>{
-  world();for(const x of gameData.hexList)if(x.r>=1){x.type='water';x.owner=0;}const home=town(-14,0,2,'Harbor');home.hasHarbor=true;town(26,-10,1,'Enemy');const army=Array.from({length:12},(_,i)=>unit(-14+i%3,-3-Math.floor(i/3)*2));refresh();
+  // 2026-12-08: warships train only at docks (js/trade.js). The town's admiralty is a map one, so it gets its free
+  // dock the way the first trade step would give it.
+  world();for(const x of gameData.hexList)if(x.r>=1){x.type='water';x.owner=0;}const home=town(-14,0,2,'Harbor');home.hasHarbor=true;town(26,-10,1,'Enemy');wodEnsureDocksFromHarbors();if(!wodTownDocks(home,2).length)throw Error('fixture dock missing');const army=Array.from({length:12},(_,i)=>unit(-14+i%3,-3-Math.floor(i/3)*2));refresh();
   const demand={desired:{ship:1,light:20},types:['ship','light'],missing:[],atRisk:false},plan={};gameData._aiEconomyPlans[2]=plan;const cost=getUnitCost('ship');gameData.aiMoneyByOwner[2]=cost.money+3000;gameData.aiManpowerByOwner[2]=1000;
   const first=wodAiProcurementReserve(2,[home],army,[],demand,plan,100),initialDeadline=first?.deadline;
-  gameData._aiEconomyClock=200;gameData.aiManpowerByOwner[2]=4000;const continuing=wodAiProcurementReserve(2,[home],army,[],demand,plan,100);const kept=continuing===first;
+  gameData._aiEconomyClock=200;gameData.aiManpowerByOwner[2]=4000;const continuing=wodAiProcurementReserve(2,[home],army,[],demand,plan,100);const kept=!!first&&continuing===first;
   gameData._aiEconomyClock=400;gameData.aiManpowerByOwner[2]=cost.manpower;const funded=wodAiProcurementReserve(2,[home],army,[],demand,plan,100);
   const before={money:wodPlayerTreasury(2),mp:wodPlayerMpPool(2)},queued=!!funded&&wodApplyBuildAtCityForOwner(home,'ship',2),paid={money:wodPlayerTreasury(2),mp:wodPlayerMpPool(2)};wodUpdateConstruction(30);const ship=gameData.entities.find(u=>u.owner===2&&u.type==='ship');
   const more={...demand,desired:{...demand.desired,ship:2}},dead={reservation:{type:'ship',since:0,deadline:100,progressAt:0,bestDeficit:1}};gameData._aiEconomyClock=200;gameData.aiManpowerByOwner[2]=0;const stalled=wodAiProcurementReserve(2,[home],army,[],more,dead,100);

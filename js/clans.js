@@ -514,7 +514,7 @@ function wodClanApplicationsHtml(d) {
     return '<section class="clan-section clan-apps"><h4>Applications <span class="clan-h4-note">' + apps.length + ' / ' + ((q.maxFromSearch | 0) + (q.maxInvited | 0)) + ' waiting · from search ' + (q.fromSearch | 0) + '/' + (q.maxFromSearch | 0) + ' · invited ' + (q.invited | 0) + '/' + (q.maxInvited | 0) + '</span></h4>' +
         (apps.length ? '<ul class="clan-app-list">' + apps.map(a => '<li class="clan-app"><div class="clan-app-main"><strong>' + wodClanEsc(a.name) + '</strong><span>' + wodClanAppKind(a) + ' · ' + (a.stats.wins | 0) + ' wins · ' + wodClanNum(a.stats.kills) + ' kills · ' + wodClanAgo(a.at) + '</span></div>' +
             '<button type="button" class="build-btn clan-approve" data-pid="' + wodClanEsc(a.playerId) + '">Approve</button><button type="button" class="wod-editor-btn clan-decline" data-pid="' + wodClanEsc(a.playerId) + '">Decline</button></li>').join('') + '</ul>'
-            : '<p class="clan-empty">No applications waiting. ' + (d.visibility === 'private' ? 'Players find your clan in search and apply; friends your members invite, or anyone with your code, wait here for you too.' : 'Your clan is public, so players join it straight away.') + '</p>') + '</section>';
+            : '<p class="clan-empty">No applications waiting. ' + (d.visibility === 'private' ? 'Players who apply from search wait here, and so do friends your members invite and anyone who uses your code.' : 'Your clan is public, so players join it straight away.') + '</p>') + '</section>';
 }
 function wodClanInviteFriendsHtml(d) {
     const friends = typeof wodMpGetFriendsList === 'function' ? wodMpGetFriendsList() : [];
@@ -532,7 +532,7 @@ function wodClanHomeHtml(d) {
     return '<div class="clan-home">' + taken + wodClanHeroHtml(d, (lead ? '<button type="button" class="wod-editor-btn" id="clanEditBtn">Edit clan</button>' : '') + '<button type="button" class="wod-editor-btn clan-danger" id="clanLeaveBtn">Leave clan</button>') +
         (lead ? '<section class="clan-invite"><div><span class="clan-invite-label">Invite code</span><code id="clanInviteCode">' + wodClanEsc(d.code || '') + '</code></div>' +
             '<div class="clan-invite-actions"><button type="button" class="wod-editor-btn" id="clanCopyCode">Copy</button><button type="button" class="wod-editor-btn" id="clanNewCode">New code</button></div>' +
-            '<p>' + (d.visibility === 'private' ? 'Only you hold this code. A player who uses it is queued as an invited applicant for you to approve; a new code stops the old one working.' : 'Players can join from the clan list, or with this code.') + '</p></section>'
+            '<p>' + (d.visibility === 'private' ? 'Only you have this code. Players who use it wait here for your approval. A new code stops the old one from working.' : 'Players can join from the clan list, or with this code.') + '</p></section>'
             : '<p class="clan-invite-note">' + (d.visibility === 'private' ? '🔒 Private clan: players apply or are invited, and the leader, ' + wodClanEsc(d.leaderName || '') + ', approves them.' : 'Public clan: anyone can join from the clan list.') + '</p>') +
         wodClanApplicationsHtml(d) +
         '<div class="clan-home-cols"><div>' + wodClanWarStatsHtml(d) + wodClanNormalStatsHtml(d) + '<section class="clan-section"><h4>Recent clan wars</h4>' + wodClanHistoryHtml(d.history, 'No clan wars yet. Queue for one in the Clan wars tab.') + '</section></div>' +
@@ -694,7 +694,7 @@ function wodClanWirePane(root) {
     if(leave) leave.onclick = async () => {
         const d = WodClans.detail;
         const solo = d && d.members === 1;
-        if(await wodShowConfirmDialog({ title: 'Leave ' + (d ? d.name : 'clan') + '?', body: solo ? 'You are its only member, so the clan and its records will be disbanded.' : d && d.youAreLeader ? 'Your highest-ranked member becomes leader.' : 'To come back you will have to join or apply again.', confirmLabel: solo ? 'Disband clan' : 'Leave clan', danger: true }))
+        if(await wodShowConfirmDialog({ title: 'Leave ' + (d ? d.name : 'clan') + '?', body: solo ? 'You are its only member, so the clan will be disbanded and its records deleted.' : d && d.youAreLeader ? 'Your highest-ranked member becomes leader.' : 'To come back you will have to join or apply again.', confirmLabel: solo ? 'Disband clan' : 'Leave clan', danger: true }))
             wodClanSend({ t: 'clan_leave' });
     };
     const chatForm = $('clanChatForm');

@@ -153,7 +153,7 @@ const waitCards = (c, n) => c.page.waitForFunction(n => document.querySelectorAl
     assert.deepEqual(res.rated, { rating: 4, count: 1, mine: 4 }, 'a rating can be changed: one vote per player');
     assert.ok(/own/i.test(res.ownRate), 'nobody rates their own map: ' + res.ownRate);
     assert.ok(/100 gold/.test(res.forSale.tag) && /costs 100 gold, paid once\. 5 gold of it goes to Maker Ada/.test(res.forSale.note) && res.forSale.buy === 'Buy for 100 gold' && !res.forSale.play, 'a map not bought shows its price and its maker\'s share, and Buy instead of Play: ' + JSON.stringify(res.forSale));
-    assert.ok(res.buyDialog.title === 'Buy the map "Twin Rivers"?' && /costs 100 gold, once/.test(res.buyDialog.body) && /5 gold goes to its maker, Maker Ada/.test(res.buyDialog.body) && /You have 1000 gold/.test(res.buyDialog.body) && res.buyDialog.ok === 'Buy for 100 gold', 'the game asks first, with the price and the maker\'s share: ' + JSON.stringify(res.buyDialog));
+    assert.ok(res.buyDialog.title === 'Buy the map "Twin Rivers"?' && /costs 100 gold, paid once/.test(res.buyDialog.body) && /5 gold goes to its maker, Maker Ada/.test(res.buyDialog.body) && /You have 1000 gold/.test(res.buyDialog.body) && res.buyDialog.ok === 'Buy for 100 gold', 'the game asks first, with the price and the maker\'s share: ' + JSON.stringify(res.buyDialog));
     assert.deepEqual(res.afterBuy, { gold: 900, owned: true, tag: 'Owned' }, 'bought: 100 gold taken, the card says Owned');
     assert.equal(res.scenDialog, 'Buy the scenario "Beach Landing Remix"?', 'playing a scenario not bought offers it for sale first');
     assert.equal(res.buyerGold, 800, 'two maps bought: 200 gold');

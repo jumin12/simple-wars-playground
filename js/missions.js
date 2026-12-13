@@ -12,20 +12,14 @@ function wodRecordMissionCompleted() {
     if(entry.storeMission) {
         if(!wodProgress.storeMissions) wodProgress.storeMissions = { completed: {}, spent: {} };
         if(!wodProgress.storeMissions.completed) wodProgress.storeMissions.completed = {};
-        if(!wodProgress.storeMissions.spent) wodProgress.storeMissions.spent = {};
         if(wodProgress.storeMissions.completed[entry.id]) return;
         wodProgress.storeMissions.completed[entry.id] = true;
         if(entry.packId) {
             const pack=wodShopMapCatalog.find(p=>p.id===entry.packId);
             if(pack?.stages?.every(s=>wodIsStoreMissionCompleted(s.id)))wodProgress.storeMissions.completed[pack.id]=true;
         }
-        // One-shot store missions are consumed on victory (mini-campaigns stay replayable).
-        if(wodIsStoreMissionOneShot(entry)) {
-            wodProgress.storeMissions.spent[entry.id] = true;
-            showNotification('Store mission complete — one-shot cleared.');
-        } else {
-            showNotification(entry.packId?(wodIsStoreMissionCompleted(entry.packId)?'Campaign pack complete!':'Stage complete — next stage unlocked!'):'Store mission complete!');
-        }
+        // (every store battle and unlocked campaign stage stays replayable; a win is recorded once)
+        showNotification(entry.packId?(wodIsStoreMissionCompleted(entry.packId)?'Campaign pack complete!':'Stage complete — next stage unlocked!'):'Store mission complete!');
         wodBumpLifetime('missionsCompleted', 1);
         persistWodProgressNow();
         checkWodAchievements();
@@ -46,14 +40,8 @@ function wodIsMissionCompleted(missionId) {
 function wodIsStoreMissionCompleted(missionId) {
     return !!(wodProgress && wodProgress.storeMissions && wodProgress.storeMissions.completed && wodProgress.storeMissions.completed[missionId]);
 }
-function wodIsStoreMissionSpent(missionId) {
-    return !!(wodProgress && wodProgress.storeMissions && wodProgress.storeMissions.spent && wodProgress.storeMissions.spent[missionId]);
-}
-function wodIsStoreMissionOneShot(entry) {
-    if(!entry) return true;
-    let pack = entry.packType || entry.pack || 'oneshot';
-    return pack !== 'mini_campaign' && pack !== 'campaign' && pack !== 'replayable';
-}
+// (store battles were once one-shot: a win set storeMissions.spent and locked the battle. Every store mission is
+// replayable now; old spent flags are still merged and synced but nothing reads them.)
 function wodStoreMissionPlayable(entry) {
     if(!entry || !entry.id) return false;
     if(!wodOwnsShopVisual(wodShopMapShopId(entry.packId||entry.id))) return false;
@@ -61,7 +49,6 @@ function wodStoreMissionPlayable(entry) {
         const pack=wodShopMapCatalog.find(p=>p.id===entry.packId),index=pack?.stages?.findIndex(s=>s.id===entry.id);
         if(!pack||index==null||index<0||!pack.stages.slice(0,index).every(s=>wodIsStoreMissionCompleted(s.id)))return false;
     }
-    if(wodIsStoreMissionOneShot(entry) && wodIsStoreMissionSpent(entry.id)) return false;
     return true;
 }
 /** Mission N is playable when it is the first mission or the previous one is completed. */
@@ -82,7 +69,7 @@ async function wodLoadMissionCatalog() {
     if(wodMissionCatalogLoaded) return wodMissionCatalog;
     try {
         let res = await fetch(WOD_MISSIONS_DIR + 'manifest.json', { cache: 'no-cache' });
-        if(!res.ok) throw new Error('manifest missing');
+        if(!res.ok) throw new Error('mission list missing');
         let json = await res.json();
         wodMissionCatalog = (json.missions || []).filter(m => m && m.id && m.file).map(m => Object.assign({}, m, { storeMission: false }));
     } catch(e) {
@@ -97,7 +84,7 @@ function wodGetActiveMissionCatalog() {
     if(_wodMissionListTab === 'store') {
         return wodShopMissionStages().map(m => Object.assign({}, m, {
             storeMission: true,
-            packType: m.packType || m.pack || 'oneshot'
+            packType: m.packType || m.pack || 'replayable'
         }));
     }
     return wodMissionCatalog;
@@ -109,7 +96,7 @@ function wodFindMissionEntryById(id) {
     let camp = wodMissionCatalog.find(m => m.id === id);
     if(camp) return Object.assign({}, camp, { storeMission: false });
     let store = wodShopMissionStages().find(m => m.id === id);
-    if(store) return Object.assign({}, store, { storeMission: true, packType: store.packType || store.pack || 'oneshot' });
+    if(store) return Object.assign({}, store, { storeMission: true, packType: store.packType || store.pack || 'replayable' });
     return null;
 }
 function wodInitMissionSourceTabs() {
@@ -218,10 +205,8 @@ function wodSelectMissionEntry(entry) {
         if(trig) html += ' · <span>' + trig + '</span>';
         html += '</p>';
         if(entry.storeMission) {
-            let oneshot = wodIsStoreMissionOneShot(entry);
-            html += '<p class="wod-map-lib-meta-sub">' + (entry.packId?wodEscapeHtml(entry.packName)+' · Stage '+(entry.stageIndex+1)+' / '+entry.stageCount+' · Complete stages in order. Unlocked stages are replayable.':oneshot?'One-shot store mission — cleared after a win.':'Replayable mission.') + '</p>';
+            html += '<p class="wod-map-lib-meta-sub">' + (entry.packId?wodEscapeHtml(entry.packName)+' · Stage '+(entry.stageIndex+1)+' / '+entry.stageCount+' · Complete stages in order. Unlocked stages are replayable.':'Replayable mission.') + '</p>';
             if(entry.packId&&!wodStoreMissionPlayable(entry))html+='<p class="wod-map-lib-meta-sub">Locked — complete all preceding stages first.</p>';
-            if(wodIsStoreMissionSpent(entry.id)) html += '<p class="wod-map-lib-meta-sub" style="color:#e67e22">Already completed (one-shot spent).</p>';
             if(entry.history)html+='<p><strong>Historical context:</strong> '+wodEscapeHtml(entry.history)+'</p>';
             if(data.mission?.battlefield?.note)html+='<p><strong>Battlefield:</strong> '+wodEscapeHtml(data.mission.battlefield.note)+'</p>';
             if(entry.adaptation)html+='<p class="wod-map-lib-meta-sub">'+wodEscapeHtml(entry.adaptation)+'</p>';
@@ -284,7 +269,7 @@ async function wodRefreshMissionsPanel() {
         if(empty) empty.classList.remove('hidden');
         if(emptyHint) {
             emptyHint.textContent = customTab
-                ? 'Build a map or scenario in Custom maps, in the Map editor tab, or play one from Community maps. They show up here.'
+                ? 'Build a map or scenario in Custom maps → Map editor, or play one from Community maps. They show up here.'
                 : storeTab
                 ? 'Buy missions in the Shop → Missions tab. Owned store missions will show up here.'
                 : 'Missions could not be loaded. Return to the main menu and try again.';
@@ -311,11 +296,10 @@ async function wodRefreshMissionsPanel() {
         btn.type = 'button';
         btn.dataset.missionId = entry.id;
         if(storeTab) {
-            let spent = wodIsStoreMissionSpent(entry.id);
             let done = wodIsStoreMissionCompleted(entry.id);
             let playable = wodStoreMissionPlayable(entry);
-            btn.className = 'wod-mission-codex-card' + (playable ? '' : ' locked') + (spent ? ' spent' : '');
-            let tag = entry.packId?(done?'Complete':playable?'Ready':'Locked'):(spent?'Spent':done?'Done':wodIsStoreMissionOneShot(entry)?'Once':'Replay');
+            btn.className = 'wod-mission-codex-card' + (playable ? '' : ' locked');
+            let tag = entry.packId?(done?'Complete':playable?'Ready':'Locked'):(done?'Done':'Ready');
             btn.title = entry.description || entry.name || entry.id;
             btn.innerHTML =
                 '<span class="shop-codex-art"><canvas width="148" height="148" aria-hidden="true"></canvas></span>' +
@@ -408,9 +392,7 @@ function wodWireMissionStartButtonOnce() {
         if(entry.custom) { void wodStartCustomMissionEntry(entry, btn); return; }
         if(entry.storeMission) {
             if(!wodStoreMissionPlayable(entry)) {
-                showNotification(wodIsStoreMissionSpent(entry.id)
-                    ? 'This one-shot store mission was already completed.'
-                    : 'Unlock this mission in the Shop first.');
+                showNotification('Unlock this mission in the Shop first.');
                 return;
             }
         } else {
@@ -525,7 +507,7 @@ function wodRenderCustomMissionMeta(entry, data, meta, cv) {
     if(scen) {
         const evtN = data.mission.events.length, vic = data.mission?.objective?.label || (data.mission.victoryMode === 'annihilation' ? 'Annihilation' : 'Domination');
         html += '<p class="wod-map-lib-meta-sub"><span>Victory: ' + wodEscapeHtml(vic) + '</span> · <span>' + (evtN === 1 ? '1 battle event' : evtN + ' battle events') + '</span></p>';
-    } else html += '<p class="wod-map-lib-meta-sub">Set up battle opens the battle setup with this map, where you choose your opponents and start.</p>';
+    } else html += '<p class="wod-map-lib-meta-sub">Press Set up battle to choose your opponents and start on this map.</p>';
     if(meta) meta.innerHTML = html;
     if(cv) {
         cv.width = 960; cv.height = 560;
@@ -550,9 +532,11 @@ function wodNormalizeMission(raw) {
     let events = Array.isArray(raw.events) ? raw.events.map((evt, i) => {
         if(!evt || typeof evt !== 'object') return null;
         let trig = evt.trigger && typeof evt.trigger === 'object' ? evt.trigger : {};
-        let type = ['timer', 'time_survived', 'troops_killed'].includes(trig.type) ? trig.type : 'timer';
+        let type = ['timer', 'time_survived', 'troops_killed', 'sites_built', 'convoys_captured'].includes(trig.type) ? trig.type : 'timer';
         let trigger = { type };
         if(type === 'troops_killed') trigger.count = Math.max(1, parseInt(trig.count, 10) || 100);
+        // (the player's working mines, lumber camps and farms; enemy convoys the player has taken since the start)
+        else if(type === 'sites_built' || type === 'convoys_captured') trigger.count = Math.max(1, Math.min(99, parseInt(trig.count, 10) || (type === 'sites_built' ? 1 : 3)));
         else trigger.seconds = Number.isFinite(parseFloat(trig.seconds)) ? Math.max(0,parseFloat(trig.seconds)) : 60;
         let popup = evt.popup && typeof evt.popup === 'object' ? evt.popup : {};
         let reps = Array.isArray(evt.reinforcements) ? evt.reinforcements.map(r => {
@@ -565,7 +549,8 @@ function wodNormalizeMission(raw) {
                 cityOwner: parseInt(r.cityOwner, 10) || 0,
                 x: Number.isFinite(r.x) ? r.x : null,
                 y: Number.isFinite(r.y) ? r.y : null,
-                ...(r.group ? { group: String(r.group).replace(/[^\w -]/g,'').slice(0,40) } : {})
+                ...(r.group ? { group: String(r.group).replace(/[^\w -]/g,'').slice(0,40) } : {}),
+                ...(Array.isArray(r.names) ? { names: r.names.slice(0, 48).map(n => String(n || '').slice(0, 48)) } : {})
             };
         }).filter(Boolean) : [];
         let pathOrders = Array.isArray(evt.pathOrders) ? evt.pathOrders.map(p => {
@@ -579,6 +564,9 @@ function wodNormalizeMission(raw) {
                 y: p.y
             };
         }).filter(Boolean) : [];
+        // supplies the event hands to one side: money, manpower and lumber
+        const g = evt.grant && typeof evt.grant === 'object' ? evt.grant : null, amt = v => Math.max(0, Math.min(1000000, Math.round(Number(v) || 0)));
+        const grant = g ? { owner: Math.max(1, Math.min(8, parseInt(g.owner, 10) || 1)), money: amt(g.money), manpower: amt(g.manpower), lumber: amt(g.lumber) } : null;
         return {
             id: String(evt.id || ('evt_' + (i + 1))),
             name: String(evt.name || ('Event ' + (i + 1))).slice(0, 64),
@@ -591,7 +579,8 @@ function wodNormalizeMission(raw) {
                 kicker: String(popup.kicker || '').slice(0, 48)
             },
             reinforcements: reps,
-            pathOrders
+            pathOrders,
+            ...(grant && (grant.money || grant.manpower || grant.lumber) ? { grant } : {})
         };
     }).filter(Boolean) : [];
     const goal=raw.objective,objective=goal&&['capture','hold','evacuate','fleet'].includes(goal.type)?{
@@ -632,7 +621,7 @@ function wodCheckScriptedMissionEnd(dt) {
     if(goal.type==='evacuate'&&goal.zone) {
         const original=u=>u&&u.hp>0&&(rt.evacueeUids?rt.evacueeUids.has(u.uid):!goal.unitPrefix||String(u.name||'').startsWith(goal.unitPrefix));
         const survivors=friendly.reduce((n,u)=>n+(original(u)?1:0)+(original(u.cargo)?1:0),0);
-        if(wodTickEndCountdown('missionEvacueesLost',survivors<goal.minUnits,dt,'Too few evacuees survive! Defeat in',true)){triggerCampaignDefeat('Defeat — too few original formations survive to evacuate.');return;}
+        if(wodTickEndCountdown('missionEvacueesLost',survivors<goal.minUnits,dt,'Too few evacuees survive! Defeat in',true)){triggerCampaignDefeat('Defeat — too few of your starting units survived to evacuate.');return;}
         const evacuated=friendly.filter(u=>!wodIsNavalUnit(u)&&original(u)&&
             !isWaterHex(getNearestHexToPoint(u.x,u.y))&&Math.hypot(u.x-goal.zone.x,u.y-goal.zone.y)<=goal.zone.radius);
         success=rt.elapsed>=goal.duration&&evacuated.length>=goal.minUnits;
@@ -655,6 +644,7 @@ function wodInitMissionRuntime() {
         fired: new Set(),
         groups: wodMissionGroupSets(),
         killsBaseline: (getOwnerTroopKills(lo) | 0) + (getOwnerTankKills(lo) | 0) + (getOwnerShipKills(lo) | 0),
+        convoysBaseline: wodMissionConvoysTaken(lo),
         popupOpen: false,
         resumeSpeed: 1
     };
@@ -684,7 +674,24 @@ function wodMissionTriggerMet(evt, rt) {
     if(t.type === 'timer') return rt.elapsed >= (parseFloat(t.seconds) || 0);
     if(t.type === 'time_survived') return rt.elapsed >= (parseFloat(t.seconds) || 0) && wodMissionPlayerAlive();
     if(t.type === 'troops_killed') return wodMissionKillsSinceStart() >= (parseInt(t.count, 10) || 0);
+    if(t.type === 'sites_built') return wodMissionSitesWorking(wodLocalPlayerOwner()) >= (parseInt(t.count, 10) || 1);
+    if(t.type === 'convoys_captured') return wodMissionConvoysTaken(wodLocalPlayerOwner()) - (rt.convoysBaseline | 0) >= (parseInt(t.count, 10) || 1);
     return false;
+}
+/** Mines, lumber camps and farms of this side that are built and working. */
+function wodMissionSitesWorking(owner) {
+    return (gameData.resourceSites || []).filter(s => s.built === owner && wodSiteActive(s)).length;
+}
+function wodMissionConvoysTaken(owner) {
+    return (wodBattleLedger().byOwner[owner] || {}).convoysCaptured | 0;
+}
+/** An event's supplies (mission editor: Supplies): money, manpower and lumber for one side. */
+function wodMissionGrantSupplies(g) {
+    if(!g || !(g.owner > 0)) return;
+    const o = g.owner;
+    if(g.money > 0) { if(o === 1) gameData.money = (gameData.money || 0) + g.money; else { gameData.aiMoneyByOwner ||= {}; gameData.aiMoneyByOwner[o] = (gameData.aiMoneyByOwner[o] || 0) + g.money; } }
+    if(g.manpower > 0) { if(o === 1) gameData.manpower = (gameData.manpower || 0) + g.manpower; else { gameData.aiManpowerByOwner ||= {}; gameData.aiManpowerByOwner[o] = (gameData.aiManpowerByOwner[o] || 0) + g.manpower; } }
+    if(g.lumber > 0) wodAddPlayerLumber(o, g.lumber);
 }
 function wodMissionSpawnPoint(spec) {
     let owner = parseInt(spec.owner, 10) || 2;
@@ -729,6 +736,9 @@ function wodSpawnMissionReinforcementGroup(spec) {
         let ang = (i / Math.max(1, count)) * Math.PI * 2 + Math.random() * 0.35;
         let r = spacing * (0.55 + (i % 4) * 0.28);
         let u = createUnitAt(type, pt.x + Math.cos(ang) * r, pt.y + Math.sin(ang) * r, owner, { startSpawn: true });
+        // (a scenario can name each unit of a wave after the side's own formations, so Roman reserves are not
+        // "Hoplites" or "Chariots", the ancient era's generic names)
+        if(u && spec.names && spec.names[i]) { u.name = spec.names[i]; u.nameCustom = true; }
         if(u) spawned.push(u);
     }
     return spawned;
@@ -752,14 +762,33 @@ function wodMissionApplyPathOrder(spec, spawnedUnits) {
         assignUnitMoveAlongWaypoints(unit, [{ x: spec.x, y: spec.y }]);
         unit._missionMarch = { x: spec.x, y: spec.y, until: (typeof wodAiOperationTime === 'function' ? wodAiOperationTime() : 0) + 150000 };
     }
+    return units;
+}
+/** Where a battle report happens: the middle of the troops it brought or sent, or null. */
+function wodMissionReportPlace(units) {
+    const live = (units || []).filter(u => u && Number.isFinite(u.x) && Number.isFinite(u.y));
+    if(!live.length) return null;
+    return { x: live.reduce((s, u) => s + u.x, 0) / live.length, y: live.reduce((s, u) => s + u.y, 0) / live.length };
+}
+/** A report during the battle: a thin banner at the top, coloured by its style, that doesn't stop the game (user,
+ *  2026-12-10: the big box paused the battle for every report). Clicking it shows where it happens. */
+function wodMissionReportBanner(popup, place) {
+    const title = String(popup.title || ''), body = String(popup.body || '');
+    const tone = popup.style === 'alert' ? 'warning' : popup.style === 'victory' ? 'success' : 'info';
+    showNotification(body || title, tone, { title: body ? title : '', at: place });
 }
 function wodFireMissionEvent(evt) {
     let rt = gameData._missionRuntime;
     if(!rt || !evt) return;
-    rt.popupOpen = true;
-    rt.resumeSpeed = gameData.speed > 0 ? gameData.speed : (rt.resumeSpeed || 1);
-    gameData.speed = 0;
-    let spawnedUnits = [];
+    let popup = evt.popup || {};
+    // The battle's orders, shown as it starts, are a briefing you read before playing; every later report is a banner.
+    const briefing = !!(popup.title || popup.body) && (rt.elapsed || 0) < 0.5 && (popup.style || 'briefing') === 'briefing';
+    if(briefing) {
+        rt.popupOpen = true;
+        rt.resumeSpeed = gameData.speed > 0 ? gameData.speed : (rt.resumeSpeed || 1);
+        gameData.speed = 0;
+    }
+    let spawnedUnits = [], movedUnits = [];
     if(evt.reinforcements && evt.reinforcements.length) {
         for(let r of evt.reinforcements) {
             let batch = wodSpawnMissionReinforcementGroup(r);
@@ -770,18 +799,18 @@ function wodFireMissionEvent(evt) {
         }
     }
     if(evt.pathOrders && evt.pathOrders.length) {
-        for(let po of evt.pathOrders) wodMissionApplyPathOrder(po, spawnedUnits);
+        for(let po of evt.pathOrders) movedUnits = movedUnits.concat(wodMissionApplyPathOrder(po, spawnedUnits) || []);
     }
-    let popup = evt.popup || {};
-    if(popup.title || popup.body) {
-        wodShowMissionPopupDialog(popup, () => {
+    if(evt.grant) wodMissionGrantSupplies(evt.grant);
+    if(briefing) {
+        wodShowMissionPopupDialog(Object.assign({}, popup, { style: 'briefing' }), () => {
             rt.popupOpen = false;
             setGameSpeed(rt.resumeSpeed || 1, true);
         });
-    } else {
-        rt.popupOpen = false;
-        setGameSpeed(rt.resumeSpeed || 1, true);
+        return;
     }
+    rt.popupOpen = false;
+    if(popup.title || popup.body) wodMissionReportBanner(popup, wodMissionReportPlace(spawnedUnits.length ? spawnedUnits : movedUnits));
 }
 function wodUpdateMissionEvents(dt) {
     if(gameState !== 'PLAYING' || gameData.menuAttractMode || gameData._campaignEnded) return;

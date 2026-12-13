@@ -239,12 +239,12 @@
     for(const [x,y] of [[-7.5,-5.5],[-7.5,5.5],[-8.5,0]])figure(m,x,y,1.8,{coat:team,team,legs:K.white,helm:'shako',weapon:x<-8?'musket':null});m.box(-8,-1,1.8,2.6,2.2,2,K.dwood);return;}
    base(m,team,14,11);tank(m,team);
   },
-  convoy(m,era,team){
-   if(era==='ancient'){base(m,team,14,10);for(const d of [-1.6,1.6])horse(m,6,d,1.8,'#cfc3a6',{horns:true,s:.95});m.box(1.6,0,3.2,4,.5,.5,K.dwood);m.box(-4,0,4,8,6,2,K.wood,{top:'#a98657'});for(const d of [-1,1])wheel(m,-4,d*3.4,1.8,2.8,K.dwood,.6,9);for(const [x,y] of [[-6,-1.5],[-2.5,-1.4],[-6,1.6],[-2.3,1.6],[-4.2,0]])m.ball(x,y,6,1.6,'#e2d1a2',{n:6});m.box(-4,0,7.6,1.4,1.4,.8,team);return;}
-   if(era==='medieval'){base(m,team,14,10);horse(m,6,0,1.8,'#9b9488');m.box(1.8,0,4,4,.5,.5,K.dwood);m.box(-4,0,3.8,10,5.6,1.2,K.wood);for(const x of [-7.5,-.5])for(const d of [-1,1])wheel(m,x,d*3.1,1.8,2.1,K.dwood,.5);for(const [x,y] of [[-7,-1.4],[-4,-1.4],[-1,-1.4],[-7,1.4],[-4,1.4],[-1,1.4]])m.cyl(x,y,5,1.3,1.3,2.6,7,'#8a5f36',{top:'#a77b4a'});m.box(-4,0,7.6,1.6,1.6,.6,team);return;}
+  convoy(m,era,team,u){const cg=u&&u.convoyCargo;
+   if(era==='ancient'){base(m,team,14,10);for(const d of [-1.6,1.6])horse(m,6,d,1.8,'#cfc3a6',{horns:true,s:.95});m.box(1.6,0,3.2,4,.5,.5,K.dwood);m.box(-4,0,4,8,6,2,K.wood,{top:'#a98657'});for(const d of [-1,1])wheel(m,-4,d*3.4,1.8,2.8,K.dwood,.6,9);if(!cartLoad(m,-4,0,6,7,5,cg,team))for(const [x,y] of [[-6,-1.5],[-2.5,-1.4],[-6,1.6],[-2.3,1.6],[-4.2,0]])m.ball(x,y,6,1.6,'#e2d1a2',{n:6});m.box(-4,0,7.6,1.4,1.4,.8,team);return;}
+   if(era==='medieval'){base(m,team,14,10);horse(m,6,0,1.8,'#9b9488');m.box(1.8,0,4,4,.5,.5,K.dwood);m.box(-4,0,3.8,10,5.6,1.2,K.wood);for(const x of [-7.5,-.5])for(const d of [-1,1])wheel(m,x,d*3.1,1.8,2.1,K.dwood,.5);if(!cartLoad(m,-4,0,5,9,5,cg,team))for(const [x,y] of [[-7,-1.4],[-4,-1.4],[-1,-1.4],[-7,1.4],[-4,1.4],[-1,1.4]])m.cyl(x,y,5,1.3,1.3,2.6,7,'#8a5f36',{top:'#a77b4a'});m.box(-4,0,7.6,1.6,1.6,.6,team);return;}
    if(era==='napoleonic'){base(m,team,15,10);for(const x of [5,10.5])for(const d of [-1.5,1.5])horse(m,x,d,1.8,x>6?K.horse:K.horse2,{s:.85});m.box(.6,0,3.8,4,.5,.5,K.dwood);m.box(-5,0,3.6,10,5.4,1.4,K.wood);
-    m.ext('x',Array.from({length:7},(_,i)=>{const a=Math.PI*i/6;return [-Math.cos(a)*3,5+Math.sin(a)*3.8];}),-10,0,K.canvas,{side:'#d9cfb2'});m.box(-5,0,8.2,10.2,.5,.6,team);for(const x of [-8.5,-1.5])for(const d of [-1,1])wheel(m,x,d*3,1.8,2.2,K.dwood,.5);return;}
-   base(m,team,15,9);for(const x of [-6.5,7])truck(m,x,team,true);
+    if(!cartLoad(m,-5,0,5,9,5,cg,team)){m.ext('x',Array.from({length:7},(_,i)=>{const a=Math.PI*i/6;return [-Math.cos(a)*3,5+Math.sin(a)*3.8];}),-10,0,K.canvas,{side:'#d9cfb2'});m.box(-5,0,8.2,10.2,.5,.6,team);}for(const x of [-8.5,-1.5])for(const d of [-1,1])wheel(m,x,d*3,1.8,2.2,K.dwood,.5);return;}
+   base(m,team,15,9);for(const x of [-6.5,7])truck(m,x,team,cg&&cg!=='money'?cg:true);
   },
   ship(m,era,team){
    if(era==='ancient'){hull(m,34,6.6,3,'#9a6f45','#b8915e',{team});m.box(18,0,.3,3,1.2,1.4,K.bronze,{taper:.4});m.box(-17,0,2.5,1.6,1.2,4,'#9a6f45',{taper:.6,sx:-.8});oars(m,7,-11,10,3.3,1.6);mast(m,1,3,14);yard(m,1,15.5,13);m.sail(1.9,-6.3,6.3,7.2,15.3,2.6,[K.canvas,K.canvas,team,K.canvas,K.canvas].map(rgb));return;}
@@ -279,10 +279,16 @@
   m.ext('y',[[-8,3.4],[6,3.4],[8.5,5],[6.6,6.8],[-8,6.8]],-3.7,3.7,col,{side:mix(col,K.black,.08)});
   m.cyl(-.8,0,6.8,3.9,3.2,2.4,8,col,{top:mix(team,K.white,.1)});m.tube('x',2.2,15,0,8,.55,.5,6,'#3a3e34');
  }
+ // What a convoy from a lumber camp or a farm carries: logs, or recruits riding on the bed. (Money convoys keep their goods.)
+ const cartLoad=(m,x,y,z,len,wid,cargo,team)=>{
+  if(cargo==='lumber'){for(const [dy,dz] of [[-wid*.24,0],[wid*.24,0],[0,1.5]])m.tube('x',x-len/2,x+len/2,y+dy,z+.9+dz,.85,.85,7,K.wood,{cap:'#d9b07a'});return true;}
+  if(cargo==='manpower'){const n=len>8?3:2;for(let i=0;i<n;i++)for(const d of [-1,1])figure(m,x-len/2+len*(i+.5)/n,y+d*wid*.22,z,{coat:mix(team,K.white,.3),legs:'#5b5346',team,s:.62});return true;}
+  return false;
+ };
  function truck(m,x,team,cargo){
   const col=mix(team,K.olive,.75);for(const dx of [-3.5,0,4.5])for(const d of [-1,1])wheel(m,x+dx,d*2.8,1.8,1.5,'#2b2d29',.9,8);
   m.box(x+4.6,0,3.2,3.2,5,3.8,col,{top:mix(col,K.white,.1)});m.box(x+6.25,0,4.8,.2,4.2,1.6,'#8fb3c0');m.box(x-1.8,0,3.2,8.8,5.4,1.2,col);
-  if(cargo)m.ext('x',Array.from({length:7},(_,i)=>{const a=Math.PI*i/6;return [-Math.cos(a)*2.7,4.4+Math.sin(a)*3];}),x-6,x+2.4,'#77805a',{side:'#68704f'});
+  if(cargo&&!cartLoad(m,x-1.8,0,3.8,8,5,cargo,team))m.ext('x',Array.from({length:7},(_,i)=>{const a=Math.PI*i/6;return [-Math.cos(a)*2.7,4.4+Math.sin(a)*3];}),x-6,x+2.4,'#77805a',{side:'#68704f'});
  }
  function unit(ctx,u,r,color,era,ang){
   const m=new Model(),team=rgb(color||'#888'),type=u.type==='convoy'&&u.convoySeaRoute?'supply':u.type;
@@ -356,9 +362,49 @@
    field(5,0,13,14,'#c2b356');house(m,-6,-3,9,7,5,'#a63b30','#6b6f74',true,.55);m.cyl(-7,5,0,2.6,2.6,11,10,'#c9ccc8');m.ball(-7,5,11,2.6,'#aab0b0',{n:10,rings:[[-.55,1],[-.1,.92],[.35,.6]]});
   }
  };
+ // Resource sites (js/resources.js): the deposit is the same in every era, the building on it changes with the era.
+ const SITE_ROCK='#8d8778',SITE_ORE='#d9b24a',SITE_LEAF='#4f7a3a',SITE_LOGEND='#d9b07a';
+ const crop=(m,x,y,w,d,c,rows=4)=>{m.box(x,y,0,w,d,1.2,c,{layer:0});for(let i=0;i<rows;i++)m.box(x,y-d/2+d*(i+.5)/rows,1.2,w*.92,.35,.45,mix(c,'#6c7a3a',.35),{layer:0});};
+ const pine=(m,x,y,h=9,r=3)=>{m.cyl(x,y,0,.5,.4,h*.3,5,K.dwood);m.cyl(x,y,h*.25,r,0,h*.75,8,SITE_LEAF);};
+ const nuggets=(m,pts)=>{for(const [x,y,z,r] of pts)m.ball(x,y,z,r,SITE_ORE,{n:6,ez:.7,jit:.3,seed:x*7+y});};
+ const logPile=(m,x,y,len,n=3)=>{for(let k=0;k<n;k++)for(let i=0;i<n-k;i++)m.tube('x',x-len/2,x+len/2,y-(n-k-1)*1.05+i*2.1,1.4+1+k*1.8,1,1,7,K.wood,{cap:SITE_LOGEND});};
+ Object.assign(STRUCT,{
+  ore(m){m.ball(-2,0,0,5.5,SITE_ROCK,{n:8,ez:.8,jit:.35,seed:11});m.ball(5,3,0,3.2,'#9a958a',{n:7,ez:.75,jit:.3,seed:12});m.ball(-7.5,4,0,2.6,'#a09a8c',{n:7,ez:.7,jit:.3,seed:13});
+   nuggets(m,[[-3,3.5,3,1.1],[1,-1,5,1],[5.5,4.5,2.6,.9],[-7,5,1.8,.8]]);},
+  wood(m){pine(m,-6,-2,11,3.4);pine(m,1,-4,13,3.8);pine(m,6.5,1,10,3.2);m.cyl(-1,5,0,1.3,1.2,1.2,8,K.wood,{top:SITE_LOGEND});m.tube('x',2,7,6,.9,.8,.8,7,K.wood,{cap:SITE_LOGEND});},
+  grain(m){crop(m,0,0,18,13,'#d9c06a',5);for(const [x,y] of [[-5,-2],[0,1],[5,-1]])m.cyl(x,y,1.2,1.1,0,2.4,6,'#c9a94e');},
+  mine(m,era,team){
+   if(era==='ancient'){plinth(m,24,18,'#8f8a72','#a09a80');m.ball(-1,-1,1.4,7.5,SITE_ROCK,{n:9,ez:.8,jit:.25,seed:3});m.box(-1,6,1.4,5,1.4,5,'#2b2723');
+    for(const x of [-3.8,1.8])m.box(x,6.6,1.4,.9,.9,5.6,K.wood);m.box(-1,6.6,7,6.6,.9,.9,K.wood);nuggets(m,[[7,5,1.4,1.6],[8.5,3,1.4,1.2],[-8,5,1.4,1.1]]);flag(m,-6,-5,5,team,7,4);return;}
+   if(era==='medieval'){plinth(m,24,18,'#7d8a52','#8c9a5c');m.ball(-7.5,2,1.4,3.8,SITE_ROCK,{n:8,ez:.6,jit:.3,seed:7});m.box(0,0,1.4,5,5,.3,'#2b2723');
+    m.box(-3,0,1.4,.8,.8,9,K.wood,{sx:2.4});m.box(3,0,1.4,.8,.8,9,K.wood,{sx:-2.4});m.tube('x',-2.2,2.2,0,8.4,.9,.9,8,K.dwood);m.box(0,0,4,.2,.2,4.4,K.rope);
+    m.box(7.5,4,1.4,4.4,3,2,K.wood);for(const x of [6,9])wheel(m,x,5.6,1.4,.9,K.dwood,.4,8);nuggets(m,[[7.5,4,3.4,1]]);flag(m,-7,-5,1.4,team,7,4);return;}
+   if(era==='napoleonic'){plinth(m,24,18,'#b8ab8f','#c7bb9f');house(m,-4,0,7,6,10,'#a9a08a',K.slate,false,.6);m.cyl(3,-3,1.4,1.4,1.1,16,8,'#9a8f78',{top:'#3a3a38'});
+    m.box(-9,0,8.5,4.4,.8,.8,K.dwood);m.box(-10.6,0,1.4,.6,.6,7,K.dwood);m.ball(7,4,1.4,3.6,SITE_ROCK,{n:8,ez:.6,jit:.3,seed:9});nuggets(m,[[6,6,2.4,.9]]);flag(m,-4,4,1.4,team,8,4);return;}
+   plinth(m,24,18,'#8f918c','#a2a49e');m.box(-2.6,0,1.4,.9,.9,13,'#5d6468',{sx:1.8});m.box(2.6,0,1.4,.9,.9,13,'#5d6468',{sx:-1.8});for(const z of [5,9.5])m.box(0,0,z,4.4-(z-5)*.4,.5,.5,'#5d6468');
+   m.tube('y',-.3,.3,0,15,2.4,2.4,10,'#5d6468',{cap:'#7d8d96'});m.box(-8,2,1.4,6,6,5,'#b9bcb8',{top:'#8d9496'});m.box(7.5,3,1.4,5,5,4,'#6f6f6a');nuggets(m,[[7.5,3,5.4,1.6]]);flag(m,-8,2,6.4,team,5,4);
+  },
+  lumbercamp(m,era,team){
+   if(era==='ancient'){plinth(m,24,18,'#7d8a52','#8c9a5c');house(m,-6,-2,6,5,4.2,'#c9b48a',K.thatch,true,.6);pine(m,8,-5,12,3.4);logPile(m,3,4,9);m.cyl(-4,5,1.4,1,1,1.2,7,K.wood,{top:SITE_LOGEND});flag(m,-6,-2,6.5,team,5,3.5);return;}
+   if(era==='medieval'){plinth(m,24,18,'#7d8a52','#8c9a5c');house(m,-6,-2,7,5,4.6,'#e8dcbc',K.thatch,true,.75);for(const x of [1,8])for(const y of [3,5.6])m.box(x,y,1.4,.4,.4,3.4,K.dwood);
+    m.tube('x',-.5,10,4.3,5.6,1.2,1.1,8,K.wood,{cap:SITE_LOGEND});m.box(7,-4,1.4,6,3,1.4,'#c9a06a',{top:'#d9b07a'});flag(m,-10,-5,1.4,team,7,4);return;}
+   if(era==='napoleonic'){plinth(m,24,18,'#7d8a52','#8c9a5c');m.decal(oval(1,7.5,10,1.8,10),1.45,[83,140,168]);house(m,-4,-1,10,7,5.5,'#9a774f','#6b6f74',true,.45);wheel(m,2.4,3.6,0,3.6,K.wood,1,10);
+    for(let k=0;k<3;k++)m.box(8,3,1.4+k*1.1,6-k,4,1.1,'#d9b07a',{top:'#e2c08f'});flag(m,-9,-4,1.4,team,8,4);return;}
+   plinth(m,24,18,'#8f918c','#a2a49e');m.box(-5,-1,1.4,11,8,6,'#9aa4a6',{top:'#7d8a8c'});m.box(-5,3.1,1.4,4,.2,4.4,'#3a3e40');logPile(m,4.5,4,8);
+   m.box(9,-4,1.4,.8,.8,13,'#d0a23a');m.box(6,-4,14,7,.6,.6,'#d0a23a');m.box(3.2,-4,10.5,.2,.2,3.5,'#3a3a38');flag(m,-9,-4,7.4,team,5,4);
+  },
+  farmstead(m,era,team){
+   if(era==='ancient'){crop(m,4,0,14,14,'#d9c06a');house(m,-7,-1,8,6,3.6,'#efe4cc',K.terra,true,.32);m.cyl(-8.5,5,1,.9,.3,2.6,6,'#c07a4e');flag(m,-11,-4,0,team,8,4);return;}
+   if(era==='medieval'){crop(m,5,0,13,14,'#cdb55c');house(m,-6,-1,9,6,4,'#e8dcbc',K.thatch,true,.8);for(const [x,y] of [[2,-4],[6,-4],[10,-4],[4,1],[8,1]])m.cyl(x,y,1.2,1,0,2.4,6,'#d4b462');flag(m,-10,-4,0,team,8,4);return;}
+   if(era==='napoleonic'){crop(m,5,1,13,13,'#c9b25a');house(m,-7,0,8,7,6,'#d6c9ad',K.slate,true,.55);for(let x=-1.2;x<=11.5;x+=3.2)m.box(x,-5.8,1.2,.4,.4,1.8,K.dwood);m.box(5.2,-5.8,2.4,13,.3,.3,K.dwood);
+    m.box(-7,6.5,0,3.4,2,1.6,K.wood);for(const x of [-8.2,-5.8])wheel(m,x,7.6,0,1,K.dwood,.3,8);flag(m,-11,-3,0,team,9,4);return;}
+   crop(m,5,0,13,14,'#c2b356');house(m,-7,-3,8,6,5,'#e6e2da','#6b6f74',true,.5);for(const [x,y] of [[-9,5],[-5,5]]){m.cyl(x,y,0,1.8,1.8,5,10,'#c9ccc8');m.cyl(x,y,5,1.9,0,1.6,10,'#aab0b0');}
+   const tc=mix(team,K.white,.05);m.box(6,2,1.2,4,2.6,2.4,tc,{top:mix(tc,K.black,.15)});m.box(4.6,2,3.6,1.6,2.2,1.6,'#8fb3c0');wheel(m,4.6,3.5,1.2,1.4,'#2b2d29',.7,8);wheel(m,4.6,.5,1.2,1.4,'#2b2d29',.7,8);wheel(m,7.6,3.4,1.2,.9,'#2b2d29',.5,8);wheel(m,7.6,.6,1.2,.9,'#2b2d29',.5,8);flag(m,-11,-6,0,team,8,4);
+  }
+ });
  function structure(ctx,kind,x,y,color,scale=1,era='modern'){
   if(!STRUCT[kind])return;era=INF[era]?era:'modern';
-  const team=kind==='factory'||kind==='harbor'||kind==='farm'?'':css(rgb(color||'#999'));
+  const team=kind==='factory'||kind==='harbor'||kind==='farm'||kind==='ore'||kind==='wood'||kind==='grain'?'':css(rgb(color||'#999'));
   stamp(ctx,sprite('st|'+kind+'|'+era+'|'+team+'|'+scale,()=>{const m=new Model();STRUCT[kind](m,era,rgb(team||'#999'));return m;},0,scale*.9,{zs:1.3}),x,y);
  }
  // Bridges span x across the gap (w long, h wide), turned by the record's angle.

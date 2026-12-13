@@ -85,3 +85,5 @@
 .wod-cm-pager[hidden] { display: none; }
 #communityMapsPanel .wod-cm-grid--own .wod-cm-empty { margin: 6px 2px 12px; font-size: 13px; text-align: left; }
 #communityMapsPanel .wod-cm-pane > .wod-cm-earn .wod-gold-coin { --coin-size: 16px; vertical-align: 0; }
+/* ---- Screen sizes (v17.8): a long map name takes two lines on its card instead of being cut ---- */
+.wod-cm-card-name { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }

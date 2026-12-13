@@ -13,7 +13,7 @@
 //   monte-cassino-1944 attack the monastery and the way into the Liri valley
 const {catmull,distance}=require('./historical-battlefields');
 const {Field,finish,lerpPts,inEllipse,wind,at}=require('./era-battles');
-const ADAPTATION='Scaled RTS adaptation: geography, force sizes and time are compressed. Units stand for divisions and brigades; scripted waves stand for the formations of the day rather than exact orders of battle.';
+const ADAPTATION='The map, the armies and the length of the battle are scaled down to fit the game.';
 
 function elAlamein(MapBuilder,ev){
  const f=new Field(MapBuilder,30,1942);
@@ -44,7 +44,7 @@ function elAlamein(MapBuilder,ev){
  f.label('Mediterranean',2,-21,'water');f.label('Qattara Depression',0,20);f.label('Miteirya Ridge',-3,-7);f.label('Ruweisat Ridge',6,9);f.label('Minefields',-1,0);
  return finish(f,ev,{id:'el-alamein-1942',name:'El Alamein: Breakthrough',era:'modern',date:'23 October–4 November 1942',difficulty:'Standard',
   objective:'Break the northern belt: capture Tel el Eisa and Tel el Aqqaqir.',goal:{type:'capture',towns:['Tel el Eisa','Tel el Aqqaqir']},
-  brief:'You command the Eighth Army between the sea and the Qattara cliffs. The Axis line is thick with minefields: the forts slow you and shelter its infantry. Break in at the north with the infantry, keep the armour back until there is a gap, and be ready for the panzers when they come up from the south.',
+  brief:'You command the Eighth Army between the sea and the Qattara cliffs. The Axis line is thick with minefields, and its forts will slow you down and shelter the enemy infantry. Break in at the north with the infantry, keep the armour back until there is a gap, and be ready for the panzers when they come up from the south.',
   history:'At the Second Battle of El Alamein, from 23 October to 4 November 1942, Montgomery\'s Eighth Army broke through the Axis defences between the Mediterranean and the Qattara Depression and drove Rommel\'s army out of Egypt.',
   note:'Open desert between the Mediterranean and the cliffs of the Qattara Depression, with low ridges and the Axis minefields across the middle.',
   sources:['https://www.nam.ac.uk/explore/battle-alamein'],adaptation:ADAPTATION,
@@ -52,7 +52,7 @@ function elAlamein(MapBuilder,ev){
   events:[
    ev('alamein-lightfoot','Operation Lightfoot',{type:'timer',seconds:15},{title:'Operation Lightfoot',body:'The barrage has lifted. Send the infantry through the northern minefields toward Tel el Eisa while the armour waits for a gap.',style:'briefing'}),
    ev('alamein-panzer','21st Panzer moves north',{type:'timer',seconds:120},{title:'21st Panzer moves north',body:'Rommel is bringing his southern armour up to close the breach. Meet it with your tanks.',style:'alert'},
-    [{owner:2,type:'heavy',count:2,anchor:'coords',...at(-14,10)},{owner:2,type:'motorized',count:1,anchor:'coords',...at(-12,12)}],[{owner:2,scope:'reinforcements',...at(-6,-8)}]),
+    [{owner:2,type:'heavy',count:2,anchor:'coords',...at(-14,10),label:'21st Panzer Division'},{owner:2,type:'motorized',count:1,anchor:'coords',...at(-12,12),label:'Ariete Division'}],[{owner:2,scope:'reinforcements',...at(-6,-8)}]),
    ev('alamein-supercharge','Operation Supercharge',{type:'timer',seconds:180},{title:'Operation Supercharge',body:'Fresh armour and lorried infantry are ready behind the line for the final break-out.',style:'briefing'},
     [{owner:1,type:'heavy',count:3,anchor:'coords',...at(14,-6)},{owner:1,type:'motorized',count:2,anchor:'coords',...at(15,-9)}]),
    ev('alamein-reserve',"Rommel's last reserves",{type:'timer',seconds:240},{title:"Rommel's last reserves",body:'The last Axis reserves gather at Tel el Aqqaqir.',style:'alert'},
@@ -102,7 +102,7 @@ function kursk(MapBuilder,ev){
    ev('kursk-prok','To Prokhorovka',{type:'timer',seconds:130},{title:'The SS turn on Prokhorovka',body:'The II SS Panzer Corps is swinging east toward Prokhorovka.',style:'alert'},
     [{owner:3,type:'heavy',count:3,anchor:'coords',...at(10,19)}],[{owner:3,scope:'reinforcements',...at(12,9)}]),
    ev('kursk-guards','5th Guards Tank Army',{type:'timer',seconds:170},{title:'5th Guards Tank Army',body:'The Steppe Front\'s tank army has arrived north of Prokhorovka. Throw it at the SS.',style:'briefing'},
-    [{owner:1,type:'heavy',count:4,anchor:'coords',...at(16,0)}]),
+    [{owner:1,type:'heavy',count:4,anchor:'coords',...at(16,0),label:['29th Tank Corps','18th Tank Corps','2nd Tank Corps','2nd Guards Tank Corps']}]),
    ev('kursk-model2',"Model's last push",{type:'timer',seconds:230},{title:"Model's last push",body:'The Ninth Army makes a last attempt to break through to Kursk.',style:'alert'},
     [{owner:2,type:'heavy',count:2,anchor:'coords',...at(0,-21)},{owner:2,type:'light',count:2,anchor:'coords',...at(-3,-21)}],[{owner:2,scope:'reinforcements',...at(2,-2)}])
   ]});
@@ -111,7 +111,7 @@ function kursk(MapBuilder,ev){
 function midway(MapBuilder,ev){
  const f=new Field(MapBuilder,28,1942606);
  // Open Pacific with Midway atoll: Sand Island and Eastern Island inside their reef. The Japanese carriers come from
- // the north-west, the invasion fleet from the west; the American task forces wait to the north-east.
+ // the north-west, the invasion fleet from the south-west; the American task forces wait to the north-east.
  f.paint((h,n)=>{
   h.type='water';
   const sand=inEllipse(h.q,h.r,6,4,4.4,3.2,1+(n-.5)*.3),east=inEllipse(h.q,h.r,15,5,3.4,2.6,1+(n-.5)*.3);
@@ -129,8 +129,8 @@ function midway(MapBuilder,ev){
  [['Akagi',-18,-14],['Kaga',-15,-16],['Soryu',-20,-11],['Hiryu',-13,-12],['Kirishima',-16,-9],['Haruna',-11,-15]].forEach(([n,q,r])=>f.unit('ship',2,q,r,n));
  f.label('Sand Island',6,0);f.label('Eastern Island',16,1);f.label('Pacific Ocean',-6,14,'water');f.label('Kido Butai',-16,-19,'water');
  return finish(f,ev,{id:'midway-1942',name:'Midway',era:'modern',date:'4–7 June 1942',difficulty:'Standard',price:200,
-  objective:'Sink the Japanese carriers, their escorts and the invasion fleet\'s warship.',goal:{type:'fleet',towns:[]},
-  brief:'You command the American task forces and the Midway garrison. Four Japanese carriers are coming for the atoll from the north-west, and an invasion fleet will follow. Keep your ships together and strike the carriers while the island\'s guns and garrison hold their fire on anything that comes close. Ship counters stand for task groups and their aircraft.',
+  objective:'Sink the Japanese carriers, their escorts and the warship guarding the transports.',goal:{type:'fleet',towns:[]},
+  brief:'You command the American task forces and the Midway garrison. Four Japanese carriers are coming for the atoll from the north-west, and an invasion fleet will follow. Keep your ships together and strike the carriers while the island\'s guns and garrison fire on anything that comes close. Each ship stands for a task group and its aircraft.',
   history:'At Midway, from 4 to 7 June 1942, American carrier aircraft sank the four Japanese fleet carriers that had attacked Pearl Harbor, and the planned invasion of the atoll was abandoned.',
   note:'Open Pacific around Midway atoll, with Sand Island and Eastern Island inside their reef.',
   sources:['https://www.history.navy.mil/browse-by-topic/wars-conflicts-and-operations/world-war-ii/1942/midway.html'],adaptation:ADAPTATION,
@@ -138,9 +138,9 @@ function midway(MapBuilder,ev){
   economy:{money:16000,manpower:2500,aiMoney:{2:40000},aiManpower:{2:1000}},
   events:[
    ev('midway-kido','Kido Butai',{type:'timer',seconds:20},{title:'Carriers sighted',body:'A scout plane has found the Japanese carriers north-west of the atoll. They are heading for Midway.',style:'alert'},[],[{owner:2,scope:'all',...at(4,-2)}]),
-   ev('midway-yorktown','Yorktown',{type:'timer',seconds:100},{title:'Yorktown arrives',body:'Task Force 17 and the repaired Yorktown join the fight from the east.',style:'briefing'},
-    [{owner:1,type:'ship',count:2,anchor:'coords',...at(26,-14)}]),
-   ev('midway-invasion','The invasion fleet',{type:'timer',seconds:160},{title:'The invasion fleet',body:'Transports and their escort are coming from the west to land troops on Midway. Sink the escort, and keep the transports off the beaches.',style:'alert'},
+   ev('midway-yorktown','Yorktown',{type:'timer',seconds:100},{title:'Yorktown arrives',body:'Task Force 17 and the repaired Yorktown join the fight from the north-east.',style:'briefing'},
+    [{owner:1,type:'ship',count:2,anchor:'coords',...at(26,-14),label:['Yorktown task group','Task Force 17 screen']}]),
+   ev('midway-invasion','The invasion fleet',{type:'timer',seconds:160},{title:'The invasion fleet',body:'Transports and their escort are coming from the south-west to land troops on Midway. Sink the escort, and keep the transports off the beaches.',style:'alert'},
     [{owner:2,type:'ship',count:1,anchor:'coords',...at(-25,16)},{owner:2,type:'transport',count:2,anchor:'coords',...at(-24,18)}],[{owner:2,scope:'reinforcements',...at(2,6)}])
   ]});
 }
@@ -179,25 +179,25 @@ function normandy(MapBuilder,ev){
  f.unit('marine',1,9,-13,'Gold assault wave');f.unit('marine',1,14,-13,'Gold assault wave II');
  [['USS Nevada',-25,-17],['USS Texas',-12,-17],['USS Arkansas',-7,-17],['HMS Ajax',10,-17],['HMS Argonaut',15,-17]].forEach(([n,q,r])=>f.unit('ship',1,q,r,n));
  // the German defenders: static divisions in the coastal positions, paratroopers at Carentan, armour behind
- [['709th Static Division',-28,-5],['6th Fallschirmjager Regiment',-24,4],['352nd Division',-12,-4],['352nd Division II',-7,-4],['726th Grenadier Regiment',1,-1],['716th Division',12,-4],['915th Grenadier Regiment',12,6]].forEach(([n,q,r])=>f.unit('light',2,q,r,n));
+ [['709th Static Division',-28,-5],['6th Fallschirmjager Regiment',-24,4],['352nd Division',-12,-4],['352nd Division II',-7,-4],['726th Grenadier Regiment',1,-1],['716th Division',12,-4],['915th Grenadier Regiment',12,6],['Bayeux garrison',11,3],['91st Air Landing Division',-22,5],['Carentan garrison',-25,3]].forEach(([n,q,r])=>f.unit('light',2,q,r,n));
  f.unit('heavy',2,-6,13,'Panzer Lehr Division');f.unit('heavy',2,20,16,'12th SS Panzer Division');f.unit('motorized',2,6,8,'Kampfgruppe Meyer');
  f.label('English Channel',0,-20,'water');f.label('Omaha',-10,-11,'water');f.label('Gold',12,-11,'water');f.label('Utah',-25,-11,'water');f.label('Vire estuary',-17,-8,'water');f.label('Bocage',2,10);
  return finish(f,ev,{id:'normandy-dday',name:'Normandy: Link the Beachheads',era:'modern',date:'6–12 June 1944',difficulty:'Hard',price:200,
   objective:'Link the beachheads: capture Carentan and Bayeux.',goal:{type:'capture',towns:['Carentan','Bayeux']},
-  brief:'You command the Allied landings on three beaches. Get the assault waves ashore, use the warships offshore against the bunkers on the bluffs, then push inland through the hedgerows. Utah links to Omaha at Carentan, beyond the Vire marshes; Omaha links to Gold at Bayeux. Expect the panzers from Saint-Lo. Marines stand for assault infantry in landing craft.',
+  brief:'You command the Allied landings on three beaches. Get the assault waves ashore, use the warships offshore against the bunkers on the bluffs, then push inland through the hedgerows. Utah links to Omaha at Carentan, beyond the Vire marshes; Omaha links to Gold at Bayeux. Expect panzers from Saint-Lô. Your assault infantry come ashore as marines.',
   history:'The Normandy landings began on 6 June 1944. The beachheads were linked in the following days: Bayeux was taken on 7 June and Carentan on 12 June, joining Utah to Omaha.',
   note:'The Channel coast from Utah beach and the Vire estuary to the bluffs above Omaha, the cliffs at Port-en-Bessin and Gold beach, with hedgerow country inland.',
   sources:['https://www.nam.ac.uk/explore/d-day','https://carentanlesmarais.fr/decouvrir/dday/'],adaptation:ADAPTATION,
   economy:{money:20000,manpower:3000,aiMoney:{2:16000},aiManpower:{2:1500}},enemyManpowerRate:.25,
   events:[
    ev('dday-second','Second wave',{type:'timer',seconds:60},{title:'The second wave',body:'More landing craft are coming in off Omaha.',style:'briefing'},
-    [{owner:1,type:'marine',count:3,anchor:'coords',...at(-10,-14)}]),
-   ev('dday-panzer','Panzer counterattack',{type:'timer',seconds:130},{title:'Panzer counterattack',body:'German armour and infantry are moving up from Saint-Lo toward Omaha.',style:'alert'},
-    [{owner:2,type:'heavy',count:1,anchor:'coords',...at(-6,15)},{owner:2,type:'light',count:2,anchor:'coords',...at(-4,16)}],[{owner:2,scope:'reinforcements',...at(-9,1)}]),
+    [{owner:1,type:'marine',count:3,anchor:'coords',...at(-10,-14),label:['116th Infantry Regiment','16th Infantry Regiment','5th Ranger Battalion']}]),
+   ev('dday-panzer','Panzer counterattack',{type:'timer',seconds:130},{title:'Panzer counterattack',body:'German armour and infantry are moving up from Saint-Lô toward Omaha.',style:'alert'},
+    [{owner:2,type:'heavy',count:1,anchor:'coords',...at(-6,15)},{owner:2,type:'light',count:2,anchor:'coords',...at(-4,16),label:['352nd Division','30th Mobile Brigade']}],[{owner:2,scope:'reinforcements',...at(-9,1)}]),
    ev('dday-armour','Follow-up armour',{type:'timer',seconds:190},{title:'Follow-up armour',body:'British armour and infantry come ashore at Gold for the push on Bayeux.',style:'briefing'},
-    [{owner:1,type:'heavy',count:2,anchor:'coords',...at(11,-9)},{owner:1,type:'light',count:2,anchor:'coords',...at(13,-8)}]),
+    [{owner:1,type:'heavy',count:2,anchor:'coords',...at(11,-9),label:['4th/7th Royal Dragoon Guards','24th Lancers']},{owner:1,type:'light',count:2,anchor:'coords',...at(13,-8),label:['56th Infantry Brigade','151st Infantry Brigade']}]),
    ev('dday-carentan','Carentan reinforced',{type:'timer',seconds:250},{title:'Carentan reinforced',body:'German paratroopers are reinforcing Carentan.',style:'alert'},
-    [{owner:2,type:'light',count:1,anchor:'coords',...at(-24,5)}])
+    [{owner:2,type:'light',count:1,anchor:'coords',...at(-24,5),label:'6th Fallschirmjager Regiment'}])
   ]});
 }
 
@@ -242,10 +242,10 @@ function stalingrad(MapBuilder,ev){
   events:[
    ev('stal-assault','The assault on the city',{type:'timer',seconds:15},{title:'Paulus attacks',body:'The Sixth Army is storming into the city, and its first blow is falling on Mamayev Kurgan. Hold the hill and the landing.',style:'alert'},[],[{owner:2,scope:'all',...at(2,-6)}]),
    ev('stal-guards','13th Guards',{type:'timer',seconds:70},{title:'The 13th Guards cross the Volga',body:'General Rodimtsev\'s 13th Guards Rifle Division has crossed the river under fire and is coming up from the central landing.',style:'briefing'},
-    [{owner:1,type:'light',count:3,anchor:'coords',...at(11,4)}]),
+    [{owner:1,type:'light',count:3,anchor:'coords',...at(11,4),label:['13th Guards Rifle Division','42nd Guards Rifle Regiment','39th Guards Rifle Regiment']}]),
    ev('stal-gorge','Through the gorge',{type:'timer',seconds:130},{title:'Drive on the landing',body:'German armour and infantry are pushing along the Tsaritsa gorge toward the central landing. If it falls, nothing more can cross.',style:'alert'},
     [{owner:2,type:'heavy',count:1,anchor:'coords',...at(-12,11)},{owner:2,type:'light',count:2,anchor:'coords',...at(-10,13)}],[{owner:2,scope:'reinforcements',...at(12,1)}]),
-   ev('stal-factories','The factory district',{type:'timer',seconds:190},{title:'The factory district',body:'Fresh German divisions are attacking from the north, past the Tractor Factory, toward Mamayev Kurgan.',style:'alert'},
+   ev('stal-factories','The factory district',{type:'timer',seconds:190},{title:'The factory district',body:'Fresh German divisions are attacking from the north-west, out of Gorodishche, toward Mamayev Kurgan.',style:'alert'},
     [{owner:2,type:'light',count:2,anchor:'coords',...at(-12,-18)},{owner:2,type:'heavy',count:1,anchor:'coords',...at(-10,-20)}],[{owner:2,scope:'reinforcements',...at(2,-6)}]),
    ev('stal-uranus','Operation Uranus',{type:'timer',seconds:255},{title:'Operation Uranus',body:'Far out on the steppe the Soviet fronts have broken through on both sides of the city, and the Sixth Army is being encircled. Hold on through its last attacks.',style:'briefing'})
   ]});
@@ -268,33 +268,35 @@ function bastogne(MapBuilder,ev){
  // the 101st Airborne and Combat Command B inside the perimeter; the 4th Armored Division in the south
  [['501st Parachute Infantry',-4,-9],['502nd Parachute Infantry',-5,-3],['506th Parachute Infantry',3,-11],['327th Glider Infantry',4,-2],['326th Airborne Engineers',5,-8]].forEach(([n,q,r])=>f.unit('light',1,q,r,n));
  f.unit('heavy',1,1,-2,'Combat Command B');f.unit('motorized',1,-2,-11,'705th Tank Destroyer Battalion');
- [['37th Tank Battalion',-1,19],['8th Tank Battalion',4,20],['35th Tank Battalion',-6,20]].forEach(([n,q,r])=>f.unit('heavy',1,q,r,n));
+ [['37th Tank Battalion',-1,19]].forEach(([n,q,r])=>f.unit('heavy',1,q,r,n));
  f.unit('motorized',1,1,21,'53rd Armored Infantry Battalion');f.unit('motorized',1,-3,18,'10th Armored Infantry Battalion');f.unit('light',1,13,18,'318th Infantry Regiment');
  // the besiegers round the ring, and the blocking force on the southern roads
  [['26th Volksgrenadier Division',-11,-5],['Volksgrenadier Regiment 77',9,-11],['Volksgrenadier Regiment 78',-7,-16]].forEach(([n,q,r])=>f.unit('light',2,q,r,n));
  f.unit('heavy',2,11,-3,'Panzer Lehr Division');f.unit('heavy',2,8,-19,'2nd Panzer Division');f.unit('motorized',2,-16,-12,'15th Panzergrenadier Division');
- [['5th Fallschirmjäger Division',-3,8],['Fallschirmjäger Regiment 14',-11,10],['Fallschirmjäger Regiment 15',9,7],['Assenois garrison',1,10]].forEach(([n,q,r])=>f.unit('light',3,q,r,n));
- f.unit('heavy',3,5,12,'Assault gun brigade');f.unit('mountaineer',3,-8,5,'Fallschirmjäger pioneers');
- // (dug in on the road to Assenois)
- f.fort(-2,10,3);f.fort(4,11,3);
+ [['5th Fallschirmjäger Division',-3,8],['Fallschirmjäger Regiment 14',-11,10],['Fallschirmjäger Regiment 15',9,7],['Fallschirmjäger Regiment 13',5,9],['Assenois garrison',1,10],['Kampfgruppe Kunkel',0,4]].forEach(([n,q,r])=>f.unit('light',3,q,r,n));
+ f.unit('heavy',3,5,12,'Assault gun brigade');f.unit('heavy',3,2,5,'Panzerjäger Abteilung 5');f.unit('mountaineer',3,-8,5,'Fallschirmjäger pioneers');
+ // (dug in on the road to Assenois, and facing the perimeter north of it)
+ f.fort(-2,10,3);f.fort(4,11,3);f.fort(1,3,3);
  f.label('Bastogne perimeter',6,-14);f.label('Ardennes forest',-20,-18);f.label('Road from Arlon',8,15);f.label('Third Army',-14,21);
  return finish(f,ev,{id:'bastogne-1944',name:'Bastogne: Break the Ring',era:'modern',date:'19–26 December 1944',difficulty:'Hard',
   objective:'Break through to Bastogne: capture Assenois and keep Bastogne.',goal:{type:'capture',towns:['Assenois','Bastogne']},
   brief:'You command both the surrounded 101st Airborne in Bastogne and the 4th Armored Division south of it. Inside the ring, hold the perimeter: the Germans will attack it from every side. In the south, fight up the road through the woods, take Assenois and open the way into the town. Bastogne must still be yours when Assenois falls.',
-  history:'In the Battle of the Bulge the 101st Airborne Division and part of the 10th Armored Division were surrounded at Bastogne from 20 December 1944. Their commander answered a German demand to surrender with "Nuts!". On 26 December tanks of the 4th Armored Division broke through at Assenois and reached the perimeter.',
+  history:'In the Battle of the Bulge the 101st Airborne Division and part of the 10th Armored Division were surrounded at Bastogne from 20 December 1944. Their commander answered a German demand to surrender with "Nuts!" On 26 December tanks of the 4th Armored Division broke through at Assenois and reached the perimeter.',
   note:'Wooded Ardennes hills around Bastogne and its perimeter, with the villages of Assenois and Sibret on the roads from the south.',
   sources:['https://en.wikipedia.org/wiki/Siege_of_Bastogne'],adaptation:ADAPTATION,
   economy:{money:22000,manpower:2500,aiMoney:{2:20000,3:12000},aiManpower:{2:1500,3:800}},alliances:[[2,3]],aiCount:2,enemyManpowerRate:.25,
+  // (a name that ends in a number, like "Volksgrenadier Regiment 77", is read as a wave number and not continued,
+  // so the regiments' later waves are numbered here)
   events:[
-   ev('bast-nuts','Nuts!',{type:'timer',seconds:15},{title:'"Nuts!"',body:'The Germans have surrounded Bastogne and demanded its surrender. General McAuliffe has answered in one word: "Nuts!". Hold the perimeter while the 4th Armored fights its way up from the south.',style:'alert'},[],[{owner:2,scope:'all',...at(0,-6)}]),
+   ev('bast-nuts','Nuts!',{type:'timer',seconds:15},{title:'"Nuts!"',body:'The Germans have surrounded Bastogne and demanded its surrender. General McAuliffe has answered in one word: "Nuts!" Hold the perimeter while the 4th Armored fights its way up from the south.',style:'alert'},[],[{owner:2,scope:'all',...at(0,-6)}]),
    ev('bast-air','Supplies from the air',{type:'timer',seconds:70},{title:'Supplies from the air',body:'The skies have cleared. Supplies are coming down by parachute over Bastogne, and gliders have brought in fresh troops.',style:'briefing'},
     [{owner:1,type:'light',count:2,anchor:'coords',...at(-1,-7)}]),
    ev('bast-champs','The Christmas attack',{type:'timer',seconds:130},{title:'The Christmas attack',body:'Panzers and Volksgrenadiers are attacking the west of the perimeter from Champs.',style:'alert'},
-    [{owner:2,type:'heavy',count:1,anchor:'coords',...at(-17,-12)},{owner:2,type:'light',count:2,anchor:'coords',...at(-19,-10)}],[{owner:2,scope:'reinforcements',...at(0,-6)}]),
+    [{owner:2,type:'heavy',count:1,anchor:'coords',...at(-17,-12)},{owner:2,type:'light',count:2,anchor:'coords',...at(-19,-10),label:['Volksgrenadier Regiment 77 II','Volksgrenadier Regiment 78 II']}],[{owner:2,scope:'reinforcements',...at(0,-6)}]),
    ev('bast-cobra','Cobra King',{type:'timer',seconds:160},{title:'Cobra King',body:'Fresh tanks of the 37th Tank Battalion are ready to dash up the road through Assenois to the perimeter.',style:'briefing'},
-    [{owner:1,type:'heavy',count:2,anchor:'coords',...at(0,20)}]),
+    [{owner:1,type:'heavy',count:2,anchor:'coords',...at(0,20),label:'37th Tank Battalion'}]),
    ev('bast-last','The last assault',{type:'timer',seconds:250},{title:'The last assault on the perimeter',body:'The Germans make one more attempt to break into Bastogne from the north.',style:'alert'},
-    [{owner:2,type:'light',count:2,anchor:'coords',...at(6,-20)},{owner:2,type:'heavy',count:1,anchor:'coords',...at(4,-21)}],[{owner:2,scope:'reinforcements',...at(0,-6)}])
+    [{owner:2,type:'light',count:2,anchor:'coords',...at(6,-20),label:['Volksgrenadier Regiment 77 III','Volksgrenadier Regiment 78 III']},{owner:2,type:'heavy',count:1,anchor:'coords',...at(4,-21)}],[{owner:2,scope:'reinforcements',...at(0,-6)}])
   ]});
 }
 
@@ -344,16 +346,18 @@ function guadalcanal(MapBuilder,ev){
   events:[
    ev('gua-ridge','The ridge',{type:'timer',seconds:12},{title:'Night on the ridge',body:'Japanese destroyers are shelling the perimeter from the sea, and Kawaguchi\'s battalions are climbing out of the jungle toward the ridge. Hold it.',style:'alert'},[],[{owner:2,scope:'all',...at(4,-2)}]),
    ev('gua-kuma','The Kuma Battalion',{type:'timer',seconds:45},{title:'The Kuma Battalion',body:'The Kuma Battalion and survivors of the Ichiki Detachment are attacking across Alligator Creek against the 3rd Battalion, 1st Marines.',style:'alert'},
-    [{owner:2,type:'light',count:2,anchor:'coords',...at(22,-3)},{owner:2,type:'mountaineer',count:1,anchor:'coords',...at(23,-1)}],[{owner:2,scope:'reinforcements',...at(5,-6)}]),
+    [{owner:2,type:'light',count:2,anchor:'coords',...at(22,-3),label:['Kuma Battalion','Ichiki Detachment survivors']},{owner:2,type:'mountaineer',count:1,anchor:'coords',...at(23,-1),label:'Kuma machine-gun company'}],[{owner:2,scope:'reinforcements',...at(5,-6)}]),
    ev('gua-oka','Oka attacks',{type:'timer',seconds:80},{title:'Oka attacks from the west',body:'Colonel Oka\'s battalion is coming across the Lunga toward Kukum and Lunga Point.',style:'alert'},[],[{owner:3,scope:'all',...at(-3,-15)}]),
    ev('gua-riflemen','Every man a rifleman',{type:'timer',seconds:110},{title:'Every man a rifleman',body:'Engineers, pioneers and the airfield\'s ground crews have taken up rifles to man a second line behind the ridge.',style:'briefing'},
-    [{owner:1,type:'light',count:2,anchor:'coords',...at(4,-3)}]),
+    [{owner:1,type:'light',count:2,anchor:'coords',...at(4,-3),label:['1st Engineer Battalion','Airfield ground crews']}]),
    ev('gua-second','The second night',{type:'timer',seconds:130},{title:'The second night',body:'Kawaguchi throws everything at the ridge again. Edson\'s men have been pushed back to the last knoll, a few hundred yards from the airfield.',style:'alert'},
-    [{owner:2,type:'light',count:4,anchor:'coords',...at(3,20)},{owner:2,type:'mountaineer',count:1,anchor:'coords',...at(1,20)}],[{owner:2,scope:'all',...at(5,-6)}]),
+    [{owner:2,type:'light',count:4,anchor:'coords',...at(3,20),label:['1st Battalion, 124th Infantry','2nd Battalion, 4th Infantry','3rd Battalion, 124th Infantry','Kawaguchi’s reserve']},{owner:2,type:'mountaineer',count:1,anchor:'coords',...at(1,20)}],[{owner:2,scope:'all',...at(5,-6)}]),
    ev('gua-dawn','Dawn',{type:'timer',seconds:200},{title:'Dawn',body:'The fighters at Henderson Field are strafing the Japanese in the jungle south of the ridge, and fresh companies are coming up from the airfield.',style:'briefing'},
-    [{owner:1,type:'light',count:1,anchor:'coords',...at(2,-2)}]),
+    [{owner:1,type:'light',count:1,anchor:'coords',...at(2,-2),label:'2nd Battalion, 5th Marines'}]),
    ev('gua-last','The last attacks',{type:'timer',seconds:245},{title:'The last attacks',body:'The Japanese make a last attempt to break into the perimeter from the south and the west.',style:'alert'},
-    [{owner:3,type:'light',count:2,anchor:'coords',...at(-26,-6)}],[{owner:3,scope:'reinforcements',...at(-3,-15)},{owner:2,scope:'all',...at(5,-6)}])
+    // (one battalion from Point Cruz in the west, one from Kawaguchi's camp south of the ridge: the Kawaguchi order
+    // comes last, so it sends the southern battalion at the airfield)
+    [{owner:3,type:'light',count:1,anchor:'coords',...at(-26,-6)},{owner:2,type:'light',count:1,anchor:'coords',...at(3,17),label:'2nd Battalion, 4th Infantry'}],[{owner:3,scope:'reinforcements',...at(-3,-15)},{owner:2,scope:'all',...at(5,-6)}])
   ]});
 }
 
@@ -409,14 +413,14 @@ function monteCassino(MapBuilder,ev){
    ev('cas-diadem','Operation Diadem',{type:'timer',seconds:10},{title:'Operation Diadem',body:'At eleven at night some 1,600 guns open fire along the whole front. Send the Poles at the heights north of the monastery and XIII Corps over the Rapido.',style:'briefing'}),
    ev('cas-593','Point 593',{type:'timer',seconds:40},{title:'Point 593',body:'German paratroopers are counterattacking the Poles on Point 593 and the ridges north of the monastery.',style:'alert'},
     [{owner:2,type:'light',count:2,anchor:'coords',...at(-12,-10)}],[{owner:2,scope:'reinforcements',...at(-2,-14)}]),
-   ev('cas-amazon','Amazon bridge',{type:'timer',seconds:80},{title:'Amazon bridge',body:'Sappers have bridged the Gari under fire near Sant\'Angelo. Tanks and infantry are crossing into the bridgehead.',style:'briefing'},
-    [{owner:1,type:'heavy',count:1,anchor:'coords',...at(11,10)},{owner:1,type:'light',count:1,anchor:'coords',...at(12,8)}]),
+   ev('cas-amazon','Amazon bridge',{type:'timer',seconds:80},{title:'Amazon bridge',body:'Sappers have bridged the Rapido under fire near Sant\'Angelo. Tanks and infantry are crossing into the bridgehead.',style:'briefing'},
+    [{owner:1,type:'heavy',count:1,anchor:'coords',...at(11,10),label:'6th Armoured Division'},{owner:1,type:'light',count:1,anchor:'coords',...at(12,8),label:'8th Indian Division'}]),
    ev('cas-goums','The French break through',{type:'timer',seconds:120},{title:'The French break through',body:'Juin\'s goumiers and Moroccan mountain troops have crossed the Aurunci mountains where no one expected an army to go, and are coming down toward the Liri behind Pignataro.',style:'briefing'},
-    [{owner:1,type:'mountaineer',count:2,anchor:'coords',...at(-18,19)}]),
+    [{owner:1,type:'mountaineer',count:2,anchor:'coords',...at(-18,19),label:['Goumiers','4th Moroccan Mountain Division']}]),
    ev('cas-90th','90th Panzergrenadier Division',{type:'timer',seconds:165},{title:'90th Panzergrenadier Division',body:'Kesselring is sending his reserves into the Liri valley. Panzergrenadiers are coming down Route 6 toward Pignataro.',style:'alert'},
-    [{owner:3,type:'heavy',count:1,anchor:'coords',...at(-28,6)},{owner:3,type:'motorized',count:1,anchor:'coords',...at(-28,9)},{owner:3,type:'light',count:1,anchor:'coords',...at(-27,4)}],[{owner:3,scope:'reinforcements',...at(-8,9)}]),
+    [{owner:3,type:'heavy',count:1,anchor:'coords',...at(-28,6),label:'90th Panzergrenadier Division'},{owner:3,type:'motorized',count:1,anchor:'coords',...at(-28,9),label:'Panzergrenadier Regiment 361'},{owner:3,type:'light',count:1,anchor:'coords',...at(-27,4),label:'Panzergrenadier Regiment 200'}],[{owner:3,scope:'reinforcements',...at(-8,9)}]),
    ev('cas-canadians','I Canadian Corps',{type:'timer',seconds:200},{title:'I Canadian Corps',body:'The Canadian corps is moving up through the bridgehead to carry the advance up the Liri valley.',style:'briefing'},
-    [{owner:1,type:'heavy',count:1,anchor:'coords',...at(14,12)},{owner:1,type:'light',count:2,anchor:'coords',...at(15,10)}]),
+    [{owner:1,type:'heavy',count:1,anchor:'coords',...at(14,12),label:'5th Canadian Armoured Division'},{owner:1,type:'light',count:2,anchor:'coords',...at(15,10),label:['1st Canadian Infantry Division','11th Canadian Infantry Brigade']}]),
    ev('cas-last','The last reserves',{type:'timer',seconds:250},{title:'The paratroopers hold on',body:'General Heidrich sends his last reserves into the ruins of the monastery.',style:'alert'},
     [{owner:2,type:'light',count:1,anchor:'coords',...at(-12,-8)},{owner:2,type:'mountaineer',count:1,anchor:'coords',...at(-13,-7)}],[{owner:2,scope:'reinforcements',...at(-5,-6)}])
   ]});

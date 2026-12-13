@@ -44,13 +44,13 @@ function modernizeMissionRoster(m){
   if(type){row.count--;reinforcements.push({...row,type,count:1});}
  }}
  d.mission.rosterRevision=2;d.mission.rosterRoles=changes.reduce((n,c)=>(n[c.type]=(n[c.type]||0)+1,n),{});
- const note=fleet?'Naval task groups retain their fleet objective; land specialists and troop transports are not added to this carrier-battle abstraction.':[
- changes.some(c=>c.type==='motorized')?'Mobile detachments use open ground and roads; retain infantry for towns and close terrain.':'',
+ const note=fleet?'This is a fleet battle, so no land units or transports are added.':[
+ changes.some(c=>c.type==='motorized')?'Mobile detachments do best on open ground and roads; keep infantry for towns and close terrain.':'',
  changes.some(c=>c.type==='mountaineer')?'Rough-terrain detachments can use mountain routes but are weaker on open ground.':'',
- changes.some(c=>c.type==='supply')?'Transports carry one ordinary land unit each. Keep the supply ship near landed troops until a town supplies their beachhead.':''
+ changes.some(c=>c.type==='supply')?'Each transport carries one land unit. Keep the supply ship near landed troops until a town supplies their beachhead.':''
  ].filter(Boolean).join(' ');
  d.mission.rosterNote=note;
- const briefing=d.mission.events?.find(e=>e.trigger?.seconds===0);if(briefing?.popup?.body)briefing.popup.body+='\n\nForce roles: '+note;
+ const briefing=d.mission.events?.find(e=>e.trigger?.seconds===0);if(briefing?.popup?.body)briefing.popup.body+='\n\nYour forces: '+note;
  return m;
 }
 module.exports={modernizeMissionRoster};

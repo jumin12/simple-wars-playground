@@ -30,7 +30,7 @@ function wodAiRecruitPriorities(owner,cities,army,pending,context) {
     const pressureNeed=[...pressureByGoal.values()].reduce((n,p)=>n+Math.ceil(p),0);
     const defenseNeed=taskPlan?.defenseDemand||wodAiDefenseDemand(owner,army,buildAiFrontlineSectors(owner,18),strategy);
     const desiredGround=Math.max(ground+2,guards*4+4,defenseNeed.armyFloor,Math.ceil(enemyGround.reduce((n,u)=>n+wodAiUnitCombatPower(u),0)*1.3)+guards*2,pressureNeed>0?ground+Math.min(12,pressureNeed):0);
-    const hasFactory=cities.some(c=>c.hasFactory),hasHarbor=cities.some(c=>c.hasHarbor&&wodAiHarborUseful(c,owner));
+    const hasFactory=cities.some(c=>c.hasFactory),hasHarbor=cities.some(c=>wodAiTownYardUseful(c,owner));
     const infantryMin=guards+Math.max(3,Math.ceil(desiredGround*.42));
     const lineGround=army.filter(u=>isLandArmyUnit(u)&&u.type!=='marine'&&!u.boardTransportUid&&!u._medicalRecovering&&!u.retreating&&u.hp>u.maxHp*.55);
     const lineMinimum=guards+(defenseNeed.frontage>0?Math.max(3,Math.ceil(lineGround.length*.45)):0);
@@ -677,6 +677,13 @@ function wodAiIslandDemand(owner,cities,army) {
     const components=cities.map(c=>wodTransportLandingRegion({type:'light',owner},c)).filter(Boolean);
     return army.some(u=>u._needsTransport)||goals.some(t=>{const h=getNearestHexToPoint(t.x,t.y);return h&&!components.some(keys=>keys.has(getHexKey(h)));});
 }
+const wodAiSeaYardMemo=new WeakMap(); // plan -> whether a dock can open onto the expedition's sea (wodAiEconomyStep)
+// True when no enemy the faction knows of can be reached over land from its towns: its whole war is across water.
+function wodAiWarAcrossWaterOnly(owner,cities) {
+    const goals=wodAiNavalAssaultTargets(owner);if(!cities.length||!goals.length)return false;
+    const components=cities.map(c=>wodTransportLandingRegion({type:'light',owner},c)).filter(Boolean);
+    return goals.every(t=>{const h=getNearestHexToPoint(t.x,t.y);return h&&!components.some(keys=>keys.has(getHexKey(h)));});
+}
 
 // The economy's turn for one faction (update() walks the factions one per frame). True when it is finished.
 // Establish the opening economy, then recruit continuously. Pending recruits count against capacity and future upkeep.
@@ -713,7 +720,8 @@ function wodAiEconomyStep(ownerKey, aiCitiesByOwner, aiIncomeByOwner, upkeepByOw
     let clock = gameData._aiEconomyClock || 0;
     let plans = gameData._aiEconomyPlans || (gameData._aiEconomyPlans = {});
     let plan = plans[owner] || (plans[owner] = {lastBuilding:-90,lastFort:-90});
-    let coast = cities.filter(c=>cityHasWaterNeighbor(c)&&wodAiHarborUseful(c,owner));
+    // (towns that have, or could have, a dock on water worth sailing: js/trade.js)
+    let coast = cities.filter(c=>wodAiNavalTown(c,owner));
     let enemyShips = wodAiKnownEntities(owner).some(u => u.type === 'ship' && u.hp > 0 && wodIsHostileOwner(u.owner,owner));
     // (whether any water is still unexplored is a whole-map scan: asked at most every ten seconds)
     const unexploredWater=()=>{if(!(plan.waterScanAt>clock-10)){plan.waterScanAt=clock;const ex=wodFogFactionIntel(owner).explored;plan.unexploredWater=gameData.hexList.some(h=>isWaterHex(h)&&!ex.has(getHexKey(h)));}return plan.unexploredWater;};
@@ -744,6 +752,27 @@ function wodAiEconomyStep(ownerKey, aiCitiesByOwner, aiIncomeByOwner, upkeepByOw
     const initialDemand=wodAiRecruitPriorities(owner,cities,army,recruits,{islandDemand});
     plan.desired=initialDemand.desired;plan.commander=initialDemand.profile.id;
     const opening=wodAiEstablishEconomy(owner,cities,army,initialDemand,plan);
+    // (a yard counts once a dock opens onto the sea the expedition must cross: ships at a dock on other water never sail for it)
+    // (when no coastal town can ever have a dock on that sea, any useful water will do: asked at most every ten seconds,
+    // and kept beside the plan rather than in it, so saved games never hold it)
+    let expSea=initialDemand.expedition?.sea||null;
+    if(expSea){
+        let memo=wodAiSeaYardMemo.get(plan);
+        if(!memo||memo.sea!==expSea||!(memo.at>clock-10)||memo.at>clock){
+            const onSea=h=>wodAiHarborUseful(h,owner)&&wodAiDockOnSea(h,expSea);
+            memo={sea:expSea,at:clock,ok:coast.some(c=>wodTownDocks(c,owner).some(d=>wodAiDockOnSea(d,expSea))||!!wodDockSpotNear(c,owner,WOD_DOCK_TOWN_CELLS-1,onSea))};
+            wodAiSeaYardMemo.set(plan,memo);
+        }
+        if(!memo.ok)expSea=null;
+    }
+    const yardOk=c=>wodAiTownYardFor(c,owner,expSea);
+    // (a dock takes no town's time, so a busy town may still have one: it goes by the coastal town nearest the enemy
+    // across the water, unless the enemy is close to that town)
+    const dockTowns=()=>{
+        const hr=gameData.hexRadius||20,threats=wodAiThreats(owner,false),goals=wodAiNavalAssaultTargets(owner);
+        const near=c=>threats.some(u=>Math.hypot(u.x-c.x,u.y-c.y)<hr*10),reach=c=>goals.reduce((m,g)=>Math.min(m,Math.hypot(g.x-c.x,g.y-c.y)),Infinity);
+        return coast.filter(c=>!isCitySiegeBlockedForProduction(c)).sort((a,b)=>Number(near(a))-Number(near(b))||reach(a)-reach(b));
+    };
     pending=(gameData.constructionJobs||[]).filter(j=>j.owner===owner);
     free=free.filter(c=>!wodCityProductionJob(c));
     wodAiProcurementReserve(owner,cities,army,recruits,initialDemand,plan,income-upkeep-committedUpkeep);
@@ -753,14 +782,15 @@ function wodAiEconomyStep(ownerKey, aiCitiesByOwner, aiIncomeByOwner, upkeepByOw
     // spent every dollar on infantry, no harbour was ever built and water maps never ended.
     plan.navalReservation=null;
     if(wodOpsTune(owner).navalFund!==0&&islandDemand&&coast.length&&ground>=navalGroundMin){
-        if(!coast.some(c=>c.hasHarbor))plan.navalReservation={type:'harbor',money:WOD_PRICE_HARBOR+WOD_PRICE_LIGHT*2,manpower:0};
+        // (ships are trained at docks once the side has an admiralty: js/trade.js; what is missing is saved for)
+        if(!coast.some(yardOk))plan.navalReservation={type:'harbor',money:(wodOwnerHasAdmiralty(owner)?0:WOD_PRICE_HARBOR)+(coast.some(c=>wodTownDocks(c,owner).some(d=>wodAiHarborUseful(d,owner)))?0:WOD_PRICE_DOCK)+WOD_PRICE_LIGHT*2,manpower:0};
         else{
             const d=initialDemand.desired,next=['transport','supply','ship'].find(t=>(d[t]||0)>count(t));
             if(next){const c=getUnitCost(next);plan.navalReservation={type:next,money:c.money,manpower:c.manpower};}
         }
     }
     const unlockFactory=(initialDemand.needsFactory||initialDemand.expedition?.needFactory)&&!pending.some(j=>j.mode==='factory');
-    const unlockHarbor=navalReady&&!coast.some(c=>c.hasHarbor);
+    const unlockHarbor=navalReady&&!coast.some(yardOk);
     // On a contested island every town has the enemy nearby; a harbour is still built in a coastal town that is
     // not under siege (the crossing is how that front is won).
     const harborTowns=unlockHarbor&&wodOpsTune(owner).navalFund!==0?free.filter(c=>coast.includes(c)&&!isCitySiegeBlockedForProduction(c)):[];
@@ -783,7 +813,7 @@ function wodAiEconomyStep(ownerKey, aiCitiesByOwner, aiIncomeByOwner, upkeepByOw
         // (a town gives at most about 27 manpower a second, so the old "under 44 a town" test was always true
         // and a short pool asked for a farm even where every town had one)
         else if(manpower() < getUnitCost('light').manpower*2 && (develop?farmless:mpIncome < cities.length*44)) mode = 'farm';
-        else if(seaFront && !coast.some(c => c.hasHarbor)) mode = 'harbor';
+        else if(seaFront && !coast.some(yardOk)) mode = 'harbor';
         else if(unlockFactory||!cities.some(c => c.hasFactory)&&strategy.profile!=='highland') mode = 'factory';
         else if(income-upkeep < 9 && cities.filter(c=>c.hasFactory).length < Math.ceil(cities.length/2)) mode = 'factory';
         // A captured town is worth as much as a starting one once it is built up: a farm first, then a
@@ -792,11 +822,25 @@ function wodAiEconomyStep(ownerKey, aiCitiesByOwner, aiIncomeByOwner, upkeepByOw
         else if(develop&&safeInvestmentTowns.some(c=>!c.hasFactory)&&income-upkeep>=6)mode='factory';
         // (the search runs from the end of the list: safe towns are tried first, then the other coastal ones)
         const towns=mode==='harbor'&&harborFirst?[...harborTowns.filter(c=>!safeInvestmentTowns.includes(c)),...safeInvestmentTowns]:safeInvestmentTowns;
-        let site = mode && towns.slice().reverse().find(c => cityEligibleForBuildPlacementForOwner(c,mode,owner)&&(mode!=='harbor'||wodAiHarborUseful(c,owner)));
+        // ('harbor' is the naval yard: an admiralty in a safe town first, then a dock by a useful coastal town)
+        if(mode==='harbor') {
+            const safe=new Set(safeInvestmentTowns),yardTowns=dockTowns();
+            const admiraltyTowns=[...safeInvestmentTowns.slice().reverse(),...towns.filter(c=>!safe.has(c))];
+            if(yardTowns.some(c=>wodAiBuildNavalYard(c,owner,admiraltyTowns,expSea))){plan.lastBuilding=clock;free=free.filter(c=>!wodCityProductionJob(c));}
+            mode=null;
+        }
+        let site = mode && towns.slice().reverse().find(c => cityEligibleForBuildPlacementForOwner(c,mode,owner));
         if(site && wodApplyBuildAtCityForOwner(site,mode,owner)) {
             wodAiRecord(owner,'investment',{city:site.id,type:mode,reason:unlockFactory&&mode==='factory'?'unlock-combined-arms':'economy-or-access'});
             plan.lastBuilding=clock; free=free.filter(c=>c!==site);
         }
+    }
+    // (a dock takes no town's time: once the admiralty stands, the dock is ordered whether or not a town is free)
+    if((unlockHarbor||seaFront&&!coast.some(yardOk))&&wodOpsTune(owner).navalFund!==0&&wodOwnerHasAdmiralty(owner)&&
+        cash()>=WOD_PRICE_DOCK+WOD_PRICE_LIGHT&&wodHasLumberFor(owner,'dock')&&!(gameData.constructionJobs||[]).some(j=>j.owner===owner&&j.mode==='dock')){
+        const yardTowns=dockTowns();
+        // (on the expedition's sea first; any useful water only while the side has no yard at all)
+        if(yardTowns.some(c=>wodAiBuildNavalYard(c,owner,[],expSea))||expSea&&!coast.some(c=>wodAiTownYardUseful(c,owner))&&yardTowns.some(c=>wodAiBuildNavalYard(c,owner,[])))plan.lastBuilding=clock;
     }
     // Below ten field units every available city trains affordable infantry first.
     let bought = 0;
@@ -884,17 +928,23 @@ function wodAiEconomyStep(ownerKey, aiCitiesByOwner, aiIncomeByOwner, upkeepByOw
 
 function wodAiCityCanTrain(city,type,owner) {
     if(['heavy','motorized'].includes(type))return !!city.hasFactory;
-    if(wodIsNavalType(type))return !!city.hasHarbor&&wodAiHarborUseful(city,owner);
-    return type!=='marine'||cityHasWaterNeighbor(city);
+    // (ships and marines are trained at the town's dock, once the side has an admiralty)
+    if(wodIsNavalType(type))return wodAiTownYardUseful(city,owner);
+    return type!=='marine'||wodTownHasYard(city,owner);
 }
 
 function wodAiProductionAvailable(city,type,owner) {
+    if(wodIsDockMode(type))return city.owner===owner&&wodAiCityCanTrain(city,type,owner)&&
+        wodTownDocks(city,owner).some(d=>!wodCityProductionJob(d)&&!wodDockProductionBlocked(d)&&!!findSpawnHex(type,d,owner));
     return city.owner===owner&&!wodCityProductionJob(city)&&!isCitySiegeBlockedForProduction(city)&&
         wodAiCityCanTrain(city,type,owner)&&!!findSpawnHex(type,city,owner);
 }
 
 function wodAiRecruitTownFits(city,type,demand) {
-    return !(wodIsNavalType(type)||type==='marine')||!demand.expedition?.sea||wodAiCityOnSea(city,demand.expedition.sea);
+    if(!(wodIsNavalType(type)||type==='marine')||!demand.expedition?.sea)return true;
+    // (ships and marines come out at the town's dock, which must open onto the expedition's sea)
+    const dock=wodTownDockFor(city,type,city.owner);
+    return dock?wodAiDockOnSea(dock,demand.expedition.sea):wodAiCityOnSea(city,demand.expedition.sea);
 }
 
 // Reinforce the fronts this army can influence. Counting every opposing tank
@@ -945,6 +995,42 @@ function wodAiForceRequests(owner,cities,army,pending) {
     plan.recruitRequests={at:now,n:army.length,pending:pending.length,requests:requests.slice(0,6)};return plan.recruitRequests.requests;
 }
 
+// ---- resource sites (js/resources.js) ----
+// A mine, lumber camp or farm pays for itself sooner than a factory or granary, stands out on the land (no town
+// waits for it) and its lumber gates every other building. So the computer builds on its sites before its towns,
+// and builds again on any site it wins back or captures. A site within reach of enemy troops waits.
+function wodAiSiteOrder(owner) {
+    const mpShort=wodPlayerMpPool(owner)<getUnitCost('light').manpower*2,lumberShort=wodPlayerLumber(owner)<WOD_BUILD_LUMBER.factory;
+    // the lumber camp first (the cheapest, and the one the factories wait on), then the mine; the farm moves up
+    // when the manpower pool is short
+    if(mpShort)return lumberShort?['lumbercamp','farmstead','mine']:['farmstead','lumbercamp','mine'];
+    return ['lumbercamp','mine','farmstead'];
+}
+function wodAiOpenSites(owner) {
+    if(typeof wodSitesOpenForMode!=='function'||!gameData.resourceSites?.length)return [];
+    const hr=gameData.hexRadius||20,threats=wodAiThreats(owner,false).filter(u=>u.damage>0);
+    const homes=gameData.cities.filter(c=>c.owner===owner);
+    const home=s=>homes.reduce((m,c)=>Math.min(m,Math.hypot(c.x-s.x,c.y-s.y)),1e9);
+    return WOD_SITE_MODES.flatMap(mode=>wodSitesOpenForMode(owner,mode).filter(s=>!threats.some(e=>Math.hypot(e.x-s.x,e.y-s.y)<(e.range||50)+hr*4))
+        .sort((a,b)=>home(a)-home(b)).map(site=>({mode,site})));
+}
+/** Starts every building on a free, safe site that the treasury and lumber stock allow (keeping `keep` dollars back).
+ *  Returns the site it is saving for ({mode,site,money}) when the next one waits on money, else null. */
+function wodAiBuildResourceSites(owner,plan,keep,reason) {
+    const open=wodAiOpenSites(owner);if(!open.length)return null;
+    const order=wodAiSiteOrder(owner);
+    open.sort((a,b)=>order.indexOf(a.mode)-order.indexOf(b.mode));
+    for(const {mode,site} of open){
+        if(!wodHasLumberFor(owner,mode))continue; // (lumber trickles in: the next pulse tries again)
+        const money=wodSiteModePrice(mode)+keep;
+        if(wodPlayerTreasury(owner)<money)return{mode,site,money};
+        if(!wodPlaceSiteBuilding(site,owner))continue;
+        plan.lastSiteAt=gameData._aiEconomyClock||0;
+        wodAiRecord(owner,'investment',{site:site.id,type:mode,reason});
+    }
+    return null;
+}
+
 // Equip every starting town before routine expansion consumes its budget.
 // Capturing another town does not restart the entire opening build order.
 // These are real paid 60-second jobs, never free starting buildings.
@@ -963,7 +1049,8 @@ function wodAiEstablishEconomy(owner,cities,army,demand,plan) {
     const incomplete=()=>towns.some(c=>status(c,'factory')!=='ready'||status(c,'farm')!=='ready');
     const previous=plan.economyReservation;
     plan.economyReservation=null;
-    if(!incomplete()){describe(null);return{incomplete:false};}
+    const townsDone=!incomplete(),sitesOpen=wodAiOpenSites(owner).length>0;
+    if(townsDone&&!sitesOpen){describe(null);return{incomplete:false};}
     const ready=army.filter(u=>isLandArmyUnit(u)&&!u.boardTransportUid&&!u.retreating&&!u.moraleBroken&&!u._medicalRecovering&&u.hp>u.maxHp*.55);
     const threats=wodAiThreats(owner,false).filter(u=>u.damage>0);
     const threatened=c=>threats.some(e=>Math.hypot(e.x-c.x,e.y-c.y)<(e.range||50)+hr*5);
@@ -971,9 +1058,41 @@ function wodAiEstablishEconomy(owner,cities,army,demand,plan) {
         !wodCurrentSupplyComponent(getNearestHexToPoint(u.x,u.y),owner).city&&!wodSupplyShipForUnit(u));
     const emergency=ready.length<Math.max(3,cities.length*2)||rescue||
         cities.some(c=>isCitySiegeBlockedForProduction(c)||threatened(c)&&ready.filter(u=>Math.hypot(u.x-c.x,u.y-c.y)<hr*8).length<3);
-    if(emergency){describe(rescue?'naval-rescue':'urgent-defense');return{incomplete:true,emergency:true};}
+    if(emergency){describe(rescue?'naval-rescue':'urgent-defense');return{incomplete:!townsDone,emergency:!townsDone};}
+    // The resource sites come first. Money for the next one is kept back while it is saved for; after the opening a
+    // site lost and won back is rebuilt the same way, without holding up the rest of the economy.
+    if(sitesOpen){
+        const saving=wodAiBuildResourceSites(owner,plan,WOD_PRICE_LIGHT,townsDone?'rebuild-site':'opening-economy');
+        if(saving){
+            plan.economyReservation={type:saving.mode,site:saving.site.id,money:saving.money,since:previous?.type===saving.mode&&previous.site===saving.site.id?previous.since:now};
+            describe('saving-'+saving.mode);return{incomplete:!townsDone};
+        }
+    }
+    if(townsDone){describe(null);return{incomplete:false};}
     const safe=towns.filter(c=>!demand.missing.some(m=>m.id===c.id)&&!isCitySiegeBlockedForProduction(c)&&!threatened(c));
-    if(!safe.length){describe('no-safe-guarded-town');return{incomplete:true};}
+    if(!safe.length){
+        // (while the towns wait only for a guard in their streets, the price of the next building stays put by. Let go, it went on
+        // recruits each time a guard marched off, and some openings had no factory after ten minutes. Only the building is kept:
+        // a unit is bought only from money above the reservation, so keeping the guard's price too would hold back the guard itself.)
+        const type=towns.some(c=>status(c,'factory')==='missing')?'factory':'farm',city=towns.find(c=>status(c,type)==='missing');
+        if(city&&!towns.some(c=>isCitySiegeBlockedForProduction(c)||threatened(c)))
+            plan.economyReservation={type,city:city.id,money:type==='factory'?WOD_PRICE_FACTORY:WOD_PRICE_FARM,since:previous?.type===type&&previous.city===city.id?previous.since:now};
+        describe('no-safe-guarded-town');return{incomplete:true};
+    }
+    // A side whose every enemy is across water builds its admiralty once its factories are under way, before the
+    // farms. Ships and marines need it, and then a dock (ordered by the economy as soon as the admiralty stands).
+    // Without them its army waited at home for minutes.
+    if(!wodOwnerHasAdmiralty(owner)&&wodOpsTune(owner).navalFund!==0&&plan.islandDemand&&towns.every(c=>status(c,'factory')!=='missing')&&
+        !(gameData.constructionJobs||[]).some(j=>j.owner===owner&&j.mode==='harbor')&&wodAiWarAcrossWaterOnly(owner,cities)){
+        const amount=WOD_PRICE_HARBOR+WOD_PRICE_LIGHT,site=safe.find(c=>!wodCityProductionJob(c)&&cityEligibleForBuildPlacementForOwner(c,'harbor',owner));
+        plan.economyReservation={type:'harbor',city:(site||safe[0]).id,money:amount,since:previous?.type==='harbor'?previous.since:now};
+        if(!site){describe('towns-busy');return{incomplete:true};}
+        if(wodPlayerTreasury(owner)<amount){describe('saving-harbor');return{incomplete:true};}
+        if(typeof wodHasLumberFor==='function'&&!wodHasLumberFor(owner,'harbor')){describe('lumber-harbor');return{incomplete:true};}
+        if(!wodApplyBuildAtCityForOwner(site,'harbor',owner)){plan.economyReservation=null;describe('placement-unavailable');return{incomplete:true};}
+        plan.lastBuilding=now;plan.economyReservation=null;
+        wodAiRecord(owner,'investment',{city:site.id,type:'harbor',reason:'opening-admiralty'});
+    }
     // All available starting towns begin their factories on the first pulse.
     // Farms follow as slots free up, with their cash protected in the meantime.
     for(let n=0;n<towns.length*2;n++){
@@ -987,6 +1106,8 @@ function wodAiEstablishEconomy(owner,cities,army,demand,plan) {
         plan.economyReservation={type,city:site.id,money:amount,since:previous?.type===type&&previous.city===site.id?previous.since:now};
         if(wodCityProductionJob(site)){describe('towns-busy');return{incomplete:true};}
         if(wodPlayerTreasury(owner)<amount){describe('saving-'+type);return{incomplete:true};}
+        // (the money stays put by while the lumber comes in)
+        if(typeof wodHasLumberFor==='function'&&!wodHasLumberFor(owner,type)){describe('lumber-'+type);return{incomplete:true};}
         if(!cityEligibleForBuildPlacementForOwner(site,type,owner)||!wodApplyBuildAtCityForOwner(site,type,owner)){plan.economyReservation=null;describe('placement-unavailable');return{incomplete:true};}
         plan.lastBuilding=now;plan.economyReservation=null;
         wodAiRecord(owner,'investment',{city:site.id,type,reason:'opening-economy'});
@@ -1082,6 +1203,9 @@ function wodAiCanSpendOutsideReserve(owner,type,plan,seaSavings=true) {
     if(naval&&type!==naval.type&&(naval.type==='harbor'||!wodIsNavalType(type)&&type!=='marine')&&
         (wodPlayerTreasury(owner)-cost.money<naval.money||naval.manpower&&wodPlayerMpPool(owner)-cost.manpower<naval.manpower))return false;
     if(plan.economyReservation&&wodPlayerTreasury(owner)-cost.money<plan.economyReservation.money)return false;
+    // (and the price of a re-route the computer is saving for: js/trade.js wodAiTradeKeep)
+    const tradeKeep=typeof wodAiTradeKeep==='function'?wodAiTradeKeep(owner):0;
+    if(tradeKeep&&wodPlayerTreasury(owner)-cost.money<tradeKeep)return false;
     if(plan.hospitalRequest&&!plan.reservation&&wodPlayerTreasury(owner)-cost.money<WOD_PRICE_HOSPITAL+WOD_PRICE_LIGHT)return false;
     const reserve=plan.reservation;if(!reserve||reserve.type===type||!seaSavings&&(wodIsNavalType(reserve.type)||reserve.type==='marine'))return true;
     const protectedCost=getUnitCost(reserve.type);

@@ -324,11 +324,11 @@ async function wodWebSteamSignIn(){
     window._wodWebSignInBusy=true;window._wodWebSignInCancel=false;const button=document.getElementById('mpSteamSignIn');button.textContent='Cancel Steam sign-in';
     try{
         const anchor=wodProfileIdentity(),started=await wodProfilePost('start',{deviceSecret:anchor.secret,playerId:anchor.devicePlayerId,progress:wodBuildCloudSyncPayload()});
-        if(window._wodWebSignInCancel)throw new Error('Steam sign-in cancelled.');popup.location=started.url;
+        if(window._wodWebSignInCancel)throw new Error('Steam sign-in canceled.');popup.location=started.url;
         const deadline=Date.now()+10*60000;let restored=false;
         while(Date.now()<deadline){
             await new Promise(resolve=>setTimeout(resolve,1200));
-            if(window._wodWebSignInCancel)throw new Error('Steam sign-in cancelled.');
+            if(window._wodWebSignInCancel)throw new Error('Steam sign-in canceled.');
             const result=await wodProfilePost('complete',{state:started.state,deviceSecret:anchor.secret});
             if(!result.pending){
                 WodMultiplayer.disconnect();anchor.webSession={token:result.profileToken,expires:result.expires,playerId:result.playerId};wodSaveProfileIdentity();
@@ -752,6 +752,8 @@ function wodBeginLifetimeMatch() {
     if(!wodProgress||gameState!=='PLAYING'||gameData.menuAttractMode||gameData._lifetimeMatch)return;
     const era=gameData._matchPeriod||gameData.gamePeriod||'modern';
     gameData._lifetimeMatch={period:WOD_PERIOD_IDS.includes(era)?era:'modern',mode:gameData.mp?.enabled?'multiplayer':'singleplayer',finished:false,applied:{}};
+    // (the admin's play stats, when the player shares them: js/play-stats.js)
+    if(typeof wodPlayStatsMatchStart==='function'){try{wodPlayStatsMatchStart(gameData._lifetimeMatch);}catch(e){console.warn('play stats',e);}}
     if(!gameData.mp?.enabled)wodBumpLifetime('gamesStarted',1);else wodBumpModeStat('gamesStarted',1);
     wodSyncLocalMatchLifetime();wodTrackLifetimeMatchPeaks();wodFlushLifetimeProgress();
 }
@@ -792,6 +794,7 @@ function wodFinishLifetimeMatch(outcome,reason) {
     wodBumpLifetimeMax('peakFieldManpower',getOwnerTroopManpower(wodLocalPlayerOwner()));
     wodBumpLifetimeMax('peakMoneyHeld',Math.floor(wodHudMoney()));
     match.finished=true;match.outcome=outcome;match.reason=reason||'';
+    if(typeof wodPlayStatsMatchEnd==='function'){try{wodPlayStatsMatchEnd(match,outcome,reason);}catch(e){console.warn('play stats',e);}}
     // Online MP outcome totals come from the relay's match receipts. A
     // profile packet may arrive before this screen, so adding again races it.
     const bumpResult=field=>{if(match.mode==='multiplayer'&&wodCloudCanSync()){
@@ -1017,7 +1020,7 @@ function renderAchievementsUi() {
             admiralty: badgeFlavor.achAdmiraltyDesc,
             fortunesOfWar: 'Hold at least $20,000 at once in a campaign.',
             grandHost: 'Field at least 50,000 troops on the map at once.',
-            warmaster: 'Eliminate 5 enemy factions across all campaigns (last city captured).',
+            warmaster: 'Eliminate 5 enemy factions in campaigns by taking their last city.',
             firstLanding: 'Complete your first mission.',
             missionChain: 'Complete 5 missions.',
             fullDeployment: 'Complete all 10 missions.',
@@ -1067,7 +1070,7 @@ function renderAchievementsUi() {
                 </div>`;
     }
     const mode=window._wodStatsMode||'singleplayer';
-    const modeBar='<div class="stats-mode-tabs" role="tablist" aria-label="Statistics mode" style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px">'+[['singleplayer','Single player'],['multiplayer','Multiplayer'],...(wodProgress.statsByMode?.legacy?[['legacy','Earlier combined records']]:[])].map(([key,label])=>'<button type="button" role="tab" class="build-btn" data-stats-mode="'+key+'" aria-selected="'+(mode===key)+'" style="min-height:44px;flex:1;border-color:'+(mode===key?'#f1c40f':'#607080')+'">'+label+'</button>').join('')+'</div>'+(mode==='legacy'?'<p class="battle-note">Older versions mixed modes. These records are preserved here without guessing which battles they came from.</p>':'');
+    const modeBar='<div class="stats-mode-tabs" role="tablist" aria-label="Statistics mode" style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px">'+[['singleplayer','Single player'],['multiplayer','Multiplayer'],...(wodProgress.statsByMode?.legacy?[['legacy','Earlier combined records']]:[])].map(([key,label])=>'<button type="button" role="tab" class="build-btn" data-stats-mode="'+key+'" aria-selected="'+(mode===key)+'" style="min-height:44px;flex:1;border-color:'+(mode===key?'#f1c40f':'#607080')+'">'+label+'</button>').join('')+'</div>'+(mode==='legacy'?'<p class="battle-note">Older versions did not record modes separately, so these records stay together here.</p>':'');
     stats.innerHTML = `${modeBar}${periodBar}
             <div class="stats-layout">
                 <section class="stats-section">
@@ -1202,7 +1205,7 @@ async function resetAllGameProgress() {
     if(resetAllGameProgress.pending)return;
     resetAllGameProgress.pending=true;
     let accepted=false;
-    try {accepted=await wodShowConfirmDialog({title:'Reset your progress?',body:window.WodSteamStore?.native()?'This clears local achievements, lifetime stats and saved games. Your Steam wallet and permanent collection are kept and can be restored when connected. This cannot be undone.':'This clears this browser’s achievements, lifetime stats, gold, unlocked skins and saved games. Your starting balance returns to 100 gold. This cannot be undone.',confirmLabel:'Reset progress',cancelLabel:'Keep progress',danger:true});}
+    try {accepted=await wodShowConfirmDialog({title:'Reset your progress?',body:window.WodSteamStore?.native()?'This clears the achievements, lifetime stats and saved games on this device. Your Steam wallet and unlocked items are kept and come back when you connect. This cannot be undone.':'This clears this browser’s achievements, lifetime stats, gold, unlocked skins and saved games. Your starting balance returns to 100 gold. This cannot be undone.',confirmLabel:'Reset progress',cancelLabel:'Keep progress',danger:true});}
     finally {resetAllGameProgress.pending=false;}
     if(!accepted)return;
     wodProgress = defaultWodProgress();

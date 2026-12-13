@@ -11,16 +11,21 @@
 //                   Code-like strings (ids, classes, selectors, CSS, file names, event names) are left out, and so
 //                   are strings given to console, querySelector, addEventListener, classList and the like.
 //   missions        the briefings, objectives and descriptions of the built-in missions, the shop's historical
-//                   battles and their manifests (not the names of units, towns and places)
+//                   battles and their manifests, and the names of the units, towns, places and events on their maps
 //   scripts/i18n-runtime.json: texts seen while playing (scripts/i18n-collect.js), with each number
 //                   turned into {0}, {1}...
-// Not translated: the changelog's history (js/changelog.js), the developer and admin tools.
+//   extra           texts the game builds that the rules above leave out (EXTRA_KEYS below)
+// Not translated: the developer and admin tools.
 const fs = require('fs'), path = require('path');
 const ROOT = path.resolve(__dirname, '..');
 const STATS = process.argv.includes('--stats');
 
-const SKIP_SCRIPTS = new Set(['js/changelog.js', 'js/admin.js', 'js/dev.js', 'ancient-civ-svg-bundle.js', 'ancient-civ-emblems.js',
-    'hd-relief.js', 'map-gen-worker.js', 'board-art.js', 'diorama-3d.js', 'premium-unit-art.js', 'js/workers.js']);
+const SKIP_SCRIPTS = new Set(['js/admin.js', 'js/dev.js', 'ancient-civ-svg-bundle.js',
+    'hd-relief.js', 'map-gen-worker.js', 'diorama-3d.js', 'premium-unit-art.js', 'js/workers.js']);
+// (short number forms the game shows, too short for the rules in keyOf, and a numbered unit: js/i18n.js reads
+// "10th Infantry" as "{0}th {1}" with the unit's own name in {1})
+const EXTRA_KEYS = ['{0}th {1}', '+${0}/s', '-${0}/s', '−${0}/s', '${0}/s', '+{0}/s', '~{0}/s', '~{0}-{1}/s', '{0}g', '{0} s', '{0}s', '{0}k',
+    '{0} / {1}k', '{0} / {1} XP', '{0}x', '{0}v{1}', '+${0}/min', '+{0}/min'];
 
 // ---------------------------------------------------------------- reading JavaScript
 const KEYWORDS_BEFORE_REGEX = new Set(['return', 'typeof', 'instanceof', 'in', 'of', 'new', 'delete', 'void', 'throw', 'case', 'do', 'else', 'yield', 'await']);
@@ -298,9 +303,10 @@ function keyOf(raw, html) {
         if(/^[MmLlHhVvCcZz][\d,.\s-]/.test(w)) return '';                 // SVG paths
         if(/^[A-Z0-9]+-[A-Z0-9]+$/.test(w)) return '';                    // codes (CLAN-1A2B...)
     }
-    if(/^[\s{}0-9]*[a-z0-9][a-z0-9_-]*([ ]+[a-z0-9][a-z0-9_-]*)*[\s{}0-9]*$/.test(s) && /[-_]/.test(bare)) return '';  // class lists
+    // (class lists; text between tags is never one: "<b>right-click an enemy</b>")
+    if(!html && /^[\s{}0-9]*[a-z0-9][a-z0-9_-]*([ ]+[a-z0-9][a-z0-9_-]*)*[\s{}0-9]*$/.test(s) && /[-_]/.test(bare)) return '';
     if(/^[#.\[][\w-]/.test(bare) || /\[data-|:not\(|:hover|::/.test(bare)) return '';               // selectors
-    if(/\b\d+(\.\d+)?(px|pt|em|rem|vh|vw|ms|deg)\b/.test(s) || /\b(rgba?|hsla?|linear-gradient|radial-gradient|translate|translate3d|rotate|scale|cubic-bezier|url|var|calc)\(/.test(s)) return '';
+    if(/(\b\d+(\.\d+)?|\{\d+\})(px|pt|em|rem|vh|vw|ms|deg)\b/.test(s) || /\b(rgba?|hsla?|linear-gradient|radial-gradient|translate|translate3d|rotate|scale|cubic-bezier|url|var|calc)\(/.test(s)) return '';
     if(/^[\w-]+\s*:\s*[^:]+;/.test(s) || /;\s*[\w-]+\s*:/.test(s)) return '';      // inline styles
     // (code needs code round its keywords: "let the stakes do the rest" and "return to the menu" are sentences)
     if(/=>|===|!==|&&|\|\||\bfunction\s*\(|\breturn\s+[\w$.\[\]()'"]*\s*[;}]|\b(const|let)\s+[\w$]+\s*=|\(\)\s*[;{]|^\s*[\w.]+\(.*\)\s*;?\s*$/.test(s)) return '';
@@ -341,6 +347,19 @@ for(const f of scripts) {
     scanTokens(lex(src, 0, false).tokens, s => addText(s, f));
 }
 
+// the relay's messages to players (server/*.js, not its admin tools): left out are its database queries, HTTP headers,
+// codes such as WOD-XXXX-XXXX and the word lists of the name filter
+const SERVER_JUNK = /^(CREATE|SELECT|INSERT|UPDATE|DELETE|ALTER|DROP)\b|^[A-Z0-9-]+(,[A-Z0-9-]+)*$|^[A-Z][a-z]+(-[A-Z][a-z]+)+$|^(Origin|Vary|POST, OPTIONS)$|'none'|charset=|^\p{Ll}+( \p{Ll}+){8,}$|^(the )?dev clan$|^invite code$/u;
+for(const f of fs.readdirSync(path.join(ROOT, 'server')).filter(f => f.endsWith('.js') && f !== 'admin.js').sort()) {
+    const src = fs.readFileSync(path.join(ROOT, 'server', f), 'utf8');
+    scanTokens(lex(src, 0, false).tokens, s => {
+        const key = looksLikeHtml(s) ? '' : keyOf(s, false);
+        if(key && !SERVER_JUNK.test(key.replace(/\{\d+\}/g, 'X'))) add(key, 'server/' + f);
+    });
+}
+
+for(const k of EXTRA_KEYS) add(k, 'extra');
+
 // missions and the shop's battles
 const TEXT_KEYS = new Set(['title', 'body', 'kicker', 'label', 'note', 'description', 'objective', 'history', 'adaptation', 'mapNote', 'date', 'packName', 'rosterNote', 'name', 'button', 'subtitle', 'hint', 'text']);
 function walkJson(v, keyPath, src) {
@@ -348,10 +367,10 @@ function walkJson(v, keyPath, src) {
         const k = keyPath[keyPath.length - 1];
         if(!TEXT_KEYS.has(k)) return;
         const where = keyPath.join('.');
-        // (names of units, towns, roads and places stay as they are; the names of missions and battles are translated)
-        if(k === 'name' && !/^(missions|maps|stages)\.name$|^mission\.events\.name$/.test(keyPath.slice(-2).join('.'))) return;
-        if(k === 'name' && /events\.name$/.test(where)) return;
-        if(/\b(entities|cities|roads|features|units|structures)\b/.test(where)) return;
+        // (the names of missions, battles, stages and events, and of the units, towns and places on their maps: real
+        // places and formations have their own names in other languages. A road's ends repeat its towns' names.)
+        if(k === 'name' && !/^(missions|maps|stages|events|entities|cities|features)\.name$/.test(keyPath.slice(-2).join('.'))) return;
+        if(k !== 'name' && /\b(entities|cities|roads|features|units|structures)\b/.test(where)) return;
         addText(v, src);
         return;
     }

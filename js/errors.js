@@ -38,6 +38,8 @@
     window.addEventListener('error', (ev) => {
         // Resource load errors (img/audio) have no error object and are handled where they are loaded.
         if (!ev || (!ev.error && !ev.message)) return;
+        // The browser's "ResizeObserver loop" notice only means a layout change waited one frame; nothing failed.
+        if (!ev.error && /^ResizeObserver loop/.test(String(ev.message))) return;
         window.wodReportRuntimeError(ev.error || ev.message, 'uncaught');
     });
     window.addEventListener('unhandledrejection', (ev) => {

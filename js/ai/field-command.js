@@ -129,7 +129,7 @@ function wodOpsUnitFactors(u){
     const memo=WOD_OPS.factorMemo||(WOD_OPS.factorMemo=new Map());
     let f=memo.get(u);if(f)return f;
     const cmd=wodAiKnownCommand(u,obs),cover=wodAiKnownCover(u,obs);
-    f={hp:cmd/cover,dps:wodVeteranStatMult(u)*cmd};memo.set(u,f);return f;
+    f={hp:cmd/cover,dps:wodUnitRankDamageMult(u)*cmd};memo.set(u,f);return f;
 }
 function wodOpsStrength(list,cover){
     let hp=0,dps=0;
@@ -223,7 +223,7 @@ function wodOpsNewState(owner,now){
 // War economy. Manpower, not money, limits an army here: every point of damage costs manpower to heal, and a
 // new regiment costs twice the manpower of refilling a broken one. The economy's own buyer (js/ai/economy.js),
 // which runs a war at sea, does the opposite: it rations healing to protect manpower it is saving for purchases,
-// and stops recruiting for minutes while it saves $8,000 for armour. While the field command fights a land war:
+// and stops recruiting for minutes while it saves the price of armour. While the field command fights a land war:
 //   - the wounded are refilled first, without rationing (wodOpsHealAllowance);
 //   - spare manpower becomes infantry at once (the most strength for the money);
 //   - only when money piles up unspent, because manpower has run short, is it turned into armour, the one
@@ -261,8 +261,9 @@ function wodOpsWarEconomy(owner,S,units,myTowns,now){
     if(gap&&S.econReady&&now-(S.recruitAt??-Infinity)<gap)return;
     if(!S.econReady){
         // The opening buildings take minutes and the towns stand idle between them while manpower piles up.
-        // All but the methodical commander turn that surplus into regiments at once.
-        if(!WOD_OPS.T.noEarly&&S.doctrine.name!=='methodical'&&mp()>=light.manpower*2.5&&cash()>=light.money&&spare()>=getUnitUpkeep({type:'light'})+1.5){
+        // All but the methodical commander turn that surplus into regiments at once, out of money that is not put by
+        // for the next opening building (a resource site or a factory: economy.js, wodAiEstablishEconomy).
+        if(!WOD_OPS.T.noEarly&&S.doctrine.name!=='methodical'&&mp()>=light.manpower*2.5&&cash()-light.money>=(plan?.economyReservation?.money||0)&&spare()>=getUnitUpkeep({type:'light'})+1.5){
             const c=free.find(c=>cityEligibleForBuildPlacementForOwner(c,'light',owner));
             if(c&&wodApplyBuildAtCityForOwner(c,'light',owner))wodAiRecord(owner,'recruit',{city:c.id,type:'light',reason:'idle-manpower'});
         }
@@ -844,6 +845,8 @@ function wodOpsRun(owner,units){
     const works=[];
     for(const x of gameData.forts||[])if((typeof wodEffectiveFortOwner==='function'?wodEffectiveFortOwner(x):x.owner)===owner)works.push({k:'f'+x.q+','+x.r,x:x.x,y:x.y,fort:true});
     for(const x of gameData.hospitals||[])if(wodEffectiveHospitalOwner(x)===owner)works.push({k:'h'+x.q+','+x.r,x:x.x,y:x.y});
+    // (and our mines, lumber camps and farms, built or going up: the same holds for them, js/resources.js)
+    if(typeof wodSiteTileOwner==='function')for(const s of gameData.resourceSites||[])if(wodSiteTileOwner(s)===owner&&(s.built===owner||wodSiteConstructionJob(s)?.owner===owner))works.push({k:'s'+s.id,x:s.x,y:s.y,site:true});
     if(!TU.noWorks&&works.length&&foes.length){
         const WG=S.worksGuard||(S.worksGuard={});let budget=Math.max(2,Math.floor(pool.size*(TU.worksShare??.45)));
         const ranked=works.map(w=>{let d=Infinity;for(const e of foes){const dd=dist(e,w);if(dd<d)d=dd;}return {w,d};}).sort((a,b)=>a.d-b.d);
@@ -1341,6 +1344,109 @@ function wodOpsRun(owner,units){
     if(TU.postStick!==0&&short.length>1&&S.post?.aim){const kept=short.find(j=>j.pos?.id===S.post.aim);if(kept)blocked=kept;}
 
 
+    // ---------- 3b. resource sites and convoys (js/resources.js). His mines, lumber camps and farms pay him as a
+    // town does, and whoever takes a site's tile destroys the building on it. A site of his with little near it
+    // is worth a small party from the troops no battle has taken: it takes the tile, and once the tile is ours the
+    // economy builds on it (wodAiBuildResourceSites). A convoy on the road changes hands when an armed unit
+    // touches it, so the nearest idle unit that can cut across its road goes after it.
+    // (WOD_OPS.T.noSiteRaids / noConvoyHunt turn them off)
+    if(!TU.noSiteRaids&&gameData.resourceSites?.length&&typeof wodSiteTileOwner==='function'){
+        const SR=S.siteRaids||(S.siteRaids={cool:{},runs:{}});
+        const explored=wodFogActive()?wodFogFactionIntel(owner).explored:null;
+        const byId=new Map(gameData.resourceSites.map(s=>[s.id,s]));
+        for(const id of Object.keys(SR.runs)){
+            const run=SR.runs[id],s=byId.get(id),o=s?wodSiteTileOwner(s):0;
+            const M=run.members.map(k=>byUid.get(k)).filter(u=>u&&pool.has(u));
+            if(!s||!(o>0&&wodIsHostileOwner(o,owner))){if(s&&o===owner){S.counts.siteTaken=(S.counts.siteTaken||0)+1;wodAiRecord(owner,'ops-site-taken',{site:id});}delete SR.runs[id];continue;}
+            if(!M.length||now-run.since>120000){SR.cool[id]=now+90000;delete SR.runs[id];continue;}
+            const def=near(foes,s,C*6),own=wodOpsStrength(M,true),opp=wodOpsStrength(def,true);
+            if(opp>own*1.15){
+                SR.cool[id]=now+90000*Math.min(3,(run.fails=(run.fails||0)+1));delete SR.runs[id];
+                wodAiRecord(owner,'ops-site-recall',{site:id,ratio:r1(own/Math.max(.05,opp))});
+                M.forEach(u=>{claim(u,'recall');pool.delete(u);fallBack(u);});continue;
+            }
+            run.members=M.map(u=>u.uid);
+            M.sort((a,b)=>dist(a,s)-dist(b,s));
+            M.forEach((u,i)=>{
+                pool.delete(u);claim(u,'site-raid');
+                const hot=near(foes,u,C*4);
+                if(hot.length&&engage(u,hot,i))return;
+                // the first man stands on the deposit itself, the rest beside it
+                const sl=wodOpsSlot(i,hr*.9);
+                if(i===0&&dist(u,s)<hr*.6)wodOpsHalt(u);else{wodOpsMove(u,s.x+sl.x,s.y+sl.y,false);if(dist(u,s)>C*3)hurry(u);}
+            });
+        }
+        const running=Object.keys(SR.runs).length,cap=pool.size>=12?2:1;
+        if(running<cap&&pool.size>=3){
+            // a working building is worth the most, then one going up, then a bare deposit on his land
+            const worth=s=>wodSiteActive(s)?3:wodSiteConstructionJob(s)?2:1;
+            let best=null,bs=0;
+            for(const s of gameData.resourceSites){
+                const o=wodSiteTileOwner(s);
+                if(!(o>0&&wodIsHostileOwner(o,owner))||SR.runs[s.id]||SR.cool[s.id]>now||explored&&!explored.has(s.q+','+s.r))continue;
+                if(enemyTowns.some(t=>dist(t,s)<C*4))continue; // inside a town's own defence: that is a town assault
+                const need=Math.max(1,wodOpsStrength(near(foes,s,C*7).concat(near(ghosts,s,C*6)),true)*1.3+.5);
+                if(need>3.2)continue;
+                let d=Infinity;for(const u of pool){if(u.isGeneral||!canReach(u,s))continue;const dd=dist(u,s);if(dd<d)d=dd;}
+                if(d>C*24)continue;
+                const score=worth(s)/(1+need*.4)/(1+d/(C*10));
+                if(score>bs){bs=score;best={s,need};}
+            }
+            if(best){
+                const {s,need}=best,cands=[...pool].filter(u=>!u.isGeneral&&!anyNear(foes,u,C*5)&&canReach(u,s)).sort((a,b)=>dist(a,s)-dist(b,s));
+                const party=[];for(const u of cands){if(party.length>=3||party.length&&wodOpsStrength(party,false)>=need+.5)break;if(pool.size-party.length<=2)break;party.push(u);}
+                if(party.length&&wodOpsStrength(party,false)>=need){
+                    SR.runs[s.id]={members:party.map(u=>u.uid),since:now};S.counts.siteRaid=(S.counts.siteRaid||0)+1;
+                    wodAiRecord(owner,'ops-site-raid',{site:s.id,kind:s.kind,built:wodSiteActive(s),party:party.length,need:r1(need)});
+                    party.forEach((u,i)=>{pool.delete(u);claim(u,'site-raid');const sl=wodOpsSlot(i,hr*.9);wodOpsMove(u,s.x+sl.x,s.y+sl.y,false);});
+                }
+            }
+        }
+    }
+    if(!TU.noConvoyHunt&&pool.size>=2){
+        const convoys=wodAiKnownEntities(owner).filter(v=>v.type==='convoy'&&v.hp>0&&!v.convoySeaRoute&&wodIsHostileOwner(v.owner,owner));
+        const CH=S.convoyHunt||(S.convoyHunt={});
+        for(const k of Object.keys(CH))if(!convoys.some(v=>String(v.uid)===k))delete CH[k];
+        // A convoy keeps the road it set off on to the end (js/resources.js), so its road ahead is known: a hunter
+        // is sent to the first point of it he can reach before the convoy does, away from its escort.
+        const meet=(u,v)=>{
+            const vs=Math.max(1,v.speed||WOD_UNIT_BASE_SPEED*.8),us=Math.max(1,u.speed||WOD_UNIT_BASE_SPEED);
+            const road=[v];if(v.target&&Number.isFinite(v.target.x))road.push(v.target);if(Array.isArray(v.path))for(const p of v.path)road.push(p);
+            let run=0;
+            for(let i=1;i<road.length;i++){
+                const a=road[i-1],b=road[i],len=dist(a,b),n=Math.max(1,Math.ceil(len/(C*1.5)));
+                for(let j=1;j<=n;j++){
+                    const p={x:a.x+(b.x-a.x)*j/n,y:a.y+(b.y-a.y)*j/n},t=(run+len*j/n)/vs;
+                    // (marching round lakes and woods makes his road about a fifth longer than the straight line)
+                    if(dist(u,p)*1.2/us<=t&&!anyNear(foes,p,C*3.5)&&canReach(u,p))return{p,t};
+                }
+                run+=len;
+            }
+            return null;
+        };
+        let hunters=0;
+        for(const v of convoys){
+            if(hunters>=2||pool.size<2)break;
+            if(wodOpsStrength(near(foes,v,C*4),true)>.8){delete CH[v.uid];continue;} // escorted
+            let h=CH[v.uid]!=null?byUid.get(CH[v.uid]):null,m=h&&pool.has(h)&&dist(h,v)<=C*20?meet(h,v):null;
+            if(!m){
+                h=null;let bt=Infinity;
+                // (the four nearest free units are enough to find who gets there first)
+                const near4=[...pool].filter(u=>!u.isGeneral&&dist(u,v)<=C*16).sort((a,b)=>dist(a,v)-dist(b,v)).slice(0,4);
+                for(const u of near4){
+                    if(anyNear(foes,u,C*4.5))continue;
+                    const mu=meet(u,v);if(mu&&mu.t<bt){bt=mu.t;h=u;m=mu;}
+                }
+            }
+            if(!h||!m){delete CH[v.uid];continue;}
+            if(CH[v.uid]!==h.uid)wodAiRecord(owner,'ops-convoy-hunt',{convoy:v.uid,cargo:v.convoyCargo||'money',hunter:h.uid,eta:r1(m.t)});
+            CH[v.uid]=h.uid;pool.delete(h);claim(h,'convoy');hunters++;
+            // close in on the convoy itself once it is near, else wait for it at the meeting point on its road
+            if(dist(h,v)<C*2.5)wodOpsMove(h,v.x,v.y,false);else wodOpsMove(h,m.p.x,m.p.y,false);
+            hurry(h);
+        }
+    }
+
     // ---------- 4. carry the jobs out
     const noteFail=key=>{const f=S.failed[key]||(S.failed[key]={n:0,at:0});f.n=now-f.at<240000?f.n+1:1;f.at=now;};
     // a way from a to b that keeps clear of every enemy who is not part of the objective
@@ -1733,7 +1839,8 @@ function wodOpsRun(owner,units){
         }
     }
     // A hospital behind a battle that is being fought far from any other place to heal.
-    if(!TU.noForts&&S.econReady&&!S.wantHospital&&now>=(S.hospAt||0)&&wodPlayerTreasury(owner)>=WOD_PRICE_HOSPITAL+1000){
+    const econKeep=gameData._aiEconomyPlans?.[owner]?.economyReservation?.money||0; // (money put by for a building of the economy)
+    if(!TU.noForts&&S.econReady&&!S.wantHospital&&now>=(S.hospAt||0)&&wodPlayerTreasury(owner)>=WOD_PRICE_HOSPITAL+1000+econKeep){
         S.hospAt=now+12000;
         const j=battles.find(j=>!j.raid&&j.members.length>=5),at=j&&S.ts[j.key].at;
         if(at){
@@ -1762,7 +1869,7 @@ function wodOpsRun(owner,units){
     // (S.wantFort: the war economy above keeps it unspent) instead of waiting for money that its own recruiting
     // would always spend first. (Saving at any time starved its army: it lost far more ground than it held.)
     const fortBias=TU.fortBias??(wodAiCommander(owner).forts||1);
-    const fortFloor=WOD_PRICE_FORT+(S.wantHospital?WOD_PRICE_HOSPITAL:0)+1000;
+    const fortFloor=WOD_PRICE_FORT+(S.wantHospital?WOD_PRICE_HOSPITAL:0)+1000+econKeep;
     if(!TU.noForts&&S.econReady&&now>=(S.fortAt||0)){
         const forts=(gameData.forts||[]).filter(x=>x.owner===owner).concat((gameData.constructionJobs||[]).filter(x=>x.owner===owner&&x.mode==='fort'));
         const room=forts.length<(myTowns.length+1)*fortBias;

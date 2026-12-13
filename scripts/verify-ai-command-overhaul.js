@@ -6,14 +6,19 @@ const server=http.createServer((req,res)=>{const f=path.resolve(ROOT,'.'+(req.ur
 await page.goto('http://127.0.0.1:'+server.address().port+'/?autostart=1');await page.waitForFunction(()=>gameState==='PLAYING'&&gameData._matchReadyForEndChecks);
 await page.evaluate(()=>{
  setGameSpeed(0,true);cancelAnimationFrame(animationFrameId);wodDismissChangelogPopup();
- window.world=()=>{wodPrepareForNewMatch({keepLiveMap:true});WOD.makeBlankMap(36);gameState='PLAYING';gameData.menuAttractMode=false;gameData.mp={enabled:false};gameData._campaignRun=null;gameData._matchReadyForEndChecks=false;gameData.fogOfWar=false;gameData.entities=[];gameData.nextUnitId=1;gameData.cities=[];gameData.forts=[];gameData.hospitals=[];gameData.bridges=[];gameData.constructionJobs=[];gameData.alliances=[];gameData.aiTaskForces={};gameData.aiBattlePlans={};gameData.aiCommanderProfiles={2:'balanced'};gameData._aiEconomyClock=0;gameData.aiTimer=gameData.aiStrategyTimer=gameData.convoyTimer=gameData._transportAiTimer=-1e6;gameData.aiMoneyByOwner={2:0};gameData.aiManpowerByOwner={2:100000};gameData.money=gameData.manpower=100000;gameData._aiFrontOffensives={};gameData._aiFrontOffensiveChecks={};gameData._aiDefenseByOwner={};gameData._aiCombatContexts={};for(const h of gameData.hexList){h.type='grass';h.owner=h.q<=0?2:1;h.cityId=null;}};
+ window.world=()=>{wodPrepareForNewMatch({keepLiveMap:true});WOD.makeBlankMap(36);gameState='PLAYING';gameData.menuAttractMode=false;gameData.mp={enabled:false};gameData._campaignRun=null;gameData._matchReadyForEndChecks=false;gameData.fogOfWar=false;gameData.entities=[];gameData.nextUnitId=1;gameData.cities=[];gameData.forts=[];gameData.hospitals=[];gameData.bridges=[];gameData.constructionJobs=[];gameData.alliances=[];gameData.aiTaskForces={};gameData.aiBattlePlans={};gameData.aiCommanderProfiles={2:'balanced'};gameData._aiEconomyClock=0;gameData.aiTimer=gameData.aiStrategyTimer=gameData.convoyTimer=gameData._transportAiTimer=-1e6;gameData.aiMoneyByOwner={2:0};gameData.aiManpowerByOwner={2:100000};gameData.money=gameData.manpower=100000;gameData._aiFrontOffensives={};gameData._aiFrontOffensiveChecks={};gameData._aiDefenseByOwner={};gameData._aiCombatContexts={};for(const h of gameData.hexList){h.type='grass';h.owner=h.q<=0?2:1;h.cityId=null;}
+  // 2026-12-08: these scenarios are staged mid-match. The field command's once-a-match opening rush (wodOpsOpening,
+  // js/ai/field-command.js: a regiment from every free town on the first economy pulse) would take the towns first.
+  wodOpsState(2,wodAiOperationTime()).opened=true;};
  window.h=(q,r=0)=>gameData.hexes[q+','+r];window.unit=(q,r=0,type='light',owner=2)=>{const p=h(q,r),u=createUnitAt(type,p.x,p.y,owner,{startSpawn:true});u.isGeneral=false;u.x=u._drawX=p.x;u.y=u._drawY=p.y;return u;};
  window.town=(q,r,owner,id)=>{const p=h(q,r);p.type='urban';p.cityId=id;p.owner=owner;const c={id,name:id,q,r,x:p.x,y:p.y,owner,hp:1000,maxHp:1000};gameData.cities.push(c);return c;};
  window.refresh=()=>{gameData.unitSpatialGrid=buildUnitSpatialGrid();gameData._citySupplyCache=null;gameData._aiArrivalCache=null;gameData._aiCombatContexts={};gameData._aiLocalSituation=new WeakMap();wodInvalidateAiFrontlineHexCache();};
  window.setup=(n=12)=>{world();const home=town(-24,0,2,'Home'),goal=town(24,0,1,'Enemy'),army=Array.from({length:n},(_,i)=>unit(-3-Math.floor(i/6)*2,(i%6-2.5)*2)),guard=unit(-24),jobs=[{id:'guard',kind:'defend',city:home,members:[guard.uid]},{id:'attack',kind:'main',members:army.map(u=>u.uid),holdHex:h(-2),attackHex:h(1),objectiveCity:goal}],p={jobs,unitJob:Object.fromEntries([...army.map(u=>[u.uid,'attack']),[guard.uid,'guard']]),sectors:[{holdHex:h(-2),attackHex:h(1)}],readyN:n+1};gameData.aiTaskForces[2]=p;refresh();wodAiPlanFrontOffensive(2,p,[...army,guard]);return{home,goal,army,guard,p,ops:wodAiActiveFrontOperations(2)};};
 });
 results.persistent=await page.evaluate(()=>{
- const {army,guard,p,ops}=setup(),op=ops[0],original=op.members.slice(),borrowed=original.slice(0,3),patient=army.find(u=>u.uid===original.at(-1));
+ // 2026-12-08: since 2026-11-09 a squad left with under three available troops for eight seconds is merged into a neighbour
+ // (wodAiRegroupDepleted, js/ai/fronts.js). Two are lent here, so the squad stays viable while the loan and the rotation last.
+ const {army,guard,p,ops}=setup(),op=ops[0],original=op.members.slice(),borrowed=original.slice(0,2),patient=army.find(u=>u.uid===original.at(-1));
  const response={id:'emergency',kind:'counter',response:true,members:borrowed};gameData._aiDefenseByOwner[2]={jobs:[response],unitJob:Object.fromEntries(borrowed.map(id=>[id,response.id])),corridors:[]};patient._medicalRecovering=true;
  const loaned=borrowed.every(id=>wodAiGetUnitTaskJob(army.find(u=>u.uid===id))===response);
  for(const time of [3,6,12]){gameData._aiEconomyClock=time;wodAiPlanFrontOffensive(2,p,[...army.filter(u=>u!==patient),guard]);}
@@ -49,7 +54,8 @@ results.projection=await page.evaluate(()=>{
  return{stages:distant.phase==='gather',withdrawsWhenThreatened:immediate.phase==='recover'};
 });
 results.recruitment=await page.evaluate(()=>{
- const {army,home,goal,p,ops}=setup(6),op=ops[0];const dead=army[0];dead.hp=0;wodAiSquadRoster(2,op);op.strategicGoal=goal;refresh();
+ // 2026-12-08: a starting town without its factory and granary saves for them first (the opening build order, wodAiEstablishEconomy); this check is about recruitment, so the town is built up.
+ const {army,home,goal,p,ops}=setup(6),op=ops[0];home.hasFactory=home.hasFarm=true;const dead=army[0];dead.hp=0;wodAiSquadRoster(2,op);op.strategicGoal=goal;refresh();
  const req=wodAiForceRequests(2,[home],army.filter(u=>u.hp>0),[]).find(r=>r.id===op.id);op.goal=h(3,5);op.advanceGoal=h(6,5);p.recruitRequests=null;
  const pending={_aiReinforceFor:op.id},after=wodAiForceRequests(2,[home],army.filter(u=>u.hp>0),[pending]).find(r=>r.id===op.id);
  p.recruitRequests=null;gameData.aiMoneyByOwner[2]=100000;wodRunAiSpawnBurstForOwner('2',{2:[home]},{2:1000},{2:0});

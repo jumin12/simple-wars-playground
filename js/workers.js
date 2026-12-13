@@ -188,7 +188,7 @@ function wodRunUnitSeparationSync(sepPad,cellSize) {
     gameData.unitSpatialGrid=buildUnitSpatialGrid(cs);
 }
 function wodBeginSimPfBudget(entCount) {
-    wodPfSpentMs = 0;gameData._wodBridgeSearchFrameDone=false;gameData._wodAiRouteFrameDone=false;gameData._wodTradeSpawnFrameDone=false;gameData._wodBridgeRouteFrameDone=false;gameData._trafficPlanFrameDone=false;gameData._wodDefenseFrameDone=false;
+    wodPfSpentMs = 0;gameData._wodBridgeSearchFrameDone=false;gameData._wodAiRouteFrameDone=false;gameData._wodTradeSpawnFrameDone=false;gameData._wodSiteSpawnFrameDone=false;gameData._wodRoadPlanFrameDone=false;gameData._wodBridgeRouteFrameDone=false;gameData._trafficPlanFrameDone=false;gameData._wodDefenseFrameDone=false;
     let n = entCount | 0;
     let mapCells = (gameData && gameData.hexList) ? gameData.hexList.length : 0;
     // Larger maps need a bit more PF headroom so columns don't fall back to
@@ -226,7 +226,7 @@ let gameData = {
     loadedCustomMap: false,
     alliances: [],
     mission: null,
-    layers: { terrain: true, diplomacy: true, territory: false, cities: false, cityNames: true, structures: true, units: true },
+    layers: { terrain: true, diplomacy: true, territory: false, cities: false, cityNames: true, structures: true, resources: true, units: true },
     aiCount: 1,
     victoryMode: 'domination',
     fogOfWar: false,

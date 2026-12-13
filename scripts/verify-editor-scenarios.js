@@ -27,14 +27,16 @@ const server=H.createStaticServer();
    for(const [type,q,r,owner] of [['light',-14,-8,1],['heavy',-8,7,1],['marine',8,7,2],['ship',0,12,2]]){const h=gameData.hexes[`${q},${r}`],u=createUnitAt(type,h.x,h.y,owner);u.x=h.x;u.y=h.y;u.name='Authored '+type;}
    const middle=gameData.hexes['0,6'],dims=wodBridgeDefaultDims();placeBridgeAt(1,middle.x,middle.y,0,dims.w,dims.h,{editor:true});
    const fort=gameData.hexes['-6,5'];placeFortAtHex(fort,1,{editor:true,suppressNotes:true});placeHospitalAtHex(gameData.hexes['-6,-5'],1,{editor:true});WOD.addAlliance(1,2);
-   gameData.money=4321;gameData.manpower=9876;gameData.aiMoneyByOwner={2:12345};gameData.aiManpowerByOwner={2:56789};
+   gameData.money=4321;gameData.manpower=9876;gameData.aiMoneyByOwner={2:12345};gameData.aiManpowerByOwner={2:56789};gameData.startLumberByOwner={1:900,2:250};
    // (custom maps keep their era only for a player who owns it: verify-custom-maps covers the locked case)
    gameData.ownedUnitSkins=Object.assign({},gameData.ownedUnitSkins,{ancient:true});
    wodApplyGamePeriod('ancient',{saveProfile:false});
    gameData.mission={version:1,title:'Crossing scenario',victoryMode:'annihilation',objective:{type:'capture',label:'Capture the eastern crossing',cityIds:['East']},events:[
     {id:'intro',name:'Start',once:true,trigger:{type:'timer',seconds:0},popup:{title:'At once',body:'Scenario round trip',style:'briefing',kicker:'Orders'},reinforcements:[],pathOrders:[]},
     {id:'reserve',name:'Reserves',once:true,trigger:{type:'time_survived',seconds:25},popup:{title:'Reserve',body:'Incoming',style:'alert'},reinforcements:[{owner:2,type:'marine',count:3,anchor:'coords',x:200,y:200}],pathOrders:[{owner:2,scope:'reinforcements',x:-200,y:200}]},
-    {id:'kills',name:'Pressure',once:false,trigger:{type:'troops_killed',count:9},popup:{title:'Advance',body:'Press on',style:'victory'},reinforcements:[],pathOrders:[{owner:2,scope:'all',x:-200,y:0}]}]};
+    {id:'kills',name:'Pressure',once:false,trigger:{type:'troops_killed',count:9},popup:{title:'Advance',body:'Press on',style:'victory'},reinforcements:[],pathOrders:[{owner:2,scope:'all',x:-200,y:0}]},
+    {id:'econ',name:'Economy',once:true,trigger:{type:'sites_built',count:2},popup:{title:'Mines',body:'Built',style:'briefing',kicker:''},reinforcements:[],pathOrders:[],grant:{owner:2,money:500,manpower:0,lumber:75}},
+    {id:'raid',name:'Raids',once:true,trigger:{type:'convoys_captured',count:2},popup:{title:'Raids',body:'Taken',style:'alert',kicker:''},reinforcements:[],pathOrders:[]}]};
    gameData.mission.battlefield={version:1,northUp:true,note:'A winding river crossing with a named approach.',features:[{name:'Crossing river',x:0,y:162,kind:'water'}]};gameData.roads[0].points=[{x:-270,y:0},{x:0,y:162},{x:270,y:0}];
    const data=WOD.exportMapData(),before=gameData.hexList[0].owner;data.hexList[0].owner=99;const detached=gameData.hexList[0].owner===before;data.hexList[0].owner=before;
    return{data,detached};
@@ -48,6 +50,25 @@ const server=H.createStaticServer();
   assert(results.loaded.money===4321&&results.loaded.mp===9876&&results.loaded.aiMoney===12345&&results.loaded.aiMp===56789);
   assert.equal(await page.locator('#editorEconomyCash').inputValue(),'4321');
   assert.equal(await page.locator('#editorEconomyMp').inputValue(),'9876');
+  assert.equal(await page.locator('#editorEconomyLumber').inputValue(),'900',"the editor shows the map's starting lumber");
+  assert.deepEqual(await page.evaluate(()=>gameData.startLumberByOwner),{1:900,2:250},"each side's starting lumber survives import");
+  const econEvt=results.loaded.mission.events.find(e=>e.id==='econ'),raidEvt=results.loaded.mission.events.find(e=>e.id==='raid');
+  assert.deepEqual([econEvt.trigger,econEvt.grant,raidEvt.trigger,raidEvt.grant],[{type:'sites_built',count:2},{owner:2,money:500,manpower:0,lumber:75},{type:'convoys_captured',count:2},undefined],'economy triggers and supplies survive import');
+  // the two economy triggers and the supplies, in the mission runtime
+  results.econ=await page.evaluate(()=>{
+   const ev=id=>gameData.mission.events.find(e=>e.id===id),land=gameData.hexList.filter(h=>h.owner===1&&!isWaterHex(h)&&!h.cityId);
+   const keep={sites:gameData.resourceSites,ledger:gameData._battleLedger,ai:Object.assign({},gameData.aiMoneyByOwner),lumber:Object.assign({},gameData.lumberByOwner)};
+   try{
+    gameData.resourceSites=[{kind:'ore',q:land[0].q,r:land[0].r,built:1},{kind:'wood',q:land[1].q,r:land[1].r,built:0}];
+    const rt={convoysBaseline:1},o={};
+    o.oneBuilt=wodMissionTriggerMet(ev('econ'),rt);gameData.resourceSites[1].built=1;o.twoBuilt=wodMissionTriggerMet(ev('econ'),rt);
+    wodBattleLedger().byOwner[1]={convoysCaptured:2};o.oneTaken=wodMissionTriggerMet(ev('raid'),rt);
+    wodBattleLedger().byOwner[1].convoysCaptured=3;o.twoTaken=wodMissionTriggerMet(ev('raid'),rt);
+    gameData.lumberByOwner={2:10};gameData.aiMoneyByOwner={2:100};wodMissionGrantSupplies(ev('econ').grant);
+    o.money=gameData.aiMoneyByOwner[2];o.lumber=gameData.lumberByOwner[2];return o;
+   }finally{gameData.resourceSites=keep.sites;gameData._battleLedger=keep.ledger;gameData.aiMoneyByOwner=keep.ai;gameData.lumberByOwner=keep.lumber;}
+  });
+  assert.deepEqual(results.econ,{oneBuilt:false,twoBuilt:true,oneTaken:false,twoTaken:true,money:600,lumber:85},'the economy triggers fire at their counts and the supplies arrive');
   assert(results.loaded.mission.events[0].trigger.seconds===0&&results.loaded.mission.victoryMode==='annihilation'&&results.loaded.units.length===4&&!results.loaded.layers.cities&&!results.loaded.layers.territory);
   assert(results.loaded.mission.objective.type==='capture'&&results.loaded.mission.objective.cityIds[0]==='East','custom objectives survive editor import');
   assert(results.loaded.mission.battlefield.features[0].name==='Crossing river'&&await page.evaluate(()=>gameData.roads[0].points.length===3),'named landmarks and authored road bends survive import');
@@ -90,9 +111,10 @@ const server=H.createStaticServer();
   await importData(exported);
   results.play=await page.evaluate(async data=>{
    closeMapEditor();pauseMenuBackgroundBattle();gameState='PLAYING';WOD.loadMapData(data);gameData.alliances=[];gameData._launchingMission=true;gameData._selectedMissionEntry={id:'test-scenario'};await initGame();
-   gameState='PLAYING';setGameSpeed(0,true);const before={money:gameData.money,mp:gameData.manpower,victory:gameData.victoryMode,units:gameData.entities.length,era:gameData.gamePeriod};
+   gameState='PLAYING';setGameSpeed(0,true);const before={money:gameData.money,mp:gameData.manpower,lumber:[1,2].map(o=>Math.round(wodPlayerLumber(o))),victory:gameData.victoryMode,units:gameData.entities.length,era:gameData.gamePeriod};
    wodUpdateMissionEvents(0.01);return{...before,popup:!!gameData._missionRuntime?.popupOpen,fired:gameData._missionRuntime?.fired.has('intro')};
   },exported);assert(results.play.money===4321&&results.play.mp===9876&&results.play.victory==='annihilation'&&results.play.era==='ancient'&&results.play.popup&&results.play.fired,'scenario starts with authored economy, era, victory and a zero-second intro');
+  assert.deepEqual(results.play.lumber,[900,250],"each side starts with the map's lumber");
   fs.writeFileSync(path.join(OUT,'results.json'),JSON.stringify(results,null,2));console.log(JSON.stringify(results,null,2));assert.equal(errors.length,0,errors.join('\n'));
  }finally{fs.writeFileSync(path.join(OUT,'errors.json'),JSON.stringify(errors,null,2));await browser.close();server.close();}
 })().catch(e=>{console.error(e);server.close();process.exitCode=1;});

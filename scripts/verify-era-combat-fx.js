@@ -53,11 +53,11 @@ const OUT = H.outDir('era-combat-fx');
                 let pairs;
                 if(where === 'sea') {
                     if(!sea) return null;
-                    pairs = [['ship', 'ship', sea.x, sea.y, 70]];
+                    pairs = [['ship', 'ship', sea.x, sea.y, 46]];
                     view(sea.x, sea.y);
                 } else {
                     // (rows 95 apart: each unit's nearest enemy is the one across from it)
-                    pairs = [['light', 'light', land.x, land.y - 95, 44], ['heavy', 'light', land.x, land.y, 56], ['mountaineer', 'light', land.x, land.y + 95, 46]];
+                    pairs = [['light', 'light', land.x, land.y - 95, 44], ['heavy', 'light', land.x, land.y, 46], ['mountaineer', 'light', land.x, land.y + 95, 46]];
                     view(land.x, land.y);
                 }
                 window.__staged = [];
@@ -101,6 +101,9 @@ const OUT = H.outDir('era-combat-fx');
             land[era] = await page.evaluate(rows => {
                 const byUid = uid => gameData.entities.find(u => u.uid === uid);
                 const melee = { a: byUid(rows[0].a), b: byUid(rows[0].b) }, horse = byUid(rows[1].a), struck = byUid(rows[1].b);
+                // (the charged unit carries no weapon: an armed one always fires back, since every unit has the same range,
+                // and the knock-back shows only on a unit that is not fighting its attacker)
+                struck.damage = 0;
                 const seen = {}, out = { firstAt: {}, closest: Infinity, standing: 0, maxLunge: 0, horseLunge: 0, knocked: 0, volleys: 0, meetBoth: false };
                 const gap0 = Math.hypot(melee.a.x - melee.b.x, melee.a.y - melee.b.y);
                 const drawnGap = () => {

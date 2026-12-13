@@ -188,7 +188,7 @@ function wodAiSectorFightStats(owner, holdHex) {
 function wodAiUnitCombatPower(unit,terrain) {
     if(!unit||unit.hp<=0||unit.moraleBroken||unit.retreating)return 0;
     const h=terrain||wodCombatTerrainHex(unit),morale=.18+.82*Math.max(0,Math.min(1,(unit.morale??100)/100));
-    const dps=(unit.damage||0)/Math.max(.05,unit.attackCooldown||2)*morale*wodVeteranStatMult(unit);
+    const dps=(unit.damage||0)/Math.max(.05,unit.attackCooldown||2)*morale*wodUnitRankDamageMult(unit);
     const cover=getTerrainAttackModifier(unit,h)/Math.max(.3,getTerrainDefenseModifier(unit,h));
     const command=unit._intelMemory?(unit.command||1):wodAiKnownCommand(unit,unit._observerOwner??unit.owner);
     return Math.sqrt(Math.max(0,unit.hp)*dps*cover/400)*command*(unit._intelConfidence??1);
@@ -428,7 +428,7 @@ function wodAiDpsAgainst(attacker, defender, observer, terrain) {
     const morale = .18 + .82 * Math.max(0, Math.min(1, (attacker.morale ?? 100) / 100));
     return (attacker.damage || 0) * .95 * attack * getTerrainDefenseModifier(defender, to) * morale *
         // Command improves both each hit and firing rate; defender command improves toughness.
-        wodVeteranStatMult(attacker) * Math.pow(wodAiKnownCommand(attacker, observer),2) /
+        wodUnitRankDamageMult(attacker) * Math.pow(wodAiKnownCommand(attacker, observer),2) /
         (Math.max(.05, (attacker.attackCooldown || 2) * WOD_ATTACK_INTERVAL_MULT) * wodAiKnownCommand(defender, observer)) *
         wodAiKnownCover(defender, observer);
 }

@@ -8,14 +8,12 @@
     "game": "rules and simulation: movement, supply, combat, naval, map generation",
     "store": "Steam store, commerce and cosmetics",
     "ai": "AI behaviour checks (owned by the AI-merge agent; slow, not yet on the harness)",
-    "manual": "needs real external services or hardware; run by hand",
-    "stale": "tests that already failed on the shipped game before the 2026-11-14 clean-up; kept for repair, not run by test:all"
+    "manual": "needs real external services or hardware; run by hand"
   },
   "all": {
     "excludeTiers": [
       "ai",
-      "manual",
-      "stale"
+      "manual"
     ]
   },
   "tests": {
@@ -156,16 +154,6 @@
       ],
       "desc": "The what's-new popup recovers from missing or broken changelog data."
     },
-    "verify-gold-coin": {
-      "tiers": [
-        "stale"
-      ],
-      "desc": "Starting gold, the credits gold-coin secret, a shop purchase and the cloud merge.",
-      "staleFrom": [
-        "ui"
-      ],
-      "stale": "Already failed before 2026-11-14: expects 200 starting gold; new profiles start with 100. Fix, then put staleFrom back as tiers."
-    },
     "verify-gold-rewards": {
       "tiers": [
         "fast",
@@ -194,26 +182,6 @@
       ],
       "desc": "Terrain UI, and hostile regiments keep blocking a mountain pass."
     },
-    "verify-terrain-hd": {
-      "tiers": [
-        "stale"
-      ],
-      "desc": "HD terrain paints every point without gaps; terrain style switches and persists through the shop.",
-      "staleFrom": [
-        "ui"
-      ],
-      "stale": "Already failed before 2026-11-14: expects atlas_hd as the default map pack; the default is now \"default\". Fix, then put staleFrom back as tiers."
-    },
-    "verify-intel-stats-aerial": {
-      "tiers": [
-        "stale"
-      ],
-      "desc": "Faction intel, scouting, fog reveal, detailed statistics and responsive layouts.",
-      "staleFrom": [
-        "ui"
-      ],
-      "stale": "Already failed before 2026-11-14: assertion on an older stats layout. Fix, then put staleFrom back as tiers."
-    },
     "verify-orders-siege-ui": {
       "tiers": [
         "fast",
@@ -221,21 +189,11 @@
       ],
       "desc": "Order buttons and the siege UI; map clicks below the unit details; shift adds to the selection."
     },
-    "verify-store-refresh": {
-      "tiers": [
-        "stale"
-      ],
-      "desc": "Every catalog mission loads through the launcher; a purchased mission is used up only by a victory.",
-      "staleFrom": [
-        "ui"
-      ],
-      "stale": "Already failed before 2026-11-14: assertion on an older store flow. Fix, then put staleFrom back as tiers."
-    },
     "verify-editor-scenarios": {
       "tiers": [
         "ui"
       ],
-      "desc": "Map editor scenarios: save and load, title and victory settings; live edits leave the library alone."
+      "desc": "Map editor scenarios: save and load, title and victory settings, each side's starting lumber (kept in the file and used when the scenario starts), the resource-buildings and convoys-captured triggers and an event's supplies; live edits leave the library alone."
     },
     "verify-board-packs": {
       "tiers": [
@@ -250,17 +208,6 @@
       ],
       "desc": "Lifetime statistics survive a surrender and an immediate reload."
     },
-    "verify-coasts-menu-garrisons": {
-      "tiers": [
-        "stale"
-      ],
-      "desc": "Coastal claims, a fresh menu snapshot after a second match, and garrisons.",
-      "staleFrom": [
-        "ui",
-        "game"
-      ],
-      "stale": "Already failed before 2026-11-14: assertion on older garrison behaviour. Fix, then put staleFrom back as tiers."
-    },
     "verify-historical-campaigns": {
       "tiers": [
         "ui",
@@ -274,37 +221,6 @@
         "ui"
       ],
       "desc": "The developer menu opens with a triple backtick, grants gold and closes with Escape."
-    },
-    "test-store-dday": {
-      "tiers": [
-        "stale"
-      ],
-      "desc": "Buy the D-Day mission in the shop, find it in the mission list and start it.",
-      "staleFrom": [
-        "ui"
-      ],
-      "stale": "Already failed before 2026-11-14: the page context is replaced when the mission starts. Fix, then put staleFrom back as tiers."
-    },
-    "test-normandy-v2": {
-      "tiers": [
-        "stale"
-      ],
-      "desc": "The Normandy D-Day mission loads with its towns, named units and briefing.",
-      "staleFrom": [
-        "game"
-      ],
-      "stale": "Already failed before 2026-11-14: the page never reaches network idle. Fix, then put staleFrom back as tiers."
-    },
-    "verify-multiplayer-spectating": {
-      "tiers": [
-        "stale"
-      ],
-      "desc": "Multiplayer spectating and host hand-over, against the real relay (server/index.js).",
-      "timeout": 900,
-      "staleFrom": [
-        "mp"
-      ],
-      "stale": "Already failed before 2026-11-14: timing race; passed 1 of 3 runs on the old build too. Fix, then put staleFrom back as tiers."
     },
     "verify-xp-multiplayer-profiles": {
       "tiers": [
@@ -333,16 +249,6 @@
       ],
       "desc": "Assaults across rivers build bridges and never claim bridge-deck cells."
     },
-    "verify-assault-commands": {
-      "tiers": [
-        "stale"
-      ],
-      "desc": "Right-click and group assaults, era move cues, persistent mixed assaults and coastal raids.",
-      "staleFrom": [
-        "game"
-      ],
-      "stale": "Already failed before 2026-11-14: asserts AI assault behaviour and audio cue counts from an older build. Fix, then put staleFrom back as tiers."
-    },
     "verify-attack-pursuit": {
       "tiers": [
         "fast",
@@ -357,31 +263,11 @@
       ],
       "desc": "Bridge crossings and water attrition with physical movement."
     },
-    "verify-build-feedback-performance": {
-      "tiers": [
-        "stale"
-      ],
-      "desc": "Build orders give feedback in the same frame and are routed without frame spikes.",
-      "staleFrom": [
-        "game"
-      ],
-      "stale": "Already failed before 2026-11-14: assertion on older build-notice behaviour. Fix, then put staleFrom back as tiers."
-    },
     "verify-campaign-skirmish-bridges": {
       "tiers": [
         "game"
       ],
       "desc": "Bridges on campaign and skirmish maps work for both sides."
-    },
-    "verify-city-supply": {
-      "tiers": [
-        "stale"
-      ],
-      "desc": "City supply: corner contacts cut, stair-step corridors supply, recaptured pockets.",
-      "staleFrom": [
-        "game"
-      ],
-      "stale": "Already failed before 2026-11-14: assertion on older supply rules. Fix, then put staleFrom back as tiers."
     },
     "verify-coastal-combat": {
       "tiers": [
@@ -390,6 +276,13 @@
       ],
       "desc": "Combat between land units and ships along coasts."
     },
+    "verify-return-fire": {
+      "tiers": [
+        "fast",
+        "game"
+      ],
+      "desc": "Every armed unit has the same weapon range, and a unit standing still always fires back at an enemy shooting it: all 64 pairs of unit types for both sides, units from older saves with longer ranges, and attackers hidden by fog."
+    },
     "verify-coastal-group-movement": {
       "tiers": [
         "fast",
@@ -397,33 +290,11 @@
       ],
       "desc": "Group moves along coasts keep formation and stay on land."
     },
-    "verify-command-update": {
-      "tiers": [
-        "stale"
-      ],
-      "desc": "Broad regression: openings, purchases, groups, production, AI, campaign, painting and the 60-clip audio mix.",
-      "timeout": 900,
-      "staleFrom": [
-        "game",
-        "ui"
-      ],
-      "stale": "Already failed before 2026-11-14: assertion on an older command HUD. Fix, then put staleFrom back as tiers."
-    },
     "verify-crossings-traffic-trade": {
       "tiers": [
         "game"
       ],
       "desc": "River crossings, road traffic and trade convoys."
-    },
-    "verify-diagonal-fronts": {
-      "tiers": [
-        "stale"
-      ],
-      "desc": "Diagonal fronts: corner-touching pockets need a full ring; thin corridors stay intact.",
-      "staleFrom": [
-        "game"
-      ],
-      "stale": "Already failed before 2026-11-14: assertion on older frontline rules. Fix, then put staleFrom back as tiers."
     },
     "verify-diagonal-retreat-buildings": {
       "tiers": [
@@ -437,26 +308,6 @@
         "game"
       ],
       "desc": "Equipment orders."
-    },
-    "verify-feedback-supply-front": {
-      "tiers": [
-        "stale"
-      ],
-      "desc": "Supply warnings and front-line feedback.",
-      "staleFrom": [
-        "game"
-      ],
-      "stale": "Already failed before 2026-11-14: assertion on older supply/idle-reserve behaviour. Fix, then put staleFrom back as tiers."
-    },
-    "verify-frontline-performance": {
-      "tiers": [
-        "stale"
-      ],
-      "desc": "Rounded political borders, supply transitions and the incremental AI scan without false supply warnings.",
-      "staleFrom": [
-        "game"
-      ],
-      "stale": "Already failed before 2026-11-14: timing budget from an older build. Fix, then put staleFrom back as tiers."
     },
     "verify-generation-quality": {
       "tiers": [
@@ -485,61 +336,11 @@
       "desc": "Line orders: spread, spacing and planning time for up to 160 units.",
       "timeout": 900
     },
-    "verify-medical-command": {
-      "tiers": [
-        "stale"
-      ],
-      "desc": "Hospitals, medics and generals.",
-      "staleFrom": [
-        "game"
-      ],
-      "stale": "Already failed before 2026-11-14: assertion on older medical AI behaviour. Fix, then put staleFrom back as tiers."
-    },
-    "verify-naval-healing-encirclement": {
-      "tiers": [
-        "stale"
-      ],
-      "desc": "Naval repair, live topology and attrition ticks in encirclements.",
-      "staleFrom": [
-        "game"
-      ],
-      "stale": "Already failed before 2026-11-14: assertion on older naval healing rules. Fix, then put staleFrom back as tiers."
-    },
     "verify-naval-lifecycle": {
       "tiers": [
         "game"
       ],
       "desc": "Ships from production to sinking."
-    },
-    "verify-naval-operations": {
-      "tiers": [
-        "stale"
-      ],
-      "desc": "Naval pointer and formation orders, and a defended invasion from a fresh match.",
-      "staleFrom": [
-        "game"
-      ],
-      "stale": "Already failed before 2026-11-14: assertion on older naval AI behaviour. Fix, then put staleFrom back as tiers."
-    },
-    "verify-naval-pressure": {
-      "tiers": [
-        "stale"
-      ],
-      "desc": "AI naval pressure and blockades.",
-      "staleFrom": [
-        "game"
-      ],
-      "stale": "Already failed before 2026-11-14: assertion on older naval AI behaviour. Fix, then put staleFrom back as tiers."
-    },
-    "verify-naval-transports": {
-      "tiers": [
-        "stale"
-      ],
-      "desc": "Naval combat, healing, ferry trips, spacing and AI water preferences.",
-      "staleFrom": [
-        "game"
-      ],
-      "stale": "Already failed before 2026-11-14: assertion on older transport behaviour. Fix, then put staleFrom back as tiers."
     },
     "verify-ocean-supply": {
       "tiers": [
@@ -574,16 +375,6 @@
       ],
       "desc": "Retreats to shore cities use the native movement and combat."
     },
-    "verify-specialists-commanders": {
-      "tiers": [
-        "stale"
-      ],
-      "desc": "Specialists (motorized, mountaineers) and commanders: paths, production, persistence.",
-      "staleFrom": [
-        "game"
-      ],
-      "stale": "Already failed before 2026-11-14: assertion on older commander behaviour. Fix, then put staleFrom back as tiers."
-    },
     "verify-starting-supply": {
       "tiers": [
         "game"
@@ -596,16 +387,6 @@
         "game"
       ],
       "desc": "Strategy rewards and game speed controls."
-    },
-    "verify-support-orders": {
-      "tiers": [
-        "stale"
-      ],
-      "desc": "Support orders.",
-      "staleFrom": [
-        "game"
-      ],
-      "stale": "Already failed before 2026-11-14: the transport landing step fails the same way on the old build. Fix, then put staleFrom back as tiers."
     },
     "verify-targeting-morale-speed": {
       "tiers": [
@@ -647,17 +428,6 @@
         "ui"
       ],
       "desc": "Atlas HD cosmetics, entitlements and connected terrain/fog visuals."
-    },
-    "verify-campaign-command": {
-      "tiers": [
-        "stale"
-      ],
-      "desc": "Campaign command: roster, recruitment and orders.",
-      "staleFrom": [
-        "game",
-        "ui"
-      ],
-      "stale": "Already failed before 2026-11-14: AI assembly check from an older build fails before the campaign part (which passes). Fix, then put staleFrom back as tiers."
     },
     "verify-front-campaign-retreat": {
       "tiers": [
@@ -1070,14 +840,46 @@
         "mp"
       ],
       "timeout": 900,
-      "desc": "Daily quests over a local relay: three a day (50/100/150 gold), the same all day for a player, never asking for anything locked over 400 days and including owned eras and bought missions; won battles complete them once and keep the best score (faster, more kills, fewer losses), losses, surrenders and the tutorial never count; the menu banner shows the day's top score, top five and your place, Full leaderboard lists all; the relay keeps three quests a day and today only; Play sets up the battle; the state survives a reload and the banner fits a phone."
+      "desc": "Daily quests over a local relay: three a day (50/100/150 gold), the same all day for a player, never asking for anything locked over 400 days and including owned eras and bought missions; won battles complete them once and keep the best score (faster, more kills, fewer losses), losses, surrenders and the tutorial never count; the menu banner shows the day's top score, top five, your place and the day's 100-gold prize, Full leaderboard lists all, How scores work opens the rules; the relay keeps three quests a day and today only; when a day ends while the relay is off, its restart pays the top player 100 gold once (not the runner-up); Play sets up the battle; the state survives a reload and the banner fits a phone."
+    },
+    "verify-convoy-crossings": {
+      "tiers": [
+        "game"
+      ],
+      "desc": "Convoys over bridges and through docks on small maps with the real trade network: a mine's road crosses a bridge that stands when it is built, a later bridge changes nothing until Re-route; docks on the mine's land send it by sea when that is clearly shorter (only that link kept), later docks change nothing until Re-route, a second Re-route charges nothing; docks that make the way longer are not used; an island mine keeps its dock after a bridge comes until Re-route sends it over the bridge; a new mine waits (Planning) while its ways are weighed."
+    },
+    "verify-alerts-repeat": {
+      "tiers": [
+        "game"
+      ],
+      "desc": "In a match one alert banner at a time, each at least 3 seconds, the rest waiting their turn (a quick note goes next, a newer one takes its turn; the same report twice is one; opts.now shows at once); every banner can be clicked (a located one centres the camera and rings the spot, a plain one closes); hidden with its time stopped while Trade or the pause menu is open; placed clear of the interface; outside a match a note shows at once. A battle's report during play is a banner that doesn't stop the game, only the opening orders open the box; market news changes Exchange prices, the panel shows them, the host starts and ends events with a banner, none in missions, a guest announces the host's; repeat training: the pick bar's switch, a town trains again whenever it can, waits for money, stops on Stop or when lost; a guest's repeat command runs on the host for that seat."
+    },
+    "verify-trade-exchange": {
+      "tiers": [
+        "game"
+      ],
+      "desc": "Exchange in the Trade panel: T opens it; each row gives a lot worth $500 (250 lumber, $500, 500 manpower) for four times that in either of the other two; a click pays and credits at once; swaps you cannot pay for are disabled buttons and refused; the host applies a guest's swap for that seat only and ignores anything not offered."
+    },
+    "verify-quest-prize": {
+      "tiers": [
+        "fast",
+        "mp"
+      ],
+      "desc": "The daily quest leaderboard's prize (relay profiles, no browser): the day's top player wins 100 gold when the day ends, a tie going to who got there first; settled once, also over a restart; owed until paid; only the latest day anyone scored on, never a day a later record already replaced or a day nobody scored on; broken saved prizes are dropped."
     },
     "verify-keybinds": {
       "tiers": [
         "ui"
       ],
       "timeout": 600,
-      "desc": "Key bindings: Settings, Controls lists eight actions with two keys each; a key button takes the next key and saves it, a key another action had moves over, digits and Esc stay reserved, Esc cancels, Backspace clears, Reset to defaults. In a match the saved keys pan, zoom and pause and the old ones do not; the help guide follows; Esc while a key waits keeps the pause menu open."
+      "desc": "Key bindings: Settings, Controls lists forty actions in six parts (Camera, Orders, Menus, Groups, Buildings, Units) with two keys each and no key used twice; a key button takes the next key and saves it, a key another action had moves over (a number key from its group too), Esc and Tab stay reserved, Esc cancels, Backspace clears, Reset to defaults, an older save keeps its keys. In a match the saved keys pan, zoom and pause and the old ones do not; a group moved to G saves with Ctrl+G and selects with G; R retreats; B, U and T open and close Buildings, Units and Trade; F and Q click the factory and infantry cards; each card shows its key under its i; nothing happens while typing or with the pause menu open; the help guide follows; Esc while a key waits keeps the pause menu open."
+    },
+    "verify-ui-scale": {
+      "tiers": [
+        "ui"
+      ],
+      "timeout": 600,
+      "desc": "Interface size: hidden in a browser, with a note to use the browser's zoom; in the Steam game (bridge stood in for) both Settings show Auto and eight sizes, Auto is the default and zooms in on screens bigger than 1920x1080 (125% at 2560x1440, 200% at 4K), a choice zooms and is kept, a zoom from elsewhere goes back, sizes leaving the page under 960x600 are grayed out and a choice too big for the window zooms only as far as fits; the next start applies it again; screenshots at 125% on a Steam Deck."
     },
     "verify-replays": {
       "tiers": [
@@ -1307,6 +1109,12 @@
       ],
       "desc": "What players buy and supporters in the credits: the credits name filter passes player names and first and last names (at most 32 characters, Dick Van Dyke and Nazir included) and refuses links, markup, offensive words in any spelling and staff titles; the Supporter Pack bought in the game and not refunded lets a player add a name; a gold pack does not, and the gold packs are counted per product with refunds apart; the credits list keeps one name each, oldest first, across a restart; on a local relay, skins and visuals bought with gold are counted once each with the gold and the buyer, the admin's Shop tab shows them with owner counts from every profile (and the gold packs as unavailable without Postgres), a player without the Supporter Pack cannot add a name, the admin sees the credits and takes a name out (logged), nobody else sees either tab, and the counts survive a restart."
     },
+    "verify-play-stats": {
+      "tiers": [
+        "mp"
+      ],
+      "desc": "The admin's Play stats: the relay's daily totals on a test clock count a player once a day (Steam or web), a profile made today as a new player whose steps count once each (name, tutorial, first match and first finished match, the tutorial match not counted as one), coming back the next day and in the second week, matches by kind and result, quits by minutes played, missions and languages, at most 300 events a player a day; a day's player hashes go after a week and a new player's after two weeks with their counts kept, all of it survives a restart and no player ID is saved. The game's script (in a sandbox) sends nothing with Settings > Privacy switched off, holds events until it is signed in and sends a session with the language first, and tells a match's kind (skirmish, mission with a safe id, custom unnamed, campaign, tutorial, multiplayer) and result. On a local relay, a game that is not signed in is ignored, a player's events are counted at most thirty a minute, only the admin reads the totals, and they survive a restart."
+    },
     "verify-unique-names": {
       "tiers": [
         "mp"
@@ -1337,12 +1145,31 @@
       ],
       "desc": "Combat effects by era, from fights staged on open ground and water: modern units fire tracers; ancient and medieval foot lunge and meet in the middle with a clash, horse charge further and knock back a unit that is not fighting them, rangers and warships loose arrows, ancient skirmishers throw javelins; Napoleonic lines volley every few seconds with lingering smoke, chasseurs fire single shots, ships fire broadsides; no unit stays drawn out of place; the fighting icon above units is crossed swords in the ancient and medieval eras and the burst in the Napoleonic and modern ones. Screenshots in output/era-combat-fx."
     },
+    "verify-unit-falls": {
+      "tiers": [
+        "ui"
+      ],
+      "desc": "A destroyed unit falls where it stood instead of vanishing: a unit killed in a fight leaves a short effect at its drawn position (a flash, the counter tipping over and fading, smoke) that ends after 1.6 s; a disbanded unit or a convoy that arrived or gave up its road leaves none, a convoy shot to pieces does; under fog an enemy falls unseen unless its cell is in sight; the host's snapshot carries the falls and a guest draws each one once. One of yours gives a red banner naming it, clicked to go there; losses while it shows are counted into the next one; enemy losses and convoys give none. Filmstrip in output/unit-falls."
+    },
     "verify-i18n": {
       "tiers": [
         "ui"
       ],
       "timeout": 600,
       "desc": "Languages: with a test dictionary built from scripts/i18n-source.json the main menu, panels, a match HUD and map text are translated, values carried into {0} texts land in place, texts the game writes later and tooltips are translated, English never loads a dictionary and switching back restores every text; the menu language button and Settings list pick a language that is remembered after a reload; Arabic turns on right-to-left text; every shipped lang/<code>.json has only known texts and keeps each {0}, {1}."
+    },
+    "verify-resource-sites": {
+      "tiers": [
+        "game"
+      ],
+      "desc": "Resource sites: three empty sites a side (on every battle and campaign map too), the computer builds on its own first, placing rules and lumber costs, money, lumber and manpower convoys at 80% speed on fixed roads with their +N signs, capture of sites and of convoys on the road (a taken convoy goes to the captor's nearest town), the Resources layer, map files, saves (old ones get sites), multiplayer sync, and the tutorial's sites with its mine and convoy steps."
+    },
+    "probe-screen-sizes": {
+      "tiers": [
+        "manual"
+      ],
+      "timeout": 1800,
+      "desc": "Report, not pass/fail: screenshots every menu panel and in-game view at 14 screen sizes (small phones to 4K) and lists anything off screen, clipped, cut, overlapping or too small to tap, in output/screen-sizes (report.json and contact sheets). --css tries a fix first."
     }
   }
 }

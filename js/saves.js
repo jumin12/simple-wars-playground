@@ -52,7 +52,7 @@ function wodIdbKvGet(key) {
     });
 }
 function wodIdbKvPut(key, val) {
-    if(!window.indexedDB) return Promise.reject(new Error('indexedDB unavailable'));
+    if(!window.indexedDB) return Promise.reject(new Error('Browser storage unavailable'));
     return wodOpenSavedMapsIdb().then(function(db) {
         return new Promise(function(resolve, reject) {
             let tx = db.transaction(WOD_IDB_STORE, 'readwrite');
@@ -136,10 +136,10 @@ function wodRefreshBrowserSaveStatus() {
         localStorage.removeItem('__wod_quota_probe__');
     } catch (e) { storageOk = false; }
     let slotHint = window.indexedDB
-        ? ' Named backup slots use extra browser storage (very large capacity).'
-        : ' Named slots need a modern browser with IndexedDB.';
+        ? ' Named backup slots use extra browser storage, which has plenty of room.'
+        : ' Named slots need a newer browser.';
     status.textContent = storageOk
-        ? 'Auto-save is on in localStorage for this site.' + slotHint
+        ? 'Auto-save is on for this browser.' + slotHint
         : 'Browser storage is blocked or full. Export a backup below.' + slotHint;
 }
 function wodRefreshBrowserSaveList() {
@@ -227,7 +227,7 @@ function wodStripThumbsForPersist(arr) {
 function wodOpenSavedMapsIdb() {
     return new Promise((resolve, reject) => {
         if(!window.indexedDB) {
-            reject(new Error('indexedDB unavailable'));
+            reject(new Error('Browser storage unavailable'));
             return;
         }
         let req = indexedDB.open(WOD_IDB_NAME, WOD_IDB_VERSION);
@@ -237,7 +237,7 @@ function wodOpenSavedMapsIdb() {
                 db.createObjectStore(WOD_IDB_STORE);
         };
         req.onsuccess = function() { resolve(req.result); };
-        req.onerror = function() { reject(req.error || new Error('indexedDB open failed')); };
+        req.onerror = function() { reject(req.error || new Error('Could not open browser storage')); };
     });
 }
 function wodIdbGetSavedMapsList() {
@@ -678,7 +678,7 @@ function wodSaveMapToLibraryWithName(name, custom) {
     let thumb = custom.thumb !== undefined && custom.thumb !== null ? custom.thumb : wodMapDataToThumbnailDataUrl(mapDataRaw, 280, 168);
     let mapData = wodCloneMapDataForStorage(mapDataRaw);
     if(!mapData) {
-        alert('Could not serialize this map for storage. Try saving again after reloading the page.');
+        alert('Could not save this map. Reload the page and try again.');
         return null;
     }
     let list = wodGetSavedMapsList();
@@ -703,7 +703,7 @@ function wodOverwriteSavedMapById(id, custom) {
     let thumb = custom.thumb !== undefined && custom.thumb !== null ? custom.thumb : wodMapDataToThumbnailDataUrl(mapDataRaw, 280, 168);
     let mapData = wodCloneMapDataForStorage(mapDataRaw);
     if(!mapData) {
-        alert('Could not serialize this map for storage. Try saving again after reloading the page.');
+        alert('Could not save this map. Reload the page and try again.');
         return null;
     }
     let prev = list[i];
@@ -749,6 +749,8 @@ function wodApplyMapExportToSetup(mapData) {
         gameData.entities = mapData.entities || [];
         gameData.entities.forEach(wodNormalizeNavalStats);
         gameData.hospitals = (mapData.hospitals || []).map(h => ({...h}));
+        gameData.resourceSites = wodResourceSitesFromMapData(mapData);
+        gameData._resourceSitesAuthored = gameData.resourceSites.length > 0;
         gameData.forts = (mapData.forts || []).map(f => Object.assign({}, f));
         gameData.bridges = (mapData.bridges || []).map(b => wodNormalizeBridgeRecord(b)).filter(Boolean);
         for(let br of gameData.bridges) wodSyncBridgeWorldCoords(br);
@@ -972,7 +974,7 @@ function wodPromptSaveMapToLibrary() {
             if(tryOpenEditorSave()) return;
             window.wodShowNameInputDialog({
                 title: 'Save map to library',
-                hint: 'Stored in this browser (IndexedDB — much larger than old localStorage limits). For backups, export maps as JSON from the setup panel.',
+                hint: 'Stored in this browser. For backups, export maps as JSON from the setup panel.',
                 defaultValue: 'My map ' + new Date().toLocaleDateString(),
                 confirmLabel: 'Save',
                 maxLength: 96

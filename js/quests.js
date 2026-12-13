@@ -6,9 +6,11 @@
 // can turn up. The same player gets the same three quests on every device that day (the pick is seeded by player id and
 // date), and they stay fixed for the day once made. A quest is done by winning a match that meets it (a surrender or a
 // quit is no win; the tutorial does not count). Each won match that meets a quest scores from its end-of-battle numbers:
-// faster, more enemy regiments destroyed and fewer lost score higher (wodQuestScore). A quest keeps its best score of the
+// faster, more enemy units destroyed and fewer lost score higher (wodQuestScore). A quest keeps its best score of the
 // day, and a player's day total, the sum of the three, goes to the relay's daily leaderboard (server/index.js
-// 'quest_score' / 'quest_board'), shown on the left of the main menu.
+// 'quest_score' / 'quest_board'), shown on the left of the main menu. The day's top player wins 100 gold; under the
+// quests the banner also lists the week (Monday to Sunday, UTC): each day's winner, and last week's champion (the
+// player on top on the most days, who wins another 100 gold) shown all week until the next Monday.
 
 const WOD_QUEST_GOLD = [50, 100, 150];
 // (whole sentences, so every language can translate them; js/i18n.js)
@@ -48,6 +50,7 @@ function wodQuestContext() {
 
 // The quests. Each: key (one of a kind a day), tier 1-3, ok(ctx): can this player do it, make(rng, ctx): its details,
 // text(q), modes (which matches count), test(q, r): does won match r meet it; need/progress for "do several" quests.
+// ("units", not "regiments", since 2026-12-08: built, kills and losses count every unit, ships and supply wagons too)
 const WOD_QUEST_TEMPLATES = [
     // ---- tier 1: 50 gold
     { key: 'normal', tier: 1, ok: () => true, make: () => ({ difficulty: 'normal' }),
@@ -57,7 +60,7 @@ const WOD_QUEST_TEMPLATES = [
     { key: 'towns', tier: 1, ok: () => true, make: rng => ({ n: 2 + Math.floor(rng() * 3) }),
         text: q => 'Capture ' + q.n + ' towns in one battle and win it', modes: 'any', test: (q, r) => r.towns >= q.n, setup: () => ({}) },
     { key: 'recruit', tier: 1, ok: () => true, make: rng => ({ n: 6 + Math.floor(rng() * 5) }),
-        text: q => 'Recruit ' + q.n + ' regiments in one battle and win it', modes: 'any', test: (q, r) => r.built >= q.n, setup: () => ({}) },
+        text: q => 'Recruit ' + q.n + ' units in one battle and win it', modes: 'any', test: (q, r) => r.built >= q.n, setup: () => ({}) },
     { key: 'era', tier: 1, ok: ctx => ctx.eras.length > 0, make: (rng, ctx) => ({ era: wodQuestPick(rng, ctx.eras) }),
         text: q => 'Win a battle in the ' + wodPeriodLabel(q.era).replace(' (NATO)', '') + ' era', modes: 'any', test: (q, r) => r.period === q.era, setup: q => ({ era: q.era }) },
     // ---- tier 2: 100 gold
@@ -70,7 +73,7 @@ const WOD_QUEST_TEMPLATES = [
     { key: 'campaign', tier: 2, ok: () => true, make: () => ({}),
         text: () => 'Win a battle in the campaign', modes: ['campaign'], test: () => true, setup: () => ({ campaign: true }) },
     { key: 'kills', tier: 2, ok: () => true, make: rng => ({ n: 12 + 4 * Math.floor(rng() * 3) }),
-        text: q => 'Destroy ' + q.n + ' enemy regiments in one battle and win it', modes: 'any', test: (q, r) => r.kills >= q.n, setup: () => ({}) },
+        text: q => 'Destroy ' + q.n + ' enemy units in one battle and win it', modes: 'any', test: (q, r) => r.kills >= q.n, setup: () => ({}) },
     { key: 'annihilation', tier: 2, ok: () => true, make: () => ({}),
         text: () => 'Win a battle by annihilation (every enemy unit destroyed)', modes: ['skirmish', 'multiplayer'], test: (q, r) => r.victoryMode === 'annihilation', setup: () => ({ victory: 'annihilation' }) },
     // ---- tier 3: 150 gold
@@ -79,7 +82,7 @@ const WOD_QUEST_TEMPLATES = [
     { key: 'fast', tier: 3, ok: () => true, make: rng => ({ minutes: 10 + 2 * Math.floor(rng() * 3) }),
         text: q => 'Win a battle in under ' + q.minutes + ' minutes', modes: 'any', test: (q, r) => r.seconds < q.minutes * 60, setup: () => ({ size: '40', ai: 1 }) },
     { key: 'few_losses', tier: 3, ok: () => true, make: rng => ({ n: 2 + Math.floor(rng() * 3) }),
-        text: q => 'Win a battle losing no more than ' + q.n + ' regiments', modes: 'any', test: (q, r) => r.losses <= q.n, setup: () => ({}) },
+        text: q => 'Win a battle losing no more than ' + q.n + ' units', modes: 'any', test: (q, r) => r.losses <= q.n, setup: () => ({}) },
     { key: 'every_diff', tier: 3, ok: () => true, make: () => ({ set: ['easy', 'normal', 'hard'] }), need: q => q.set.length,
         text: q => q.set.join() === 'easy,normal,hard' ? 'Win against the AI on Easy, Normal and Hard today'
             : 'Win against the AI on ' + q.set.map(d => WOD_QUEST_DIFFICULTY[d]).join(', ').replace(/, ([^,]*)$/, ' and $1') + ' today', modes: WOD_QUEST_MODES_AI,
@@ -136,13 +139,28 @@ function wodNormalizeDailyQuests(s) {
         progress: map(s.progress, v => Array.isArray(v) ? v.filter(x => typeof x === 'string').slice(0, 8) : []), sent: map(s.sent, v => Math.max(0, Math.floor(Number(v) || 0))) };
 }
 
-/** A match's score: 1,000 for the win, +50 for each enemy regiment destroyed, -30 for each of ours lost, and +40 for each
- *  minute under thirty it took. Never below zero. */
+/** A match's score: 1,000 for the win, +50 for each enemy unit destroyed (ships and supply wagons too: the ledger's
+ *  unitsDestroyed), -30 for each of ours lost, and +40 for each minute under thirty it took (time played, so a pause
+ *  doesn't count: ledger.activeSeconds). Never below zero. */
 function wodQuestScore(r) {
     const minutes = Math.max(0, Number(r.seconds) || 0) / 60;
     return Math.max(0, Math.round(1000 + 50 * (r.kills | 0) - 30 * (r.losses | 0) + 40 * Math.max(0, 30 - minutes)));
 }
-const WOD_QUEST_SCORE_HELP = 'Score for a won battle: 1,000, plus 50 for each enemy regiment destroyed, minus 30 for each of yours lost, plus 40 for each minute under 30 the battle took. Each quest keeps its best score today; your day\'s score is the three added up.';
+/** How scores work, one sentence a line (2026-12-08: it used to say "regiment" though every enemy unit counts, and it
+ *  showed as a toast gone in three seconds). The last line is the day's prize (server/profiles.js settleQuestDays). */
+const WOD_QUEST_SCORE_RULES = [
+    'You score only by winning a battle that one of today\'s quests asks for.',
+    'A win is worth 1,000 points.',
+    'Each enemy unit you destroy adds 50.',
+    'Each unit you lose takes away 30.',
+    'Each minute under 30 minutes adds 40. Time spent paused does not count.',
+    'A score never drops below 0.',
+    'Each quest keeps your best score of the day. Your score for the day is your quest scores added together.',
+    'When the day ends, the player at the top of the leaderboard wins 100 gold. If two players tie, the one who got there first wins.',
+    'Each week runs from Monday to Sunday. When it ends, the player who was on top on the most days wins another 100 gold. If two players tie, the one with the higher scores on those days wins.'
+];
+const WOD_QUEST_PRIZE_TEXT = 'The top player when the day ends wins 100 gold.';
+const WOD_QUEST_WEEK_PRIZE_TEXT = 'Most days on top by Sunday wins 100 gold.';
 
 /** The match just ended, in the terms quests ask about. */
 function wodQuestMatchResult(outcome, reason) {
@@ -192,7 +210,7 @@ function wodQuestsOnMatchEnd(outcome, reason) {
 
 // ---------- the relay: scores up, the day's leaderboard down ----------
 
-const wodQuestBoard = { day: '', top: [], count: 0, me: null, at: 0, full: false };
+const wodQuestBoard = { day: '', top: [], count: 0, me: null, week: null, at: 0, full: false };
 function wodQuestsApi() { return typeof WodMultiplayer !== 'undefined' && WodMultiplayer.api && WodMultiplayer.api.socketOpen && WodMultiplayer.api.quests && WodMultiplayer.api.registered ? WodMultiplayer : null; }
 /** Sends each quest's best score the relay hasn't had yet. */
 function wodQuestsSendScores() {
@@ -235,14 +253,42 @@ function wodQuestsRender() {
     }).join('');
     const online = !!wodQuestsApi(), b = wodQuestBoard, top = b.day === wodQuestDay() ? b.top : [];
     const myTotal = s ? s.quests.reduce((n, q) => n + (s.best[q.id] || 0), 0) : 0;
-    board.innerHTML = '<h3>Today\'s leaderboard</h3>' +
+    board.innerHTML = (online && b.day === wodQuestDay() ? wodQuestsWeekHtml(b.week) : '') + '<h3>Today\'s leaderboard</h3><p class="wod-quests-prize">' + WOD_QUEST_PRIZE_TEXT + '</p>' +
         (!online ? '<p class="wod-quests-note">Connect to the internet to see how others score today.</p>' :
             top.length ? '<p class="wod-quests-top"><span>Top score</span><strong>' + top[0].total.toLocaleString('en-US') + '</strong><span class="wod-quests-top-name">' + wodQuestEsc(top[0].name) + '</span></p>' +
                 '<ol class="wod-quests-rows">' + top.slice(0, 5).map(r => '<li' + (r.me ? ' class="me"' : '') + '><span class="rank">' + r.rank + '</span><span class="name">' + wodQuestEsc(r.name) + '</span><span class="score">' + r.total.toLocaleString('en-US') + '</span></li>').join('') + '</ol>'
             : '<p class="wod-quests-note">No scores yet today. Complete a quest to set the first.</p>') +
         '<p class="wod-quests-me">' + (b.me ? 'You: #' + b.me.rank + ' of ' + b.count + ' · ' + b.me.total.toLocaleString('en-US') : 'Your score today: ' + myTotal.toLocaleString('en-US')) + '</p>' +
         '<div class="wod-quests-actions">' + (online ? '<button type="button" class="wod-quests-all" data-quest-board>Full leaderboard</button>' : '') +
-        '<button type="button" class="wod-quests-help" title="' + wodQuestEsc(WOD_QUEST_SCORE_HELP) + '" aria-label="How scores work" data-quest-help>How scores work</button></div>';
+        '<button type="button" class="wod-quests-help" data-quest-help>How scores work</button></div>';
+}
+
+/** A day's short weekday name in the game's language (Mon, lun., 月…). */
+function wodQuestWeekday(day) {
+    try { return new Intl.DateTimeFormat(typeof wodI18n !== 'undefined' && wodI18n.lang || 'en', { weekday: 'short', timeZone: 'UTC' }).format(new Date(day + 'T00:00:00Z')); }
+    catch(_) { return day.slice(5); }
+}
+/** The week on the banner (from the relay's quest_board): last week's champion, kept all week, then who won each day
+ *  so far and who leads the week. */
+function wodQuestsWeekHtml(w) {
+    if(!w || !Array.isArray(w.days) || w.days.length !== 7) return '';
+    const c = w.champion, today = wodQuestDay(), lead = w.leader;
+    let html = '';
+    if(c && c.name) html += '<div class="wod-quests-champ" role="status"><span class="wod-quests-champ-icon" aria-hidden="true">🏆</span><p>' + (c.me
+        ? '<strong>Congratulations, you are last week\'s champion!</strong> <span>' + (c.wins === 1 ? 'You had the top score on 1 day and won 100 gold.' : 'You had the top score on ' + c.wins + ' days and won 100 gold.') + '</span>'
+        : '<strong>Congratulations to ' + wodQuestEsc(c.name) + '!</strong> <span>' + (c.wins === 1 ? 'Last week\'s champion, with the top score on 1 day. They won 100 gold.' : 'Last week\'s champion, with the top score on ' + c.wins + ' days. They won 100 gold.') + '</span>') +
+        '</p></div>';
+    html += '<div class="wod-quests-week-head"><h3>This week</h3>' + (lead && lead.name ? '<span class="wod-quests-week-lead">' + (lead.me
+        ? (lead.wins === 1 ? 'You lead with 1 day' : 'You lead with ' + lead.wins + ' days')
+        : (lead.wins === 1 ? wodQuestEsc(lead.name) + ' leads with 1 day' : wodQuestEsc(lead.name) + ' leads with ' + lead.wins + ' days')) + '</span>' : '') + '</div>' +
+        '<p class="wod-quests-prize wod-quests-week-prize">' + WOD_QUEST_WEEK_PRIZE_TEXT + '</p><ol class="wod-quests-week">' + w.days.map(d => {
+            const when = d.day === today ? 'today' : d.day < today ? 'done' : 'later';
+            const who = '<span class="who">' + (d.name ? '<span class="name" data-no-i18n>' + wodQuestEsc(d.name) + '</span>' + (d.live ? '<span class="wod-quests-week-now">so far</span>' : '')
+                : when === 'today' ? '<span class="name none">No scores yet</span>' : '<span class="name none" data-no-i18n>' + (when === 'done' ? '—' : '') + '</span>') + '</span>';
+            return '<li class="' + when + (d.me ? ' me' : '') + '"><span class="day" data-no-i18n>' + wodQuestEsc(wodQuestWeekday(d.day)) + '</span>' + who +
+                '<span class="score" data-no-i18n>' + (d.name && d.total ? d.total.toLocaleString('en-US') : '') + '</span></li>';
+        }).join('') + '</ol>';
+    return html;
 }
 
 /** Play: opens what the quest needs, set up for it where that helps. */
@@ -267,31 +313,41 @@ async function wodQuestGo(id) {
     }
 }
 
-function wodQuestsShowBoardDialog() {
-    let dlg = document.getElementById('wodQuestBoardDlg');
+/** A popup over the main menu (the changelog's look): the full leaderboard, or how scores work. */
+function wodQuestsDialog(id, titleId, title) {
+    let dlg = document.getElementById(id);
     if(!dlg) {
         dlg = document.createElement('div');
-        dlg.id = 'wodQuestBoardDlg';
-        dlg.className = 'wod-changelog-popup';
-        dlg.setAttribute('role', 'dialog'); dlg.setAttribute('aria-modal', 'true'); dlg.setAttribute('aria-labelledby', 'wodQuestBoardTitle');
-        dlg.innerHTML = '<div class="wod-changelog-popup-backdrop" data-quest-close></div><div class="wod-changelog-popup-card"><div class="wod-changelog-popup-head"><h2 id="wodQuestBoardTitle">Today\'s leaderboard</h2>' +
+        dlg.id = id;
+        dlg.className = 'wod-changelog-popup wod-quest-dlg';
+        dlg.setAttribute('role', 'dialog'); dlg.setAttribute('aria-modal', 'true'); dlg.setAttribute('aria-labelledby', titleId);
+        dlg.innerHTML = '<div class="wod-changelog-popup-backdrop" data-quest-close></div><div class="wod-changelog-popup-card"><div class="wod-changelog-popup-head"><h2 id="' + titleId + '">' + title + '</h2>' +
             '<button type="button" class="wod-changelog-close" data-quest-close>Close</button></div><div class="wod-changelog-popup-body wod-quest-board-full"></div></div>';
         document.getElementById('mainMenu').appendChild(dlg);
         dlg.addEventListener('click', ev => { if(ev.target.closest('[data-quest-close]')) dlg.classList.add('hidden'); });
     }
     dlg.classList.remove('hidden');
+    return dlg;
+}
+const wodQuestRulesHtml = () => '<ul class="wod-quests-rules">' + WOD_QUEST_SCORE_RULES.map((t, i) => '<li' + (i >= WOD_QUEST_SCORE_RULES.length - 2 ? ' class="prize"' : '') + '>' + wodQuestEsc(t) + '</li>').join('') + '</ul>';
+function wodQuestsShowBoardDialog() {
+    wodQuestsDialog('wodQuestBoardDlg', 'wodQuestBoardTitle', 'Today\'s leaderboard');
     wodQuestBoard.full = true;
     wodQuestsRenderBoardDialog();
     wodQuestsRequestBoard(true);
+}
+function wodQuestsShowHelpDialog() {
+    wodQuestsDialog('wodQuestHelpDlg', 'wodQuestHelpTitle', 'How scores work').querySelector('.wod-quest-board-full').innerHTML = wodQuestRulesHtml();
 }
 function wodQuestsRenderBoardDialog() {
     const body = document.querySelector('#wodQuestBoardDlg .wod-quest-board-full');
     if(!body) return;
     const b = wodQuestBoard;
-    body.innerHTML = '<p class="wod-quests-note">' + wodQuestEsc(WOD_QUEST_SCORE_HELP) + '</p>' +
+    body.innerHTML = '<p class="wod-quests-prize">' + WOD_QUEST_PRIZE_TEXT + '</p>' +
         (b.top.length ? '<ol class="wod-quests-rows wod-quests-rows--full">' + b.top.map(r => '<li' + (r.me ? ' class="me"' : '') + '><span class="rank">' + r.rank + '</span><span class="name">' + wodQuestEsc(r.name) + '</span><span class="score">' + r.total.toLocaleString('en-US') + '</span></li>').join('') + '</ol>'
             : '<p class="wod-quests-note">No scores yet today.</p>') +
-        (b.me ? '<p class="wod-quests-me">You: #' + b.me.rank + ' of ' + b.count + ' · ' + b.me.total.toLocaleString('en-US') + '</p>' : '');
+        (b.me ? '<p class="wod-quests-me">You: #' + b.me.rank + ' of ' + b.count + ' · ' + b.me.total.toLocaleString('en-US') + '</p>' : '') +
+        '<h3 class="wod-quests-rules-head">How scores work</h3>' + wodQuestRulesHtml();
 }
 
 (function wodQuestsWire() {
@@ -301,9 +357,22 @@ function wodQuestsRenderBoardDialog() {
         const go = ev.target.closest('[data-quest-go]');
         if(go) { void wodQuestGo(go.dataset.questGo); return; }
         if(ev.target.closest('[data-quest-board]')) { wodQuestsShowBoardDialog(); return; }
-        if(ev.target.closest('[data-quest-help]')) showNotification(WOD_QUEST_SCORE_HELP);
+        if(ev.target.closest('[data-quest-help]')) wodQuestsShowHelpDialog();
     });
 })();
+// The day's prize (server/index.js payQuestPrizes): a Steam player's gold is already in their Steam wallet (the relay sends
+// it), anyone else's is added here.
+window.addEventListener('wod-mp-QuestPrize', ev => {
+    const d = ev.detail || {}, gold = Math.max(0, d.gold | 0), count = Math.max(1, d.count | 0);
+    if(!gold) return;
+    if((d.wallet || d.profile) && typeof wodCmApplyWallet === 'function') wodCmApplyWallet(d);
+    else wodGrantGold(gold);
+    if(d.week) showNotification(count === 1 ? 'You were the daily quest champion of the week. You won ' + gold + ' gold.'
+        : 'You were the daily quest champion of ' + count + ' weeks. You won ' + gold + ' gold.', 'success');
+    else showNotification(count === 1 ? 'You finished a day at the top of the daily quest leaderboard. You won ' + gold + ' gold.'
+        : 'You finished ' + count + ' days at the top of the daily quest leaderboard. You won ' + gold + ' gold.', 'success');
+    wodQuestsRequestBoard();
+});
 window.addEventListener('wod-mp-QuestBoard', ev => {
     const d = ev.detail || {};
     // (the relay's record of which quests this player finished today: one finished on another device is done here too,
@@ -315,7 +384,7 @@ window.addEventListener('wod-mp-QuestBoard', ev => {
         if((sc | 0) > (s.best[id] || 0)) s.best[id] = sc | 0;
         if((sc | 0) > (s.sent[id] || 0)) s.sent[id] = sc | 0;
     }
-    Object.assign(wodQuestBoard, { day: String(d.day || ''), top: Array.isArray(d.top) ? d.top : [], count: d.count | 0, me: d.me || null, at: Date.now() });
+    Object.assign(wodQuestBoard, { day: String(d.day || ''), top: Array.isArray(d.top) ? d.top : [], count: d.count | 0, me: d.me || null, week: d.week || null, at: Date.now() });
     wodQuestsRender();
     if(document.getElementById('wodQuestBoardDlg') && !document.getElementById('wodQuestBoardDlg').classList.contains('hidden')) wodQuestsRenderBoardDialog();
 });

@@ -172,3 +172,11 @@ body.wod-replaying #wodSpectatorBar, body.wod-replaying #wodMpChatDock, body.wod
 .credits-supporter-list { list-style: none; margin: 6px 0 4px; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 14px; justify-content: center; }
 .credits-supporter-list li { color: #f4c84a; font-weight: 700; font-size: 15px; }
 .credits-supporters .wod-editor-btn { margin-top: 8px; }
+/* ---- Screen sizes (v17.8): player names you can tap are big enough to hit on a touch screen, and wrap on a phone ---- */
+@media (hover: none) and (pointer: coarse) {
+    .wod-profile-link { min-height: 28px; }
+    div.wod-profile-namelink { min-height: 26px; }
+}
+@media (max-width: 600px) {
+    .wod-profile-player, .wod-profile-link { white-space: normal; max-width: 160px; overflow-wrap: anywhere; text-align: left; }
+}

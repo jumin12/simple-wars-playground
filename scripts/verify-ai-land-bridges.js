@@ -7,6 +7,7 @@
 //    is no frontline cell to look across from) and builds the bridge within 45 s (it waits 25 s after the opening farm, as for any building);
 //  - with landBridges=0 it does not (the economy only looked with four regiments' price to spare, ten units in the field
 //    and nothing put by for anything else).
+// (2,000 lumber each: the granary and the bridge cost 400 and 480 since lumber prices doubled on 2026-12-09)
 const H=require('./lib/harness');
 const assert=require('assert/strict');
 const server=H.createStaticServer({});
@@ -23,7 +24,7 @@ try{
    gameData._wodPfVer=(gameData._wodPfVer||0)+1;gameData.landGeometryRevision=(gameData.landGeometryRevision||0)+1;wodRebuildBridgeHexIndex();gameData._matchReadyForEndChecks=false;
    const unit=(q,r,o)=>{const p=h(q,r),u=createUnitAt('light',p.x,p.y,o,{startSpawn:true});u.x=u._drawX=p.x;u.y=u._drawY=p.y;u.isGeneral=false;return u;};
    unit(-11,1,2);for(let i=0;i<8;i++)unit(-2-(i%2),-4+i,2);for(let i=0;i<3;i++)unit(10,-1+i,1);
-   gameData.aiManpowerByOwner={2:0};gameData.aiMoneyByOwner={2:5300};gameData._aiEconomyPlans[2]={lastBuilding:-90,lastFort:-90,savingFor:'factory'};
+   gameData.aiManpowerByOwner={2:0};gameData.aiMoneyByOwner={2:5300};gameData.lumberByOwner={1:2000,2:2000};gameData._aiEconomyPlans[2]={lastBuilding:-90,lastFort:-90,savingFor:'factory'};
    const found=wodAiPrudentBridge(2);
    for(let i=0;i<45*20;i++){gameData.unitSpatialGrid=buildUnitSpatialGrid();wodBeginSimPfBudget(gameData.entities.length);update(.05);wodDrainAiMoveQueue();}
    const jobs=gameData.constructionJobs.filter(j=>j.owner===2&&j.mode==='bridge').length,built=(gameData.bridges||[]).filter(b=>b.owner===2).length;

@@ -340,7 +340,7 @@ function wodStripEntityForNet(u) {
         _wodAttackOrder:u._wodAttackOrder?{uid:u._wodAttackOrder.uid,lastSeen:u._wodAttackOrder.lastSeen}:null,_wodAttackApproaching:!!u._wodAttackApproaching,
         manpower: u.manpower, maxManpower: u.maxManpower, tanks: u.tanks, maxTanks: u.maxTanks,
         xp: u.xp || 0, kills: u.kills || 0, losses: u.losses || 0, veteran: !!u.veteran,
-        convoySeaRoute: !!u.convoySeaRoute, tradeValue: u.tradeValue, convoyFromKey:u.convoyFromKey||null,convoyToKey:u.convoyToKey||null,convoyDock:u.convoyDock||null,shake: u.shake || 0,
+        convoySeaRoute: !!u.convoySeaRoute, tradeValue: u.tradeValue, convoyCargo: u.convoyCargo || undefined, convoyFromKey:u.convoyFromKey||null,convoyToKey:u.convoyToKey||null,convoyDock:u.convoyDock||null,shake: u.shake || 0,
         combatTargetUid:u.combatTargetUid||null, spawnFx: u.spawnFx || 0, activeCombatVisual: u.activeCombatVisual || 0, encircledFlash: u.encircledFlash || 0,
         healingFlash: u.healingFlash || 0, waterFlash: u.waterFlash || 0, waterExposureSeconds:u.waterExposureSeconds||0,supplyPendingSeconds:u.supplyPendingSeconds||0,outOfSupplySeconds:u.outOfSupplySeconds||0,attritionLosses:u.attritionLosses||0,attritionTankLosses:u.attritionTankLosses||0,attritionHpLost:u.attritionHpLost||0, unpaidFlash: u.unpaidFlash || 0,
         target: tgt, orderTarget: ot, path: pth, fullMarchWaypoints: fmw, marchWpCursor: u.marchWpCursor || 0, _wodKeepLandFormation:!!u._wodKeepLandFormation, _wodShoreExitRouting:!!u._wodShoreExitRouting, _wodRiskRetreat:!!u._wodRiskRetreat
@@ -418,7 +418,7 @@ function wodMpEnsureDefaultMatchLayers(reset=false) {
     if(!gameData.layers) gameData.layers = {};
     let defaults = {
         terrain: true, diplomacy: true, territory: false, cities: false,
-        cityNames: true, structures: true, units: true
+        cityNames: true, structures: true, resources: true, units: true
     };
     for(let k of Object.keys(defaults)) {
         if(reset || gameData.layers[k] === undefined) gameData.layers[k] = defaults[k];
@@ -487,6 +487,8 @@ function wodMpBuildInitPayload() {
         factionColors: factionColors.slice(),
         roads: (gameData.roads || []).map(r => ({ fq: r.from.q, fr: r.from.r, tq: r.to.q, tr: r.to.r,...wodRoadRouteFields(r) })),
         hospitals: (gameData.hospitals || []).map(h => ({...h})),
+        resourceSites: (gameData.resourceSites || []).map(s => ({ id: s.id, kind: s.kind, q: s.q, r: s.r, x: s.x, y: s.y, built: s.built | 0, cd: Math.round((s.cd || 0) * 10) / 10 })),
+        lumberByOwner: Object.assign({}, gameData.lumberByOwner || {}),
         forts: (gameData.forts || []).map(f => ({ id: f.id, owner: f.owner, q: f.q, r: f.r, x: f.x, y: f.y })),
         bridges: (gameData.bridges || []).map(wodStripBridgeForNet).filter(Boolean),
         mapGenSeed: (gameData._mapGenSeed >>> 0) || 0,
@@ -607,7 +609,7 @@ function wodMpTryPaintLobbyPreviewCanvas(meta) {
 }
 async function wodMpApplyMatchStartPayload(p, opts) {
     opts = opts || {};
-    if(!p || !p.hexList || !p.hexList.length) throw new Error('Match start payload has no map');
+    if(!p || !p.hexList || !p.hexList.length) throw new Error('The host sent no map');
     const stale=()=>opts.gen!=null&&opts.gen!==_wodMpLoadGen;
     gameData._mpLoadingMatch=true;
     try {
@@ -623,6 +625,8 @@ async function wodMpApplyMatchStartPayload(p, opts) {
         return from && to ? { from, to,...wodRoadRouteFields(ro) } : null;
     }).filter(Boolean);
     gameData.hospitals = (p.hospitals || []).map(h => ({...h}));
+    gameData.resourceSites = (p.resourceSites || []).map(s => ({...s}));
+    if(p.lumberByOwner) gameData.lumberByOwner = Object.assign({}, p.lumberByOwner);
     gameData.forts = (p.forts || []).map(f => {
         let o = Object.assign({}, f);
         let he = wodHexAt(o.q,o.r);
@@ -685,7 +689,7 @@ async function wodMpPrepareHostLaunchPayload(meta) {
         if(!wodMpCommittedIsCurrentForMeta(meta)) {
             wodMpAbortLobbyPreviewJobs();
             let ok = await wodMpHostSyncCommittedPreviewForLaunch(meta);
-            if(!ok) throw new Error('Could not build launch map for current lobby seats');
+            if(!ok) throw new Error('Could not build a map for these seats');
         }
     }
     wodClearLiveMapForNewMatch();
@@ -697,7 +701,7 @@ async function wodMpPrepareHostLaunchPayload(meta) {
     let snap = wodMpMatchPayloadSourceSnap(meta);
     if(snap) {
         if(!wodMpInstallMatchMapFromSnapshot(snap, { bakeNow: false }))
-            throw new Error('Failed to install committed lobby map');
+            throw new Error('Could not load the lobby map');
         wodMpWireLaunchFromCommittedMap(meta, expected);
         wodMpEnsureMatchStartingUnits(expected);
     } else {
@@ -709,6 +713,10 @@ async function wodMpPrepareHostLaunchPayload(meta) {
     wodMpNormalizeHexListTerrainColors(gameData.hexList);
     wodMpRebuildHexesFromList(gameData.hexList);
     wodNormalizeStartingCityEconomy();
+    // a new match: every site empty and every side's lumber stock set afresh, as a single-player launch does (the lobby
+    // left a preview's lumber here, a second or two of income and no starting stock, so nobody could build at first)
+    wodResetResourceSitesForMatch();
+    wodEnsureResourceSites();
     wodCaptureTerrainPoliticsBase();
     return wodMpBuildInitPayload();
 }
@@ -1147,7 +1155,14 @@ function wodMpApplySnapPayload(s) {
         }
     }
     for(const e of s.structureDestructions||[])wodEmitStructureDestruction(e.structure,e.kind,e.eventId,e.life);
+    wodApplyUnitFalls(s.unitFalls);
     if(Array.isArray(s.hospitals))gameData.hospitals=s.hospitals.map(h=>({...h}));
+    if(Array.isArray(s.resourceSites))wodMpApplyResourceSites(s.resourceSites);
+    if(s.lumberByOwner)gameData.lumberByOwner=Object.assign({},s.lumberByOwner);
+    if(Array.isArray(s.convoyRoads))wodMpApplyConvoyRoads(s.convoyRoads);
+    if(s.trade)wodMpApplyTrade(s.trade);
+    if(s.tradeMin)wodMpApplyTradeMinute(s.tradeMin);
+    if(Array.isArray(s.repeatTrain))gameData.repeatTrain=s.repeatTrain.slice(0,400).filter(r=>r&&typeof r.key==='string'&&r.key.length<60&&Number.isFinite(r.owner)&&WOD_REPEAT_TYPES.includes(r.mode)).map(r=>({key:r.key,owner:r.owner,mode:r.mode}));
     if(Array.isArray(s.forts)) {
         gameData.forts = s.forts.map(f => Object.assign({}, f));
         for(let ft of gameData.forts) {
@@ -1393,8 +1408,15 @@ function wodMpHostEmitSnapshot() {
         entities: gameData.entities.filter(e => e.hp > 0).map(e => wodNetPackEntity(wodStripEntityForNet(e))),
         hexOwners: owners || undefined,
         structureDestructions:(gameData._combatFx||[]).filter(f=>f.kind==='structure').map(f=>({eventId:f.eventId,kind:f.structureKind,structure:f.structure,life:f.life})),
+        unitFalls:(gameData._combatFx||[]).filter(f=>f.kind==='fall'&&f.unit).map(wodUnitFallForNet),
         cities: gameData.cities.map(c => ({ q: c.q, r: c.r, owner: c.owner, hasFactory: !!c.hasFactory, hasHarbor: !!c.hasHarbor, hasFarm: !!c.hasFarm, hp: c.hp })),
         hospitals: (gameData.hospitals || []).map(h => ({...h})),
+        resourceSites: (gameData.resourceSites || []).map(s => ({ id: s.id, kind: s.kind, q: s.q, r: s.r, x: s.x, y: s.y, built: s.built | 0, cd: Math.round((s.cd || 0) * 10) / 10 })),
+        lumberByOwner: Object.assign({}, gameData.lumberByOwner || {}),
+        convoyRoads: wodMpConvoyRoadsForNet(net, netNow),
+        trade: wodMpTradeForNet(net, netNow),
+        tradeMin: wodMpTradeMinuteForNet(net, netNow),
+        repeatTrain: (gameData.repeatTrain || []).map(r => ({ key: r.key, owner: r.owner, mode: r.mode })),
         forts: (gameData.forts || []).map(f => ({ id: f.id, owner: f.owner, q: f.q, r: f.r, x: f.x, y: f.y })),
         bridges: (gameData.bridges || []).map(wodStripBridgeForNet).filter(Boolean),
         encircledKeys,
@@ -1718,8 +1740,8 @@ function wodMpBuildColorPickerHtml(slot, meta, maxH, currentHex, canEdit) {
     }
     let mine = (typeof WodMultiplayer !== 'undefined' && (WodMultiplayer.api.slot | 0) === slot);
     return '<div class="mp-gl-color-wrap" data-slot="' + slot + '">' +
-        '<button type="button" class="mp-gl-color-trigger mp-gl-swatch mp-gl-swatch--lg" data-slot="' + slot + '" style="background:' + wodMpEscapeHtml(wodShowColor(hex)) + '" title="' + (mine ? 'Choose your colour' : 'Choose this seat\'s colour') + '" aria-label="' + (mine ? 'Choose your colour' : 'Choose this seat\'s colour') + '" aria-haspopup="true"></button>' +
-        '<div class="mp-gl-color-menu" role="menu"><p class="mp-gl-color-menu-head">' + (mine ? 'Your colour' : 'Seat colour') + ' <span>Greyed out: already taken</span></p>' + menu + '</div></div>';
+        '<button type="button" class="mp-gl-color-trigger mp-gl-swatch mp-gl-swatch--lg" data-slot="' + slot + '" style="background:' + wodMpEscapeHtml(wodShowColor(hex)) + '" title="' + (mine ? 'Choose your color' : 'Choose this seat\'s color') + '" aria-label="' + (mine ? 'Choose your color' : 'Choose this seat\'s color') + '" aria-haspopup="true"></button>' +
+        '<div class="mp-gl-color-menu" role="menu"><p class="mp-gl-color-menu-head">' + (mine ? 'Your color' : 'Seat color') + ' <span>Grayed out: already taken</span></p>' + menu + '</div></div>';
 }
 function wodMpCloseLobbyColorMenus(exceptWrap) {
     let slotsEl = document.getElementById('mpGlSlots');
@@ -2643,7 +2665,7 @@ function wodMpRenderSeatCounters(which) {
     box.innerHTML = '<div class="mp-seatbar" aria-hidden="true">' + pips + '<span class="mp-seatbar-label">' + (c.humans + c.bots) + ' / ' + N + ' seats</span></div>' +
         '<div class="mp-seg-row"><span class="mp-seg-label">Players <small style="font-weight:400;opacity:.7">(with you)</small></span><div class="mp-seg" role="group" aria-label="Player seats">' +
         seg('h', c.humans, occupied, N, 1, N, 'players') + '</div></div>' +
-        '<div class="mp-seg-row"><span class="mp-seg-label">AI <span class="mp-seg-long">opponents</span></span><div class="mp-seg" role="group" aria-label="AI seats">' +
+        '<div class="mp-seg-row"><span class="mp-seg-label">AI opponents</span><div class="mp-seg" role="group" aria-label="AI seats">' +
         seg('b', c.bots, c.humans < 2 ? 1 : 0, N - c.humans, 0, N - 1, 'AI') + '</div></div>' +
         '<p class="mp-seg-note">' + note + '</p>';
     // (in the lobby only the host changes the seats: a guest's counters show them, every button off)
@@ -2967,6 +2989,8 @@ function wodMpDeepSnapshotMapState() {
         })),
         entities: (gameData.entities || []).map(u => Object.assign({}, u)),
         hospitals: (gameData.hospitals || []).map(h => ({...h})),
+        resourceSites: (gameData.resourceSites || []).map(s => ({...s})),
+        resourceSitesAuthored: !!gameData._resourceSitesAuthored,
         forts: (gameData.forts || []).map(f => Object.assign({}, f)),
         bridges: (gameData.bridges || []).map(b => JSON.parse(JSON.stringify(b))),
         mapRadius: gameData.mapRadius,
@@ -2999,6 +3023,7 @@ function wodMpApplyDeepMapSnapshot(snap) {
     }).filter(Boolean);
     gameData.entities = (snap.entities || []).map(u => Object.assign({}, u));
     gameData.hospitals = (snap.hospitals || []).map(h => ({...h}));
+    gameData.resourceSites = (snap.resourceSites || []).map(s => ({...s})); gameData._resourceSitesAuthored = !!snap.resourceSitesAuthored;
     gameData.forts = (snap.forts || []).map(f => Object.assign({}, f));
     gameData.bridges = (snap.bridges || []).map(b => wodNormalizeBridgeRecord(b)).filter(Boolean);
     for(let br of gameData.bridges) wodSyncBridgeWorldCoords(br);
@@ -3047,9 +3072,8 @@ function wodMpWireLaunchFromCommittedMap(meta, expected) {
     let ownersList = (expected && expected.length) ? expected.slice() : wodMpGetLobbyFactionSlotsFromMeta(meta);
     if(!ownersList.length) throw new Error('No active lobby factions');
     if(!ownersList.every(o => gameData.cities.some(c => c && c.owner === o)))
-        throw new Error('Lobby map is missing a capital for each active seat');
+        throw new Error('The lobby map needs a capital for every active seat');
     gameData._wodProcgenBorderFirstApplied = true;
-    gameData.tradeTimer = 0;
     let locO = (gameData.mp && gameData.mp.enabled) ? (gameData.mp.localSlot || 1) : 1;
     let startMoney = meta && meta.money != null
         ? (parseInt(meta.money, 10) || 10000)
@@ -3128,6 +3152,8 @@ function wodMpApplyLobbyPreviewSnapshot(p) {
     gameData.roads = [];
     gameData.forts = [];
     gameData.hospitals = [];
+    gameData.resourceSites = []; gameData._resourceSitesAuthored = false;
+    gameData.docks = []; gameData.tradeLinks = null;
     gameData.bridges = [];
     gameData.mapRadius = p.mapRadius;
     gameData.mapShape = p.mapShape;
@@ -3318,6 +3344,8 @@ function wodMpResetTransientMapState() {
     gameData._generalMap = null;
     gameData.forts = [];
     gameData.hospitals = [];
+    gameData.resourceSites = []; gameData._resourceSitesAuthored = false;
+    gameData.docks = []; gameData.tradeLinks = null;
     gameData.bridges = [];
     gameData._wodProcgenBorderFirstApplied = false;
 }
@@ -3341,7 +3369,7 @@ async function wodMpFinalizeLaunchMapFromLobby(meta) {
         }
         if(!wodMpCommittedIsCurrentForMeta(meta)) {
             let ok = await wodMpHostSyncCommittedPreviewForLaunch(meta);
-            if(!ok) throw new Error('Could not build launch map for current lobby seats');
+            if(!ok) throw new Error('Could not build a map for these seats');
         }
     }
     if(wodMpTryActivateCommittedLobbyMap(meta)) {
@@ -3452,6 +3480,8 @@ function wodRestoreTerrainPoliticsBase() {
     gameData._generalMap = null;
     gameData.forts = [];
     gameData.hospitals = [];
+    gameData.resourceSites = []; gameData._resourceSitesAuthored = false;
+    gameData.docks = []; gameData.tradeLinks = null;
     gameData.bridges = (gameData._wodTerrainPoliticsBridges || []).map(b => JSON.parse(JSON.stringify(b)));
     for(let br of gameData.bridges) wodSyncBridgeWorldCoords(br);
     wodRebuildBridgeHexIndex();
@@ -3993,7 +4023,7 @@ function wodMpRenderGameLobbyScreen() {
             }
             let myHex = pc[String(s)] || factionColors[s] || '#999999';
             // (an open seat has no colour until someone sits in it: the relay then gives them a free one)
-            let colorCell = kind === 'closed' || kind === 'open' ? '<span class="mp-gl-swatch mp-gl-swatch--lg" style="background:transparent;border-style:dashed" title="' + (kind === 'open' ? 'Colour chosen when a player joins' : 'Closed seat') + '"></span>' :
+            let colorCell = kind === 'closed' || kind === 'open' ? '<span class="mp-gl-swatch mp-gl-swatch--lg" style="background:transparent;border-style:dashed" title="' + (kind === 'open' ? 'Color chosen when a player joins' : 'Closed seat') + '"></span>' :
                 wodMpBuildColorPickerHtml(s, meta, WOD_MP_MAX_PLAYERS, myHex, api.isHost || (isOcc && mine));
             if(kind === 'open') myHex = '#6b7280';
             let typeCell = '';
@@ -4211,7 +4241,7 @@ function wodMpRenderLobbyList(lobbies) {
         else if(canWatch && l.watchable)
             joinPart = '<button type="button" class="build-btn mp-watch-btn" data-id="' + wodMpEscapeHtml(l.id) + '" data-locked="' + (l.locked ? '1' : '0') + '" title="Watch this match: you see the whole map and can\'t give orders or chat">Watch</button>';
         else if(canWatch && (l.players | 0) > 0)
-            joinPart = '<span style="font-size:12px;opacity:0.65">Watchers full</span>';
+            joinPart = '<span style="font-size:12px;opacity:0.65">No room for more watchers</span>';
         else
             joinPart = '<span style="font-size:12px;opacity:0.65">In progress</span>';
         let count = inProgress
@@ -4363,7 +4393,7 @@ function wodMpHandleWatchMatch(ev) {
         wodSyncSpectatorUi();
         wodFrameSpectatorBattle();
         if(gameData._spectator && !gameData._spectator.finished)
-            showNotification('Watching ' + (d.lobbyName || 'the match') + '. You see the whole map; Exit leaves at any time.');
+            showNotification('Watching ' + (d.lobbyName || 'the match') + '. You see the whole map. Press Exit to leave at any time.');
     })();
 }
 /** A watched match that could not load: back to the menu, saying why. */
@@ -4613,7 +4643,7 @@ function wodMpEnsureConnected() {
         })
         .catch((e) => {
             let m = e && e.message ? e.message : String(e);
-            if(st) st.textContent = 'Could not connect: ' + m + ' — check that the relay is running.';
+            if(st) st.textContent = 'Could not connect: ' + m + '. Check your connection and try again.';
         })
         .finally(() => { _wodMpConnecting = null; });
     return _wodMpConnecting;
@@ -4823,7 +4853,7 @@ function wodMpWireLobbyControls() {
                 WodMultiplayer.sendLobbyMeta(built);
             }
             wodMpPushLobbyProfile();
-            if(st) st.textContent = 'Lobby created — game lobby opened.';
+            if(st) st.textContent = 'Lobby created.';
             wodMpRenderLobbyList(WodMultiplayer.api.lobbies);
             if(WodMultiplayer.api && WodMultiplayer.api.isHost) {
                 requestAnimationFrame(() => wodMpRefreshLobbyMapPreview({ force: true }));
@@ -5051,7 +5081,7 @@ function wodMpWireLobbyControls() {
                 WodMultiplayer.hostSendMatchStart(launchPayload);
             } catch(err) {
                 console.error(err);
-                showNotification('Failed to send map to players (too large?)');
+                showNotification('Could not send the map to players. It may be too large.');
             }
             wodMpSaveSession();
             wodSyncDesktopLayersPanelExpanded();
@@ -5179,6 +5209,18 @@ function wodMpHostHandleRemoteCmd(ev) {
             attemptFortPlacementForOwner(hex, d.fromSlot, true);
             return;
         }
+        if(mode === 'dock') {
+            // A dock: the host checks the tile, the seat's land, money and lumber itself.
+            const hex = wodHexAt(d.cmd.hq, d.cmd.hr);
+            if(hex) wodQueueDockBuild(hex, d.fromSlot);
+            return;
+        }
+        if(wodIsSiteMode(mode)) {
+            // A mine, lumber camp or farm: the host checks the site, the seat's land, money and lumber itself.
+            const site = wodSiteAtHex(d.cmd.hq, d.cmd.hr);
+            if(site && !wodSitePlacementError(site, d.fromSlot, mode)) wodPlaceSiteBuilding(site, d.fromSlot);
+            return;
+        }
         if(mode === 'bridge') {
             // A client names the two bank cells. The host lays the span out itself, applies
             // every placement rule for that seat and charges for the cells it finds.
@@ -5191,10 +5233,22 @@ function wodMpHostHandleRemoteCmd(ev) {
             }
             return;
         }
-        let city = gameData.cities.find(c => c.q === d.cmd.cq && c.r === d.cmd.cr);
+        // (a town, or a dock for ships and marines)
+        let city = gameData.cities.find(c => c.q === d.cmd.cq && c.r === d.cmd.cr) || wodDockAtHex(d.cmd.cq, d.cmd.cr);
         if(!city || city.owner !== d.fromSlot) return;
         if(!cityEligibleForBuildPlacementForOwner(city, mode, d.fromSlot)) return;
         wodApplyBuildAtCityForOwner(city, mode, d.fromSlot);
+    } else if(d.cmd.kind === 'repeat') {
+        // Repeat training at a town or dock of that seat (js/production.js); mode null stops it.
+        const place = gameData.cities.find(c => c.q === d.cmd.cq && c.r === d.cmd.cr) || wodDockAtHex(d.cmd.cq, d.cmd.cr);
+        if(!place || place.owner !== d.fromSlot) return;
+        if(d.cmd.mode == null) { wodSetRepeatTraining(place, null, d.fromSlot); return; }
+        if(typeof d.cmd.mode !== 'string' || wodRepeatFitError(place, d.cmd.mode, d.fromSlot)) return;
+        wodSetRepeatTraining(place, d.cmd.mode, d.fromSlot);
+        if(cityEligibleForBuildPlacementForOwner(place, d.cmd.mode, d.fromSlot)) wodApplyBuildAtCityForOwner(place, d.cmd.mode, d.fromSlot);
+    } else if(d.cmd.kind === 'trade') {
+        // Trade links: the host checks every rule for that seat (js/trade.js).
+        wodMpHostTradeCmd(d.cmd, d.fromSlot);
     }
 }
 
@@ -5389,7 +5443,7 @@ function wodMpOnRejoinMatch(ev) {
         let syncMsg = document.querySelector('#wodMpSyncOverlay .wod-mp-sync-msg');
         if(syncMsg) syncMsg.textContent = 'Loading host map…';
         const observer=!!WodMultiplayer.api.spectating,saved=observer?wodReadSpectatorReport():null;
-        wodMatchLoadBegin(observer ? 'Joining as observer' : 'Rejoining battle', pl.mapSize || (window.wodMpRoomMeta || {}).mapSize);
+        wodMatchLoadBegin(observer ? 'Joining as a watcher' : 'Rejoining battle', pl.mapSize || (window.wodMpRoomMeta || {}).mapSize);
         await wodMatchLoadStep('mp-load', 2, 70, 'Loading the host’s map', 1.5);
         if(observer){gameData._restoringSpectator=true;gameData._lifetimeMatch={...(saved?.match||{}),mode:'multiplayer',finished:true,mpOutcomeRecorded:true,outcome:'defeat',reason:saved?.match?.reason||'eliminated',applied:{}};}
         try {

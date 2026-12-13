@@ -298,5 +298,7 @@ function wodEditorFactionStats(owner) {
         if(!u || u.hp <= 0 || u.owner !== owner || u.type === 'convoy') continue;
         troopManpower += u.manpower !== undefined ? u.manpower : Math.round((u.hp / Math.max(u.maxHp || 1, 1)) * 1000);
     }
-    return { income, manpowerIncome, expenses, territoryHexes, troopManpower };
+    const sitesAuthored = (gameData.resourceSites || []).length > 0;
+    const sites = sitesAuthored ? gameData.resourceSites.filter(s => wodSiteTileOwner(s) === owner).length : 0;
+    return { income, manpowerIncome, expenses, territoryHexes, troopManpower, sites, sitesAuthored };
 }

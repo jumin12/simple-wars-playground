@@ -60,8 +60,8 @@ function wodPeriodFlavor(period) {
             light: 'Infantry', marine: 'Marine regiment', heavy: 'Armor', ship: 'Naval vessel',
             convoyLand: 'Land trade convoy', convoySea: 'Sea trade convoy',
             trainLight: 'Train Infantry ($1000, 2k MP)', trainMarine: 'Train Marines ($1000, 2k MP)',
-            trainHeavy: 'Train Armor ($8k, 2k MP)', trainShip: 'Build Ship ($7.6k, 10k MP)',
-            factory: 'Factory', farm: 'Farm', harbor: 'Harbor', fort: 'Fort',
+            trainHeavy: 'Train Armor ($5.5k, 2k MP)', trainShip: 'Build Ship ($7k, 4k MP)',
+            factory: 'Factory', farm: 'Granary', harbor: 'Admiralty', fort: 'Fort',
             cityTown: 'Town', cityPort: 'Port City', cityIndustrial: 'Industrial City', cityPortIndustrial: 'Industrial Port City',
             unitLight: (n) => wodOrdinal(n) + ' Infantry Division',
             unitMarine: (n) => wodOrdinal(n) + ' Marine Regiment',
@@ -73,19 +73,19 @@ function wodPeriodFlavor(period) {
             heavyCount: 'Tanks', playerSummaryHeavy: 'Tanks', summaryHeavyDestroyed: 'Armor lost',
             statOwnInfantry: 'Infantry lost', statOwnMarine: 'Marines lost', statOwnHeavy: 'Tanks lost', statOwnShips: 'Ships lost',
             statEnemyInfantry: 'Infantry eliminated', statEnemyMarine: 'Marines eliminated', statEnemyHeavy: 'Tanks knocked out', statEnemyShips: 'Ships sunk',
-            statFactories: 'Factories built', statHarbors: 'Harbors built', statForts: 'Forts built',
+            statFactories: 'Factories built', statHarbors: 'Docks built', statForts: 'Forts built',
             statTrainLight: 'Infantry trained', statTrainMarine: 'Marines trained', statTrainHeavy: 'Tanks trained', statTrainShip: 'Ships trained',
             achHunter: 'Armor hunter', achHunterDesc: 'Knock out 200 enemy tanks (lifetime).',
             achIndustrial: 'Industrial base', achIndustrialDesc: 'Build 12 factories in towns you control.',
-            achAdmiralty: 'Admiralty works', achAdmiraltyDesc: 'Build 12 harbors in towns you control.',
+            achAdmiralty: 'Admiralty works', achAdmiraltyDesc: 'Build 12 docks.',
             helpHeavy: 'Armor', matrixHeavy: 'Armor'
         },
         napoleonic: {
             light: 'Musket line', marine: 'Naval infantry', heavy: 'Horse regiments', ship: 'Ship of the line',
             convoyLand: 'Wagon train', convoySea: 'Merchant convoy',
             trainLight: 'Form musket battalion ($1000, 2k MP)', trainMarine: 'Embark naval infantry ($1000, 2k MP)',
-            trainHeavy: 'Raise horse regiments ($8k, 2k MP)', trainShip: 'Commission ship of the line ($7.6k, 10k MP)',
-            factory: 'Foundry', farm: 'Granary', harbor: 'Naval yard', fort: 'Redoubt',
+            trainHeavy: 'Raise horse regiments ($5.5k, 2k MP)', trainShip: 'Commission ship of the line ($7k, 4k MP)',
+            factory: 'Foundry', farm: 'Granary', harbor: 'Admiralty', fort: 'Redoubt',
             cityTown: 'Commune', cityPort: 'Port commune', cityIndustrial: 'Arsenal town', cityPortIndustrial: 'Grand arsenal port',
             unitLight: (n) => n + 'e Bataillon de ligne',
             unitMarine: (n) => n + 'e Infanterie de marine',
@@ -97,19 +97,19 @@ function wodPeriodFlavor(period) {
             heavyCount: 'Horses', playerSummaryHeavy: 'Horses', summaryHeavyDestroyed: 'Horses lost',
             statOwnInfantry: 'Line infantry lost', statOwnMarine: 'Naval infantry lost', statOwnHeavy: 'Horses lost', statOwnShips: 'Ships lost',
             statEnemyInfantry: 'Line infantry broken', statEnemyMarine: 'Naval infantry broken', statEnemyHeavy: 'Horse regiments routed', statEnemyShips: 'Men-of-war sunk',
-            statFactories: 'Foundries built', statHarbors: 'Naval yards built', statForts: 'Redoubts built',
+            statFactories: 'Foundries built', statHarbors: 'Docks built', statForts: 'Redoubts built',
             statTrainLight: 'Musket lines formed', statTrainMarine: 'Naval infantry raised', statTrainHeavy: 'Horse regiments raised', statTrainShip: 'Ships commissioned',
             achHunter: 'Cavalry breaker', achHunterDesc: 'Rout 200 enemy horse regiments (lifetime).',
             achIndustrial: 'Arsenal master', achIndustrialDesc: 'Build 12 foundries in towns you control.',
-            achAdmiralty: 'Grand admiral', achAdmiraltyDesc: 'Build 12 naval yards in towns you control.',
+            achAdmiralty: 'Grand admiral', achAdmiraltyDesc: 'Build 12 docks.',
             helpHeavy: 'Horse regiments', matrixHeavy: 'Cavalry'
         },
         ancient: {
             light: 'Hoplites', marine: 'Marines (oarsmen)', heavy: 'Chariots', ship: 'Trireme',
             convoyLand: 'Supply caravan', convoySea: 'Grain convoy',
             trainLight: 'Levy hoplites ($1000, 2k MP)', trainMarine: 'Embark marines ($1000, 2k MP)',
-            trainHeavy: 'Field chariots ($8k, 2k MP)', trainShip: 'Launch trireme ($7.6k, 10k MP)',
-            factory: 'Workshop', farm: 'Grain fields', harbor: 'Emporion', fort: 'Palisade',
+            trainHeavy: 'Field chariots ($5.5k, 2k MP)', trainShip: 'Launch trireme ($7k, 4k MP)',
+            factory: 'Workshop', farm: 'Granary', harbor: 'Admiralty', fort: 'Palisade',
             cityTown: 'Polis', cityPort: 'Emporion', cityIndustrial: 'Workshop polis', cityPortIndustrial: 'Great emporion',
             unitLight: (n) => wodOrdinal(n) + ' Hoplite Lochos',
             unitMarine: (n) => wodOrdinal(n) + ' Epibatai',
@@ -121,19 +121,19 @@ function wodPeriodFlavor(period) {
             heavyCount: 'Chariots', playerSummaryHeavy: 'Chariots', summaryHeavyDestroyed: 'Chariots lost',
             statOwnInfantry: 'Hoplites lost', statOwnMarine: 'Marines lost', statOwnHeavy: 'Chariots lost', statOwnShips: 'Triremes lost',
             statEnemyInfantry: 'Hoplites shattered', statEnemyMarine: 'Marines shattered', statEnemyHeavy: 'Chariots destroyed', statEnemyShips: 'Triremes sunk',
-            statFactories: 'Workshops built', statHarbors: 'Emporia built', statForts: 'Palisades built',
+            statFactories: 'Workshops built', statHarbors: 'Docks built', statForts: 'Palisades built',
             statTrainLight: 'Hoplites levied', statTrainMarine: 'Marines embarked', statTrainHeavy: 'Chariots fielded', statTrainShip: 'Triremes launched',
             achHunter: 'Chariot slayer', achHunterDesc: 'Destroy 200 enemy chariots (lifetime).',
             achIndustrial: 'Master artisan', achIndustrialDesc: 'Build 12 workshops in towns you control.',
-            achAdmiralty: 'Lord of the waves', achAdmiraltyDesc: 'Build 12 emporia in towns you control.',
+            achAdmiralty: 'Lord of the waves', achAdmiraltyDesc: 'Build 12 docks.',
             helpHeavy: 'Chariots', matrixHeavy: 'Chariots'
         },
         medieval: {
             light: 'Men-at-arms', marine: 'Sea raiders', heavy: 'Knights', ship: 'War galley',
             convoyLand: 'Pack train', convoySea: 'Hanse convoy',
             trainLight: 'Raise men-at-arms ($1000, 2k MP)', trainMarine: 'Embark sea raiders ($1000, 2k MP)',
-            trainHeavy: 'Muster knights ($8k, 2k MP)', trainShip: 'Build war galley ($7.6k, 10k MP)',
-            factory: 'Smithy', farm: 'Manor fields', harbor: 'Quay', fort: 'Keep',
+            trainHeavy: 'Muster knights ($5.5k, 2k MP)', trainShip: 'Build war galley ($7k, 4k MP)',
+            factory: 'Smithy', farm: 'Granary', harbor: 'Admiralty', fort: 'Keep',
             cityTown: 'Bailiwick', cityPort: 'Port town', cityIndustrial: 'Castle town', cityPortIndustrial: 'Castle port',
             unitLight: (n) => wodOrdinal(n) + ' Company of Foot',
             unitMarine: (n) => wodOrdinal(n) + ' Sea Company',
@@ -145,11 +145,11 @@ function wodPeriodFlavor(period) {
             heavyCount: 'Knights', playerSummaryHeavy: 'Knights', summaryHeavyDestroyed: 'Knights lost',
             statOwnInfantry: 'Men-at-arms lost', statOwnMarine: 'Sea raiders lost', statOwnHeavy: 'Knights lost', statOwnShips: 'Galleys lost',
             statEnemyInfantry: 'Men-at-arms slain', statEnemyMarine: 'Sea raiders slain', statEnemyHeavy: 'Knights unhorsed', statEnemyShips: 'Galleys sunk',
-            statFactories: 'Smithies built', statHarbors: 'Quays built', statForts: 'Keeps built',
+            statFactories: 'Smithies built', statHarbors: 'Docks built', statForts: 'Keeps built',
             statTrainLight: 'Men-at-arms raised', statTrainMarine: 'Sea raiders raised', statTrainHeavy: 'Knights mustered', statTrainShip: 'Galleys built',
             achHunter: 'Knight breaker', achHunterDesc: 'Unhorse 200 enemy knights (lifetime).',
             achIndustrial: 'Royal smith', achIndustrialDesc: 'Build 12 smithies in towns you control.',
-            achAdmiralty: 'Hanse captain', achAdmiraltyDesc: 'Build 12 quays in towns you control.',
+            achAdmiralty: 'Hanse captain', achAdmiraltyDesc: 'Build 12 docks.',
             helpHeavy: 'Knights', matrixHeavy: 'Knights'
         }
     };
@@ -159,7 +159,7 @@ function wodCombinedStatsFlavor() {
     return {
         statOwnInfantry: 'Infantry lost', statOwnMarine: 'Marines lost', statOwnHeavy: 'Heavy units lost', statOwnShips: 'Ships lost',
         statEnemyInfantry: 'Infantry eliminated', statEnemyMarine: 'Marines eliminated', statEnemyHeavy: 'Heavy units destroyed', statEnemyShips: 'Ships sunk',
-        statFactories: 'Factories built', statHarbors: 'Harbors built', statForts: 'Forts built',
+        statFactories: 'Factories built', statHarbors: 'Docks built', statForts: 'Forts built',
         statTrainLight: 'Light troops trained', statTrainMarine: 'Marines trained', statTrainHeavy: 'Heavy units trained', statTrainShip: 'Ships trained'
     };
 }
@@ -231,9 +231,9 @@ function wodLockedPeriodLabel(id) {
 }
 /** What a player sees when a custom map is set in an era they have not unlocked: it plays (or is edited) in Modern. */
 function wodLockedEraNotice(id) {
-    if(id === 'napoleonic') return 'This map is set in the Napoleonic era, which you have not unlocked: it uses the Modern era. Unlock the Napoleonic era in the Shop to use it as made.';
-    if(id === 'medieval') return 'This map is set in the Medieval era, which you have not unlocked: it uses the Modern era. Unlock the Medieval era in the Shop to use it as made.';
-    if(id === 'ancient') return 'This map is set in the Ancient era, which you have not unlocked: it uses the Modern era. Unlock the Ancient era in the Shop to use it as made.';
+    if(id === 'napoleonic') return 'This map is set in the Napoleonic era, which you haven\'t unlocked, so it plays in the Modern era. Unlock the Napoleonic era in the Shop to play it as designed.';
+    if(id === 'medieval') return 'This map is set in the Medieval era, which you haven\'t unlocked, so it plays in the Modern era. Unlock the Medieval era in the Shop to play it as designed.';
+    if(id === 'ancient') return 'This map is set in the Ancient era, which you haven\'t unlocked, so it plays in the Modern era. Unlock the Ancient era in the Shop to play it as designed.';
     return '';
 }
 /** One line for a custom map's list entry whose era is locked. */
@@ -303,12 +303,20 @@ function wodSyncAllPeriodSelects() {
 }
 function wodApplyPeriodUiLabels() {
     let f = wodActivePeriodFlavor();
+    // Every building costs lumber as well as money (js/resources.js WOD_BUILD_LUMBER).
+    const lum = mode => ', ' + WOD_BUILD_LUMBER[mode] + ' lumber';
     document.querySelectorAll('.build-btn').forEach(btn => {
         let oc = btn.getAttribute('onclick') || '';
-        if(oc.indexOf('beginFactoryBuild') >= 0) btn.textContent = 'Build ' + f.factory + ' ($4k)';
-        else if(oc.indexOf('beginFarmBuild') >= 0) btn.textContent = 'Build ' + (f.farm || 'Farm') + ' ($2.4k)';
-        else if(oc.indexOf('beginHarborBuild') >= 0) btn.textContent = 'Build ' + f.harbor + ' ($2k)';
-        else if(oc.indexOf('beginFortBuild') >= 0) btn.textContent = 'Build ' + (f.fort || 'Fort') + ' ($3k)';
+        if(oc.indexOf('beginFactoryBuild') >= 0) btn.textContent = 'Build ' + f.factory + ' ($4k' + lum('factory') + ')';
+        else if(oc.indexOf('beginFarmBuild') >= 0) btn.textContent = 'Build ' + (f.farm || 'Granary') + ' ($2.4k' + lum('farm') + ')';
+        else if(oc.indexOf('beginHarborBuild') >= 0) btn.textContent = 'Build ' + f.harbor + ' ($1.5k' + lum('harbor') + ')';
+        else if(oc.indexOf('beginDockBuild') >= 0) btn.textContent = 'Build Dock ($1.5k' + lum('dock') + ')';
+        else if(oc.indexOf('beginFortBuild') >= 0) btn.textContent = 'Build ' + (f.fort || 'Fort') + ' ($3k' + lum('fort') + ')';
+        else if(oc.indexOf('beginHospitalBuild') >= 0) btn.textContent = 'Build Hospital ($3k' + lum('hospital') + ')';
+        else if(oc.indexOf('beginBridgeBuild') >= 0) btn.textContent = 'Build Bridge ($1k, ' + WOD_BUILD_LUMBER.bridge + ' lumber per cell)';
+        else if(oc.indexOf('beginMineBuild') >= 0) btn.textContent = 'Build Mine ($2.5k' + lum('mine') + ')';
+        else if(oc.indexOf('beginLumberCampBuild') >= 0) btn.textContent = 'Build Lumber camp ($1.5k' + lum('lumbercamp') + ')';
+        else if(oc.indexOf('beginFarmsteadBuild') >= 0) btn.textContent = 'Build Farm ($2k' + lum('farmstead') + ')';
         else if(oc.indexOf("buyUnit('light')") >= 0) btn.textContent = f.trainLight;
         else if(oc.indexOf("buyUnit('motorized')") >= 0)btn.textContent='Train '+wodSpecialistLabel('motorized')+' ($3k, 2.4k MP)';
         else if(oc.indexOf("buyUnit('mountaineer')") >= 0)btn.textContent='Train '+wodSpecialistLabel('mountaineer')+' ($1.6k, 2k MP)';
@@ -316,19 +324,25 @@ function wodApplyPeriodUiLabels() {
         else if(oc.indexOf("buyUnit('heavy')") >= 0) btn.textContent = f.trainHeavy;
         else if(oc.indexOf("buyUnit('ship')") >= 0) btn.textContent = f.trainShip;
         let unitMode = /buyUnit\('([^']+)'\)/.exec(oc)?.[1];
-        let buildMode = Object.entries({ Factory:'factory', Farm:'farm', Harbor:'harbor', Fort:'fort', Hospital:'hospital', Bridge:'bridge' }).find(([name]) => oc.includes('begin'+name+'Build'))?.[1];
+        let buildMode = Object.entries({ Factory:'factory', Farm:'farm', Harbor:'harbor', Dock:'dock', Fort:'fort', Hospital:'hospital', Bridge:'bridge', Mine:'mine', LumberCamp:'lumbercamp', Farmstead:'farmstead' }).find(([name]) => oc.includes('begin'+name+'Build'))?.[1];
         let mode = unitMode || buildMode;
         if(mode) btn.title = wodEnglishText(btn) + ' · ' + WOD_PRODUCTION_SECONDS[mode] + ' seconds' + (mode === 'bridge' ? ' · drag from one bank to the other, up to ' + WOD_BRIDGE_MAX_CELLS + ' water cells' : '');
-        if(mode && btn.closest('.wod-m-sheet--units,.wod-m-sheet--build')) {
+        if(mode && btn.closest('.wod-prod-grid')) {
             // Stable semantic fields keep long era names separate from price and timing.
-            const price=unitMode?getUnitCost(mode).money:({factory:WOD_PRICE_FACTORY,farm:WOD_PRICE_FARM,harbor:WOD_PRICE_HARBOR,fort:WOD_PRICE_FORT,hospital:WOD_PRICE_HOSPITAL,bridge:WOD_PRICE_BRIDGE_PER_CELL})[mode];
-            const requirement=mode==='motorized'||mode==='heavy'?f.factory:['ship','transport','supply'].includes(mode)?f.harbor:mode==='marine'?'Coastal town':unitMode?'Town':mode==='bridge'?'Friendly bank':['fort','hospital'].includes(mode)?'Friendly land':mode==='harbor'?'Coastal town':'Town';
-            const cost='$'+(price/1000).toLocaleString('en-US',{maximumFractionDigits:1})+'k'+(unitMode?' · '+(getUnitCost(mode).manpower/1000).toLocaleString('en-US',{maximumFractionDigits:1})+'k MP':mode==='bridge'?' per cell':'');
+            const price=unitMode?getUnitCost(mode).money:({factory:WOD_PRICE_FACTORY,farm:WOD_PRICE_FARM,harbor:WOD_PRICE_HARBOR,dock:WOD_PRICE_DOCK,fort:WOD_PRICE_FORT,hospital:WOD_PRICE_HOSPITAL,bridge:WOD_PRICE_BRIDGE_PER_CELL,mine:WOD_PRICE_MINE,lumbercamp:WOD_PRICE_LUMBERCAMP,farmstead:WOD_PRICE_FARMSTEAD})[mode];
+            const requirement=mode==='motorized'||mode==='heavy'?f.factory:['ship','transport','supply','marine'].includes(mode)?'Dock':unitMode?'Town':mode==='bridge'?'Friendly bank':['fort','hospital'].includes(mode)?'Friendly land':mode==='harbor'?'Town':mode==='dock'?'Your coast':mode==='mine'?'Ore deposit':mode==='lumbercamp'?'Timber':mode==='farmstead'?'Farmland':'Town';
+            const cost='$'+(price/1000).toLocaleString('en-US',{maximumFractionDigits:1})+'k'+(unitMode?' · '+(getUnitCost(mode).manpower/1000).toLocaleString('en-US',{maximumFractionDigits:1})+'k MP':' · '+WOD_BUILD_LUMBER[mode]+' lumber'+(mode==='bridge'?' per cell':''));
             btn.dataset.productionMode=mode;
+            // (the edge color says where it is built: in a town, on a resource site, out on the map, at a dock or a factory)
+            btn.dataset.prodKind=unitMode?(['ship','transport','supply','marine'].includes(mode)?'dock':mode==='motorized'||mode==='heavy'?'factory':'town')
+                :['factory','farm','harbor'].includes(mode)?'town':wodIsSiteMode(mode)?'site':mode==='dock'?'dock':'field';
+            btn.title=unitMode?wodUnitBlurb(mode):wodBuildingBlurb(mode);
             btn.innerHTML='<strong class="production-name">'+wodEscapeHtmlLite(mode==='transport'?wodTransportLabel():wodProductionLabel(mode))+'</strong><span class="production-cost">'+cost+'</span><small class="production-meta">'+WOD_PRODUCTION_SECONDS[mode]+'s · '+wodEscapeHtmlLite(requirement)+'</small>';
         }
     });
     wodUpdateShopUnitLabels();
+    // (the cards were rebuilt: their keys go back on, and Settings, Controls names them as this period does)
+    if(typeof wodKeybindRenderAll === 'function') wodKeybindRenderAll();
     wodSetChipPrefix('ui-tanks', f.hudHeavy);
     wodSetChipPrefix('ui-ships', f.hudShips);
     wodSetChipPrefix('ui-casualties', f.hudInfantryLost);

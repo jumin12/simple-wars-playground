@@ -168,13 +168,16 @@
     };
     list.replaceChildren(...tracks.map(t=>{
       const item=document.createElement('li');item.dataset.trackFile=t.file;
-      const title=document.createElement('strong');title.textContent=t.title;
-      item.append(title,document.createTextNode(' — '+t.credit+'. '),link(t.license,t.licenseUrl),
-        document.createTextNode(' · '),link('Original recording',t.sourceUrl),document.createTextNode('. '+t.changes));
+      // (titles, performers, licenses and change notes stay as written: only the link label is translated)
+      const keep=text=>{const s=document.createElement('span');s.setAttribute('data-no-i18n','');s.textContent=text;return s;};
+      const title=document.createElement('strong');title.setAttribute('data-no-i18n','');title.textContent=t.title;
+      const license=link(t.license,t.licenseUrl);license.setAttribute('data-no-i18n','');
+      item.append(title,keep(' — '+t.credit+'. '),license,
+        document.createTextNode(' · '),link('Original recording',t.sourceUrl),keep('. '+t.changes));
       return item;
     }));
     const required=document.querySelector('.credits-music-attr');
-    if(required)required.textContent='Attribution and recording-license links are included above for all '+tracks.length+' tracks. Courtesy credit to Musopen.org for the Musopen releases. Unlisted performers are identified as such on the source page.';
+    if(required)required.textContent='Attribution and license links for all '+tracks.length+' tracks are listed above. Thanks to Musopen.org for the Musopen recordings. Where no performer is listed, the source page doesn\'t name one either.';
   }
 
   function fillTrackSelect(sel) {

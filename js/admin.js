@@ -2,16 +2,24 @@
 // WOD_ADMIN_PLAYER_IDS on the relay; server/admin.js checks every request again). Find any player or clan, rename a player
 // or a clan, remove a clan member, make a member the clan's leader, or disband a clan. Changes apply at once and are logged.
 // Shop: which gold packs players buy and what they buy with their gold (every shop item). Credits: the supporters'
-// names on the Credits screen (the Supporter Pack lets a player put one there), and taking one out.
+// names on the Credits screen (the Supporter Pack lets a player put one there), and taking one out. Play stats: how many
+// play, how new players get on, what they play and how matches end (from games that share anonymous usage stats).
+// Daily quests: the last eight days' leaderboards, who won each day's gold and whether it reached them.
 // Part of the game script; loaded by index.html in a fixed order (see the list there).
 
-const WodAdmin = { view: 'clans', query: { players: '', clans: '' }, players: null, clans: null, clan: null, log: null, shop: null, shopKind: 'all', shopSort: 'bought', credits: null, status: '', statusKind: '', renaming: null };
+const WOD_ADMIN_PAGE = 100;
+const WodAdmin = { view: 'clans', query: { players: '', clans: '' }, more: { players: WOD_ADMIN_PAGE, clans: WOD_ADMIN_PAGE }, total: { players: 0, clans: 0 }, playerSort: 'recent', quests: null, questAll: {}, players: null, clans: null, clan: null, log: null, shop: null, shopKind: 'all', shopSort: 'bought', credits: null, stats: null, status: '', statusKind: '', renaming: null };
 function wodAdminEsc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
 function wodAdminIs() { return typeof WodMultiplayer !== 'undefined' && !!WodMultiplayer.api && !!WodMultiplayer.api.admin && !!WodMultiplayer.api.registered; }
 function wodAdminSend(msg) {
     if(!wodAdminIs()) return false;
     WodMultiplayer.adminSend(msg);
     return true;
+}
+function wodAdminCount(n, one, many) { n = n | 0; return n.toLocaleString('en-US') + ' ' + (n === 1 ? one : many); }
+function wodAdminHours(ms) {
+    const min = Math.floor((ms || 0) / 60000), h = min / 60;
+    return min < 60 ? min + ' min' : (h < 10 ? h.toFixed(1).replace(/\.0$/, '') : Math.round(h).toLocaleString('en-US')) + ' h';
 }
 function wodAdminDate(at) { return at ? new Date(at).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }) : '—'; }
 function wodAdminTime(at) { return at ? new Date(at).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : ''; }
@@ -29,24 +37,28 @@ function wodAdminOnHubTab(tabId) {
 }
 function wodAdminRefresh() {
     const A = WodAdmin;
-    if(A.view === 'players') wodAdminSend({ t: 'admin_players', query: A.query.players });
+    if(A.view === 'players') wodAdminSend({ t: 'admin_players', query: A.query.players, limit: A.more.players, sort: A.playerSort });
+    else if(A.view === 'quests') wodAdminSend({ t: 'admin_quests' });
     else if(A.view === 'clans') {
-        wodAdminSend({ t: 'admin_clans', query: A.query.clans });
+        wodAdminSend({ t: 'admin_clans', query: A.query.clans, limit: A.more.clans });
         if(A.clan) wodAdminSend({ t: 'admin_clan', clanId: A.clan.id });
     } else if(A.view === 'shop') { wodAdminSend({ t: 'admin_shop' }); if(typeof wodLoadShopMapCatalog === 'function') void wodLoadShopMapCatalog().then(() => { if(A.view === 'shop') wodAdminRender(); }); }
     else if(A.view === 'credits') wodAdminSend({ t: 'admin_credits' });
+    else if(A.view === 'stats') wodAdminSend({ t: 'admin_play_stats' });
     else wodAdminSend({ t: 'admin_log' });
 }
 function wodAdminSetStatus(msg, kind) { WodAdmin.status = msg || ''; WodAdmin.statusKind = kind || ''; }
 function wodAdminOnMessage(m) {
     const A = WodAdmin;
     switch(m.t) {
-        case 'admin_players': A.players = m.players || []; break;
-        case 'admin_clans': A.clans = m.clans || []; break;
+        case 'admin_players': A.players = m.players || []; A.total.players = m.total != null ? m.total : A.players.length; break;
+        case 'admin_clans': A.clans = m.clans || []; A.total.clans = m.total != null ? m.total : A.clans.length; break;
         case 'admin_clan': A.clan = m.clan || null; break;
         case 'admin_log': A.log = m.entries || []; break;
+        case 'admin_quests': A.quests = m; break;
         case 'admin_shop': A.shop = m; break;
         case 'admin_credits': A.credits = m.entries || []; break;
+        case 'admin_play_stats': A.stats = m; break;
         case 'admin_done':
             wodAdminSetStatus(m.msg, 'ok');
             A.renaming = null;
@@ -75,21 +87,77 @@ function wodAdminRenameForm(kind, id, current) {
 }
 function wodAdminRenaming(kind, id) { const r = WodAdmin.renaming; return !!r && r.kind === kind && r.id === id; }
 function wodAdminFlagHtml(flagged) { return flagged ? '<span class="adm-tag adm-tag--warn" title="Someone else had this name first: others see &quot;thanks for noticing&quot; until it is renamed">shows as “thanks for noticing”</span>' : ''; }
+// "Showing 100 of 1,234 players" over a list, and a button under it for the next ones (the relay sends 100 at a time).
+function wodAdminCountHtml(kind, one, many) {
+    const A = WodAdmin, shown = (A[kind] || []).length, total = Math.max(shown, A.total[kind] | 0), n = v => v.toLocaleString('en-US');
+    return '<p class="adm-count">' + (shown < total ? 'Showing ' + n(shown) + ' of ' + n(total) + ' ' + many : n(total) + ' ' + (total === 1 ? one : many)) + '</p>';
+}
+function wodAdminMoreHtml(kind) {
+    const A = WodAdmin, shown = (A[kind] || []).length, left = (A.total[kind] | 0) - shown;
+    return left > 0 ? '<button type="button" class="wod-editor-btn adm-more" data-adm-more="' + kind + '">Show ' + Math.min(left, WOD_ADMIN_PAGE).toLocaleString('en-US') + ' more</button>' : '';
+}
+function wodAdminPlayerSortHtml() {
+    return '<div class="adm-shop-filters"><span>Sort by</span>' + [['recent', 'Recently active'], ['hours', 'Time played'], ['gold', 'Gold']].map(([id, label]) =>
+        '<button type="button" class="adm-view adm-view--sm' + (WodAdmin.playerSort === id ? ' active' : '') + '" data-adm-player-sort="' + id + '">' + label + '</button>').join('') + '</div>';
+}
+// One UTC day of the daily quests: its date, how many scored, who won the gold (paid or still owed) and its top ten (all 25
+// kept on request).
+function wodAdminQuestDayHtml(d, r) {
+    const A = WodAdmin, at = Date.parse(d.day + 'T00:00:00Z'), back = Math.round((Date.parse(r.today + 'T00:00:00Z') - at) / 86400000);
+    const date = new Date(at).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
+    let html = '<section class="adm-day"><div class="adm-day-head"><span class="adm-name">' + wodAdminEsc(date) + '</span>' +
+        (back === 0 ? '<span class="adm-tag adm-tag--on">today, so far</span>' : back === 1 ? '<span class="adm-tag">yesterday</span>' : '') +
+        '<span class="adm-row-meta">' + (d.players ? wodAdminCount(d.players, 'player', 'players') + ' scored' : d.winner ? 'Board not saved' : 'Nobody scored') + '</span></div>';
+    const w = d.winner;
+    if(w) html += '<p class="adm-day-winner">Won by <strong>' + wodAdminEsc(w.name || '(no name)') + '</strong> <button type="button" class="adm-id" data-adm-copy="' + wodAdminEsc(w.playerId) + '" title="Copy the player ID">' + wodAdminEsc(w.playerId) + '</button> · ' +
+        wodAdminCount(w.gold, 'gold', 'gold') + ' · ' + (w.paid ? '<span class="adm-tag adm-tag--on">paid</span>' : '<span class="adm-tag adm-tag--warn">not paid yet</span>') + '</p>' +
+        (w.paid ? '' : '<p class="adm-row-meta">' + (w.steam ? 'It goes to their Steam wallet as soon as the relay can reach the Steam store.' : 'They get it the next time they open the game online.') + '</p>');
+    else if(back === 0) { const left = Math.max(0, at + 86400000 - Date.now()), h = Math.floor(left / 3600000), m = Math.floor(left % 3600000 / 60000);
+        html += '<p class="adm-row-meta">The top player wins ' + wodAdminCount(r.prizeGold, 'gold', 'gold') + ' when the day ends at midnight UTC (in ' + (h ? h + ' h ' : '') + m + ' min).</p>'; }
+    else if(d.players) html += '<p class="adm-row-meta">No prize was recorded for this day.</p>';
+    if(d.source === 'partial' && d.rows.length) html += '<p class="adm-row-meta adm-day-note">Only part of this board is left: days were not saved in full yet, so players who scored again on a later day are missing.</p>';
+    if(!d.rows.length) return html + '</section>';
+    const all = !!A.questAll[d.day], rows = all ? d.rows : d.rows.slice(0, 10);
+    html += '<table class="adm-table"><thead><tr><th>#</th><th>Player</th><th>Score</th><th>Each quest</th><th>Reached</th></tr></thead><tbody>' + rows.map(x =>
+        '<tr' + (w && w.playerId === x.playerId ? ' class="adm-row-sub"' : '') + '><td>' + x.rank + '</td><td>' + wodAdminEsc(x.name || '(no name)') + ' <span class="adm-id-plain">' + wodAdminEsc(x.playerId) + '</span></td><td>' +
+        wodAdminNum(x.total) + '</td><td>' + x.quests.map(s => wodAdminNum(s)).join(' · ') + '</td><td>' + wodAdminEsc(wodAdminTime(x.at)) + '</td></tr>').join('') + '</tbody></table>';
+    if(d.rows.length > 10) html += '<button type="button" class="wod-editor-btn adm-more" data-adm-day-all="' + d.day + '">' + (all ? 'Show the top 10' : 'Show all ' + d.rows.length) + '</button>';
+    return html + '</section>';
+}
+// The weeks (Monday to Sunday, UTC): last week's champion and its prize, and who leads this week by days won.
+function wodAdminQuestWeekHtml(r) {
+    const w = r.champion, wk = d => new Date(Date.parse(d + 'T00:00:00Z')).toLocaleDateString(undefined, { month: 'short', day: 'numeric', timeZone: 'UTC' });
+    let html = '<section class="adm-day"><div class="adm-day-head"><span class="adm-name">Week champion</span><span class="adm-row-meta">The player on top on the most days of a week wins ' + wodAdminCount(r.weekGold, 'gold', 'gold') + ' when it ends on Sunday (a tie goes to the higher scores on those days).</span></div>';
+    if(w) html += '<p class="adm-day-winner">Week of ' + wodAdminEsc(wk(w.week)) + ': <strong>' + wodAdminEsc(w.name || '(no name)') + '</strong> <button type="button" class="adm-id" data-adm-copy="' + wodAdminEsc(w.playerId) + '" title="Copy the player ID">' + wodAdminEsc(w.playerId) + '</button> · ' +
+        wodAdminCount(w.wins, 'day on top', 'days on top') + ' · ' + wodAdminCount(w.gold, 'gold', 'gold') + ' · ' + (w.paid ? '<span class="adm-tag adm-tag--on">paid</span>' : '<span class="adm-tag adm-tag--warn">not paid yet</span>') + '</p>';
+    else html += '<p class="adm-row-meta">No champion for the week of ' + wodAdminEsc(wk(new Date(Date.parse(r.monday + 'T00:00:00Z') - 7 * 86400000).toISOString().slice(0, 10))) + '.</p>';
+    html += '<p class="adm-row-meta">This week so far (from ' + wodAdminEsc(wk(r.monday)) + '): ' + (r.standings.length ? r.standings.map(s => wodAdminEsc(s.name || s.playerId) + ' ' + wodAdminCount(s.wins, 'day', 'days')).join(' · ') : 'no day finished yet') + '</p>';
+    return html + '</section>';
+}
+function wodAdminQuestsHtml() {
+    const r = WodAdmin.quests;
+    if(!r) return '<p class="adm-empty">Loading…</p>';
+    return '<p class="adm-row-meta">Days run on UTC. A player\'s score is their three quests\' best scores added up; the day\'s top player wins ' + wodAdminCount(r.prizeGold, 'gold', 'gold') +
+        ' when the day ends (a tie goes to whoever reached the score first). The relay keeps the top 25 of each day.</p>' + wodAdminQuestWeekHtml(r) + r.days.map(d => wodAdminQuestDayHtml(d, r)).join('');
+}
 function wodAdminPlayersHtml() {
     const list = WodAdmin.players;
     if(!list) return '<p class="adm-empty">Loading…</p>';
     if(!list.length) return '<p class="adm-empty">No player matches.</p>';
-    return '<ul class="adm-list">' + list.map(p => '<li class="adm-row">' +
+    return wodAdminCountHtml('players', 'player', 'players') + wodAdminPlayerSortHtml() + '<ul class="adm-list">' + list.map(p => '<li class="adm-row">' +
         '<div class="adm-row-main"><span class="adm-name">' + wodAdminEsc(p.name || '(no name)') + '</span>' +
         (p.online ? '<span class="adm-tag adm-tag--on">online</span>' : '') + (p.admin ? '<span class="adm-tag">admin</span>' : '') +
         (p.steam ? '<span class="adm-tag">Steam</span>' : '') + wodAdminFlagHtml(p.flagged) +
         '<button type="button" class="adm-id" data-adm-copy="' + wodAdminEsc(p.playerId) + '" title="Copy the player ID">' + wodAdminEsc(p.playerId) + '</button></div>' +
-        '<div class="adm-row-meta">' + (p.gamesPlayed | 0) + ' games · ' + (p.wins | 0) + ' wins · ' +
+        '<div class="adm-row-meta">' + wodAdminCount(p.gamesPlayed, 'game', 'games') + ' · ' + wodAdminCount(p.wins, 'win', 'wins') + ' · ' +
         (p.clan ? 'clan <button type="button" class="adm-link" data-adm-open-clan="' + wodAdminEsc(p.clan.id) + '">' + wodAdminEsc(p.clan.name) + '</button>' : 'no clan') +
         ' · profile ' + wodAdminDate(p.createdAt) + ' · last active ' + wodAdminDate(p.updatedAt) + '</div>' +
+        '<div class="adm-row-meta adm-row-numbers"><span title="' + wodAdminEsc(p.playSince ? 'Time with the game open and online since ' + wodAdminDate(p.playSince) : 'Counted while the game is open and online') + '">' +
+        (p.playMs >= 60000 ? '<strong>' + wodAdminHours(p.playMs) + '</strong> played' : 'No play time counted yet') + '</span> · <span' + (p.steamWallet ? ' title="Their Steam wallet, as of the last time the relay read it"' : '') + '><strong>' +
+        wodAdminCount(p.gold, 'gold', 'gold') + '</strong>' + (p.steamWallet ? ' (Steam wallet)' : '') + '</span></div>' +
         (wodAdminRenaming('player', p.playerId) ? wodAdminRenameForm('player', p.playerId, p.name) :
             '<div class="adm-row-actions"><button type="button" class="wod-editor-btn" data-adm-rename="player" data-adm-id="' + wodAdminEsc(p.playerId) + '" data-adm-name="' + wodAdminEsc(p.name) + '">Rename</button></div>') +
-        '</li>').join('') + '</ul>';
+        '</li>').join('') + '</ul>' + wodAdminMoreHtml('players');
 }
 function wodAdminClanDetailHtml(c) {
     return '<section class="adm-clan" aria-label="Clan ' + wodAdminEsc(c.name) + '">' +
@@ -113,10 +181,10 @@ function wodAdminClansHtml() {
     let html = A.clan ? wodAdminClanDetailHtml(A.clan) : '';
     if(!list) return html + '<p class="adm-empty">Loading…</p>';
     if(!list.length) return html + '<p class="adm-empty">No clan matches.</p>';
-    return html + '<ul class="adm-list">' + list.map(c => '<li class="adm-row' + (A.clan && A.clan.id === c.id ? ' adm-row--open' : '') + '">' +
+    return html + wodAdminCountHtml('clans', 'clan', 'clans') + '<ul class="adm-list">' + list.map(c => '<li class="adm-row' + (A.clan && A.clan.id === c.id ? ' adm-row--open' : '') + '">' +
         '<div class="adm-row-main"><button type="button" class="adm-link adm-name" data-adm-open-clan="' + wodAdminEsc(c.id) + '">' + wodAdminEsc(c.name) + '</button>' +
         wodAdminFlagHtml(c.nameFlagged) + '<span class="adm-id-plain">' + wodAdminEsc(c.id) + '</span></div>' +
-        '<div class="adm-row-meta">led by ' + wodAdminEsc(c.leaderName) + ' (' + wodAdminEsc(c.leaderId) + ') · ' + c.members + ' members · ' + wodAdminEsc(c.visibility) + ' · founded ' + wodAdminDate(c.createdAt) + '</div></li>').join('') + '</ul>';
+        '<div class="adm-row-meta">led by ' + wodAdminEsc(c.leaderName) + ' (' + wodAdminEsc(c.leaderId) + ') · ' + c.members + ' members · ' + wodAdminEsc(c.visibility) + ' · founded ' + wodAdminDate(c.createdAt) + '</div></li>').join('') + '</ul>' + wodAdminMoreHtml('clans');
 }
 function wodAdminLogHtml() {
     const log = WodAdmin.log;
@@ -207,6 +275,62 @@ function wodAdminShopHtml() {
         wodAdminEsc(e.name || e.playerId || 'a player') + ' bought ' + wodAdminEsc(wodAdminItemLabel(e.kind, e.id, e.label)) + ' for ' + wodAdminNum(e.cost) + ' gold</div></li>').join('') + '</ul>' : '<p class="adm-empty">No purchases yet.</p>');
     return html + '</section>';
 }
+// ---------------------------------------------------------------- the Play stats view
+// What games with "Share anonymous usage stats" on report (server/play-stats.js): players, how new players get on, what is
+// played and how matches end. Days are UTC days.
+const WOD_ADMIN_MODE_LABELS = { skirmish: 'Skirmish', campaign: 'Campaign (war map)', mission: 'Missions', custom: 'Custom maps', tutorial: 'Tutorial', multiplayer: 'Multiplayer', clan_war: 'Clan wars' };
+const wodAdminPct = (n, of) => of ? Math.round((n | 0) * 100 / of) + '%' : '—';
+function wodAdminDay(k) { const d = new Date(k + 'T12:00:00Z'); return isNaN(d) ? k : d.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' }); }
+function wodAdminMissionName(id) {
+    const m = typeof wodShopMissionStages === 'function' ? wodShopMissionStages().find(x => x.id === id) : null;
+    return m ? (m.packName && m.packName !== m.name ? m.packName + ': ' : '') + (m.name || id) : id;
+}
+function wodAdminStatsHtml() {
+    const r = WodAdmin.stats;
+    if(!r) return '<p class="adm-empty">Loading…</p>';
+    // (days before the counting began are left out of the tables)
+    const first = r.since ? new Date(r.since).toISOString().slice(0, 10) : '', counted = x => !first || x.day >= first;
+    const w = r.week || {}, days = r.days || [], today = days[0] || {}, funnel = r.funnel || [], num = wodAdminNum;
+    const sum = (rows, f) => rows.reduce((a, x) => a + (x[f] | 0), 0);
+    // (next day: the new players of 2 to 8 days ago, whose next day is over; second week: those of 14 to 20 days ago)
+    const recent = funnel.filter(x => x.age <= 6), next = funnel.filter(x => x.age >= 2 && x.age <= 8), wk2 = funnel.filter(x => x.age >= 14 && x.age <= 20);
+    const tile = (value, label, note) => '<div class="adm-tile"><strong class="adm-tile-n">' + value + '</strong><span class="adm-tile-l">' + label + '</span>' + (note ? '<span class="adm-tile-note">' + note + '</span>' : '') + '</div>';
+    let html = '<section class="adm-stats"><p class="adm-row-meta">Counted since ' + wodAdminEsc(wodAdminDate(r.since)) + ', in UTC days. Only games with "Share anonymous usage stats" on (Settings › Privacy) are counted, from the first version that sends them: Steam players appear once that build is live. Players are counted, never named.</p>' +
+        '<div class="adm-tiles">' + tile(num(today.active), 'players today') + tile(num(w.players), 'players in the last 7 days') + tile(num(today.newPlayers), 'new players today') +
+        tile(num(w.newPlayers), 'new in the last 7 days') + tile(wodAdminPct(sum(next, 'back1'), sum(next, 'joined')), 'came back the next day', 'new players of 2–8 days ago') +
+        tile(wodAdminPct(sum(wk2, 'back7'), sum(wk2, 'joined')), 'came back in their second week', 'new players of 14–20 days ago') + '</div>';
+    // ---- the new players' first steps
+    const joined = sum(recent, 'joined'), stepRow = (label, n, of) => '<tr><td>' + label + '</td><td><strong>' + num(n) + '</strong></td><td>' + wodAdminPct(n, of) + '</td></tr>';
+    html += '<h4 class="adm-sub-h">New players: how far they get</h4><p class="adm-row-meta">The new players of the last 7 days (' + num(joined) + '), and what each has done at least once since.</p>' +
+        '<table class="adm-table adm-table--narrow"><thead><tr><th>Step</th><th>Players</th><th>Of the new</th></tr></thead><tbody>' +
+        stepRow('Started the game', joined, joined) + stepRow('Chose a name', sum(recent, 'named'), joined) + stepRow('Started the tutorial', sum(recent, 'tutorialStart'), joined) +
+        stepRow('Finished the tutorial', sum(recent, 'tutorialDone'), joined) + stepRow('Skipped the tutorial', sum(recent, 'tutorialSkip'), joined) +
+        stepRow('Started a match', sum(recent, 'firstMatch'), joined) + stepRow('Finished a match (won, lost or surrendered)', sum(recent, 'firstFinish'), joined) + '</tbody></table>' +
+        '<table class="adm-table"><thead><tr><th>Joined</th><th>New</th><th>Name</th><th>Tutorial started</th><th>Finished</th><th>Skipped</th><th>Started a match</th><th>Finished one</th><th>Back next day</th><th>Back in week 2</th></tr></thead><tbody>' +
+        funnel.slice(0, 21).filter(counted).map(x => '<tr' + (x.joined ? '' : ' class="adm-row-quiet"') + '><td>' + wodAdminEsc(wodAdminDay(x.day)) + '</td><td><strong>' + num(x.joined) + '</strong></td><td>' + num(x.named) + '</td><td>' + num(x.tutorialStart) + '</td><td>' + num(x.tutorialDone) + '</td><td>' +
+            num(x.tutorialSkip) + '</td><td>' + num(x.firstMatch) + '</td><td>' + num(x.firstFinish) + '</td><td>' + (x.age >= 1 ? num(x.back1) + (x.age < 2 ? '…' : '') : '—') + '</td><td>' + (x.age >= 7 ? num(x.back7) + (x.age < 14 ? '…' : '') : '—') + '</td></tr>').join('') +
+        '</tbody></table><p class="adm-row-meta">— not yet possible; … still counting.</p>';
+    // ---- what is played
+    const modes = w.modes || {}, ended = m => (m.win | 0) + (m.loss | 0) + (m.surrender | 0) + (m.quit | 0);
+    const modeIds = (r.modes || Object.keys(WOD_ADMIN_MODE_LABELS)).filter(id => modes[id]);
+    html += '<h4 class="adm-sub-h">What they play (last 7 days)</h4>' + (modeIds.length ? '<table class="adm-table"><thead><tr><th>Kind</th><th>Started</th><th>Won</th><th>Lost</th><th>Surrendered</th><th>Quit</th><th>Quit rate</th><th>Average length</th></tr></thead><tbody>' +
+        modeIds.map(id => { const m = modes[id], n = ended(m); return '<tr><td>' + wodAdminEsc(WOD_ADMIN_MODE_LABELS[id] || id) + '</td><td><strong>' + num(m.started) + '</strong></td><td>' + num(m.win) + '</td><td>' + num(m.loss) + '</td><td>' + num(m.surrender) + '</td><td>' + num(m.quit) + '</td><td>' +
+            wodAdminPct(m.quit, n) + '</td><td>' + (n ? (Math.round((m.minutes | 0) / n * 10) / 10) + ' min' : '—') + '</td></tr>'; }).join('') + '</tbody></table>' : '<p class="adm-empty">No matches yet.</p>');
+    const quitAt = w.quitAt || {}, quits = (r.quitBuckets || []).reduce((a, b) => a + (quitAt[b] | 0), 0);
+    if(quits) html += '<h4 class="adm-sub-h">When players quit a match (last 7 days)</h4><table class="adm-table adm-table--narrow"><thead><tr><th>Minutes played</th><th>Quits</th><th>Share</th></tr></thead><tbody>' +
+        r.quitBuckets.map(b => '<tr><td>' + wodAdminEsc(b.replace('-', '–')) + '</td><td>' + num(quitAt[b]) + '</td><td>' + wodAdminPct(quitAt[b], quits) + '</td></tr>').join('') + '</tbody></table>';
+    const missions = r.missions || [];
+    if(missions.length) html += '<h4 class="adm-sub-h">Missions (last 30 days)</h4><table class="adm-table"><thead><tr><th>Mission</th><th>Started</th><th>Won</th><th>Lost</th><th>Quit</th><th>Win rate</th></tr></thead><tbody>' +
+        missions.map(m => '<tr><td>' + wodAdminEsc(wodAdminMissionName(m.id)) + '</td><td><strong>' + num(m.started) + '</strong></td><td>' + num(m.win) + '</td><td>' + num(m.loss) + '</td><td>' + num(m.quit) + '</td><td>' + wodAdminPct(m.win, m.win + m.loss + m.quit) + '</td></tr>').join('') + '</tbody></table>';
+    const langs = Object.entries(w.langs || {}).sort((a, b) => b[1] - a[1]), langName = code => { const l = typeof WOD_LANGS !== 'undefined' ? WOD_LANGS.find(x => x[0] === code) : null; return l ? l[1] + ' (' + code + ')' : code; };
+    if(langs.length) html += '<h4 class="adm-sub-h">Languages (last 7 days)</h4><table class="adm-table adm-table--narrow"><thead><tr><th>Language</th><th>Players</th></tr></thead><tbody>' +
+        langs.map(([code, n]) => '<tr><td>' + wodAdminEsc(langName(code)) + '</td><td>' + num(n) + '</td></tr>').join('') + '</tbody></table>';
+    // ---- day by day
+    html += '<h4 class="adm-sub-h">Day by day</h4><table class="adm-table"><thead><tr><th>Day</th><th>Players</th><th>New</th><th>Steam</th><th>Web</th><th>Matches started</th><th>Finished</th><th>Quit</th><th>Tutorial started</th><th>Finished</th><th>Skipped</th></tr></thead><tbody>' +
+        days.filter(counted).map(d => '<tr' + (d.active ? '' : ' class="adm-row-quiet"') + '><td>' + wodAdminEsc(wodAdminDay(d.day)) + '</td><td><strong>' + num(d.active) + '</strong></td><td>' + num(d.newPlayers) + '</td><td>' + num(d.steam) + '</td><td>' + num(d.web) + '</td><td>' + num(d.started) + '</td><td>' + num(d.finished) + '</td><td>' + num(d.quit) + '</td><td>' +
+            num(d.tutorialStart) + '</td><td>' + num(d.tutorialDone) + '</td><td>' + num(d.tutorialSkip) + '</td></tr>').join('') + '</tbody></table>';
+    return html + '</section>';
+}
 function wodAdminCreditsHtml() {
     const list = WodAdmin.credits;
     if(!list) return '<p class="adm-empty">Loading…</p>';
@@ -222,13 +346,13 @@ function wodAdminRender() {
     const pane = document.getElementById('mpPaneAdmin');
     if(!pane) return;
     if(!wodAdminIs()) { pane.innerHTML = ''; return; }
-    const A = WodAdmin, views = [['clans', 'Clans'], ['players', 'Players'], ['shop', 'Shop'], ['credits', 'Credits'], ['log', 'Log']];
+    const A = WodAdmin, views = [['clans', 'Clans'], ['players', 'Players'], ['quests', 'Daily quests'], ['stats', 'Play stats'], ['shop', 'Shop'], ['credits', 'Credits'], ['log', 'Log']];
     let html = '<div class="adm"><header class="adm-head"><h3 class="adm-title">Admin</h3><p class="adm-lead">Only admins see this tab. Changes apply at once, players and clan members are told, and every change is logged.</p></header>' +
         '<div class="adm-views" role="tablist" aria-label="Admin sections">' + views.map(([id, label]) => '<button type="button" class="adm-view' + (A.view === id ? ' active' : '') + '" role="tab" aria-selected="' + (A.view === id) + '" data-adm-view="' + id + '">' + label + '</button>').join('') + '</div>';
     if(A.status) html += '<p class="adm-status adm-status--' + A.statusKind + '" role="status">' + wodAdminEsc(A.status) + '</p>';
     if(A.view === 'players' || A.view === 'clans') html += '<form class="adm-search" data-adm-search><input type="search" class="adm-input" maxlength="40" value="' + wodAdminEsc(A.query[A.view]) + '" placeholder="' +
         (A.view === 'players' ? 'Name or player ID (empty: everyone)' : 'Clan name or ID (empty: every clan)') + '" aria-label="Search"><button type="submit" class="wod-editor-btn">Search</button></form>';
-    html += A.view === 'players' ? wodAdminPlayersHtml() : A.view === 'clans' ? wodAdminClansHtml() : A.view === 'shop' ? wodAdminShopHtml() : A.view === 'credits' ? wodAdminCreditsHtml() : wodAdminLogHtml();
+    html += A.view === 'players' ? wodAdminPlayersHtml() : A.view === 'clans' ? wodAdminClansHtml() : A.view === 'shop' ? wodAdminShopHtml() : A.view === 'stats' ? wodAdminStatsHtml() : A.view === 'quests' ? wodAdminQuestsHtml() : A.view === 'credits' ? wodAdminCreditsHtml() : wodAdminLogHtml();
     pane.innerHTML = html + '</div>';
     const rename = pane.querySelector('[data-adm-rename-form] input');
     if(rename) { rename.oninput = () => { if(WodAdmin.renaming) WodAdmin.renaming.value = rename.value; }; if(document.activeElement === document.body) rename.focus(); }
@@ -247,6 +371,9 @@ async function wodAdminOnClick(ev) {
     const A = WodAdmin, d = el.dataset;
     if(d.admView) { A.view = d.admView; A.renaming = null; wodAdminSetStatus(''); wodAdminRender(); wodAdminRefresh(); return; }
     if(d.admCopy) { try { await navigator.clipboard.writeText(d.admCopy); wodAdminSetStatus('Copied ' + d.admCopy + '.', 'ok'); } catch(_) { wodAdminSetStatus(d.admCopy, 'ok'); } wodAdminRender(); return; }
+    if(d.admMore) { A.more[d.admMore] = (A[d.admMore] || []).length + WOD_ADMIN_PAGE; el.disabled = true; el.textContent = 'Loading…'; wodAdminRefresh(); return; }
+    if(d.admPlayerSort) { A.playerSort = d.admPlayerSort; A.more.players = WOD_ADMIN_PAGE; wodAdminRender(); wodAdminRefresh(); return; }
+    if(d.admDayAll) { A.questAll[d.admDayAll] = !A.questAll[d.admDayAll]; wodAdminRender(); return; }
     if(d.admShopKind) { A.shopKind = d.admShopKind; wodAdminRender(); return; }
     if(d.admShopSort) { A.shopSort = d.admShopSort; wodAdminRender(); return; }
     if(d.admCreditRemove) {
@@ -256,7 +383,7 @@ async function wodAdminOnClick(ev) {
     }
     if(d.admRename) { A.renaming = { kind: d.admRename, id: d.admId, value: d.admName || '' }; wodAdminRender(); const input = document.querySelector('#mpPaneAdmin [data-adm-rename-form] input'); if(input) { input.focus(); input.select(); } return; }
     if('admCancel' in d) { A.renaming = null; wodAdminRender(); return; }
-    if(d.admOpenClan) { A.view = 'clans'; A.renaming = null; A.clan = { id: d.admOpenClan, name: '…', members: 0, memberList: [] }; wodAdminSetStatus(''); wodAdminRender(); wodAdminSend({ t: 'admin_clan', clanId: d.admOpenClan }); if(!A.clans) wodAdminSend({ t: 'admin_clans', query: A.query.clans }); return; }
+    if(d.admOpenClan) { A.view = 'clans'; A.renaming = null; A.clan = { id: d.admOpenClan, name: '…', members: 0, memberList: [] }; wodAdminSetStatus(''); wodAdminRender(); wodAdminSend({ t: 'admin_clan', clanId: d.admOpenClan }); if(!A.clans) wodAdminSend({ t: 'admin_clans', limit: A.more.clans, query: A.query.clans }); return; }
     if('admCloseClan' in d) { A.clan = null; A.renaming = null; wodAdminRender(); return; }
     const clan = A.clan;
     if(d.admLeader && clan) {
@@ -281,6 +408,7 @@ function wodAdminOnSubmit(ev) {
     const form = ev.target, A = WodAdmin, input = form.querySelector('input');
     if(form.hasAttribute('data-adm-search')) {
         A.query[A.view] = input ? input.value.trim() : '';
+        A.more[A.view] = WOD_ADMIN_PAGE;
         if(A.view === 'players') A.players = null; else A.clans = null;
         wodAdminSetStatus('');
         wodAdminRender();

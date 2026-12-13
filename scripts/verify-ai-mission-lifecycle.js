@@ -142,11 +142,15 @@ const server=http.createServer((req,res)=>{
  });
  assert(results.deepSupplyExit.ordered&&results.deepSupplyExit.home&&results.deepSupplyExit.moved<-150&&results.deepSupplyExit.alive&&results.deepSupplyExit.dry,'an isolated unit beyond the local scan physically escapes toward its real city through dry terrain');
  results.supplyExit=await page.evaluate(()=>{
-  world();town(-26,0,2,'Home');town(26,0,1,'Enemy');const marine=unit(-2,0,'marine');h(-2).owner=1;h(-2).type='grass';marine.outOfSupplySeconds=3;refresh();
+  // 2026-12-08: one enemy tile beside our own supplied land is "in touch with its lines" (wodFrontlineSupplyTouch, one
+  // cell since 2026-11-19), so a marine there is no longer cut off. The isolated marine now stands three tiles beyond its
+  // lines, which is cut off under the current rule.
+  world();town(-26,0,2,'Home');town(26,0,1,'Enemy');const marine=unit(3,0,'marine');h(3).owner=1;h(3).type='grass';marine.outOfSupplySeconds=3;refresh();gameData._frontSupplyMemo=null;
+  const isolated=!!wodGetUnitEncirclementState(marine,getNearestHexToPoint(marine.x,marine.y));
   const exited=wodAiSupplyExit(marine,{kind:'main'}),exit=marine.orderTarget;
   const supplied=unit(-10,0,'marine');refresh();const noExit=!wodAiSupplyExit(supplied,{kind:'main'});
-  h(-2).type='water';h(-2).owner=0;marine.target=null;refresh();const waterExempt=!wodAiSupplyExit(marine,{kind:'main'});
-  return{exited,target:!!exit,noExit,waterExempt};
+  h(3).type='water';h(3).owner=0;marine.target=null;refresh();gameData._frontSupplyMemo=null;const waterExempt=!wodAiSupplyExit(marine,{kind:'main'});
+  return{isolated,exited,target:!!exit,noExit,waterExempt};
  });
  assert(Object.values(results.supplyExit).every(Boolean),'genuinely isolated marines seek real supply while city-connected and water-exempt marines retain their missions');
  results.intent=await page.evaluate(()=>{
@@ -164,6 +168,8 @@ const server=http.createServer((req,res)=>{
  assert(results.replacement.protected===results.replacement.expected&&results.replacement.amount>0&&results.replacement.amount<100&&results.replacement.healed&&results.replacement.spent>0&&results.replacement.human===100,'transient ship savings reserve recruitment manpower while paying for limited real healing');
  results.reservation=await page.evaluate(()=>{
   world();const port=town(-26,0,2,'Home');port.hasHarbor=true;town(26,0,1,'Enemy');for(const p of gameData.hexList)if(p.r< 0){p.type='water';p.owner=0;}
+  // 2026-12-08: warships train only at docks (js/trade.js); the map admiralty gets its free dock as on the first trade step
+  wodEnsureDocksFromHarbors();if(!wodTownDocks(port,2).length)throw Error('fixture dock missing');
   const army=Array.from({length:12},(_,i)=>unit(-20,i));gameData.aiManpowerByOwner[2]=0;gameData.aiMoneyByOwner[2]=100000;refresh();
   const plan={},demand={desired:{light:12,ship:1},types:['ship','light'],missing:[],atRisk:false,expedition:{goal:h(26),preferred:['ship']}};
   const first=wodAiProcurementReserve(2,[port],army,[],demand,plan,100),deadline=first?.deadline;

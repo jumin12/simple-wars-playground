@@ -48,8 +48,9 @@ function ensureUnitId(unit) {
 function wodIsUnitVeteran(unit) {
     return !!(unit && unit.type !== 'convoy' && (unit.veteran || (unit.xp || 0) >= WOD_VETERAN_XP_THRESHOLD));
 }
-function wodVeteranStatMult(unit) {
-    return wodIsUnitVeteran(unit) ? WOD_VETERAN_STAT_MULT : 1;
+/** Damage multiplier from the unit's experience rank (WOD_UNIT_RANKS in core.js). */
+function wodUnitRankDamageMult(unit) {
+    return WOD_UNIT_RANKS[wodUnitRankLevel(unit)].damage;
 }
 function wodGrantUnitCombatXp(attacker, casualtiesDealt, dmgAmt) {
     if(!attacker || attacker.type === 'convoy' || dmgAmt <= 0) return;
