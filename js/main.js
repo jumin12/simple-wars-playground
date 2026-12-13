@@ -1238,7 +1238,6 @@ wireShowOrdersCheckbox();
 wireOrderArrowsPathfindingCheckbox();
 wireColorBlindCheckbox();
 wireUiScaleSelect();
-wireShareStatsCheckbox();
 wodSyncViewportAndCanvas();
 if (new URLSearchParams(window.location.search).get('autostart') === '1') {
     let bo = document.getElementById('wodBootOverlay');

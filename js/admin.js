@@ -276,7 +276,7 @@ function wodAdminShopHtml() {
     return html + '</section>';
 }
 // ---------------------------------------------------------------- the Play stats view
-// What games with "Share anonymous usage stats" on report (server/play-stats.js): players, how new players get on, what is
+// What games report (server/play-stats.js): players, how new players get on, what is
 // played and how matches end. Days are UTC days.
 const WOD_ADMIN_MODE_LABELS = { skirmish: 'Skirmish', campaign: 'Campaign (war map)', mission: 'Missions', custom: 'Custom maps', tutorial: 'Tutorial', multiplayer: 'Multiplayer', clan_war: 'Clan wars' };
 const wodAdminPct = (n, of) => of ? Math.round((n | 0) * 100 / of) + '%' : '—';
@@ -295,7 +295,7 @@ function wodAdminStatsHtml() {
     // (next day: the new players of 2 to 8 days ago, whose next day is over; second week: those of 14 to 20 days ago)
     const recent = funnel.filter(x => x.age <= 6), next = funnel.filter(x => x.age >= 2 && x.age <= 8), wk2 = funnel.filter(x => x.age >= 14 && x.age <= 20);
     const tile = (value, label, note) => '<div class="adm-tile"><strong class="adm-tile-n">' + value + '</strong><span class="adm-tile-l">' + label + '</span>' + (note ? '<span class="adm-tile-note">' + note + '</span>' : '') + '</div>';
-    let html = '<section class="adm-stats"><p class="adm-row-meta">Counted since ' + wodAdminEsc(wodAdminDate(r.since)) + ', in UTC days. Only games with "Share anonymous usage stats" on (Settings › Privacy) are counted, from the first version that sends them: Steam players appear once that build is live. Players are counted, never named.</p>' +
+    let html = '<section class="adm-stats"><p class="adm-row-meta">Counted since ' + wodAdminEsc(wodAdminDate(r.since)) + ', in UTC days. Every game from 17.8 on is counted, except players who switched usage stats off in Settings before the switch was taken out. Steam players appear once that build is live. Players are counted, never named.</p>' +
         '<div class="adm-tiles">' + tile(num(today.active), 'players today') + tile(num(w.players), 'players in the last 7 days') + tile(num(today.newPlayers), 'new players today') +
         tile(num(w.newPlayers), 'new in the last 7 days') + tile(wodAdminPct(sum(next, 'back1'), sum(next, 'joined')), 'came back the next day', 'new players of 2–8 days ago') +
         tile(wodAdminPct(sum(wk2, 'back7'), sum(wk2, 'joined')), 'came back in their second week', 'new players of 14–20 days ago') + '</div>';

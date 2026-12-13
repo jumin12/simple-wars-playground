@@ -34,14 +34,18 @@ function wodClientVersion() {
     return (e && e.version) || '';
 }
 function wodChangelogHtml() {
+    const list = lines => '<ul>' + (lines || []).map(function(line) {
+        return '<li>' + wodChangelogEscape(line) + '</li>';
+    }).join('') + '</ul>';
     return WOD_CHANGELOG.map(function(entry) {
-        let items = (entry.items || []).map(function(line) {
-            return '<li>' + wodChangelogEscape(line) + '</li>';
-        }).join('');
+        // (a big update lists its changes in titled sections: js/changelog.js)
+        let body = Array.isArray(entry.sections)
+            ? entry.sections.map(s => '<h4 class="wod-changelog-section">' + wodChangelogEscape(s.title) + '</h4>' + list(s.items)).join('')
+            : list(entry.items);
         let stamp = wodChangelogFormatStamp(entry.at);
         return '<article class="wod-changelog-entry"><div class="wod-changelog-meta"><span class="wod-changelog-version">Version ' + wodChangelogEscape(entry.version) + '</span><time datetime="' + wodChangelogEscape(entry.at) + '">'
             + wodChangelogEscape(stamp) + '</time></div><h3>'
-            + wodChangelogEscape(entry.title) + '</h3><ul>' + items + '</ul></article>';
+            + wodChangelogEscape(entry.title) + '</h3>' + body + '</article>';
     }).join('');
 }
 function wodInitChangelog() {

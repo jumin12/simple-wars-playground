@@ -1,95 +1,117 @@
 // Player-facing changelog shown on the main menu (data only).
 // Part of the game script; loaded by index.html in a fixed order (see the list there).
 
+// An entry lists its changes in items, or in sections ({title, items}) when it has many.
 // Each update is one entry, dated when it is released (never later: an entry dated ahead of its release reads as a
 // version that has not come out yet). The newest entry's date is also the game's build stamp for the multiplayer version
 // check (wodClientBuild in js/game.js, multiplayer-client.js, server/index.js): after changing it, run
 // scripts/stamp-assets.js, which also writes the relay's copy (server/game-build.json).
 const WOD_CHANGELOG = [
-    {at:"2026-12-13T00:50:00Z",title:"Resource sites, trade and docks, and eleven new campaigns",items:[
-        "A third resource: lumber. Every building now costs lumber as well as money: a factory 600, a granary 400, an admiralty or dock 300, a fort or hospital 400 and a bridge 160 per water cell. You start with 600 and gain 1 a second while you hold a town.",
-        "Every side now starts with three resource sites on its own land: an ore deposit, timber and farmland. Build a mine ($2,500) for money, a lumber camp ($1,500) for lumber or a farm ($2,000) for manpower. Every 24 seconds each one sends a convoy to your nearest town with $240, 120 lumber or 240 manpower.",
-        "Take the tile of an enemy's site and the building on it is destroyed. The deposit stays, so you can build your own there.",
-        "Sites are marked on the map with colored rings and signs, listed in the map key, and have their own Resources layer button. Each era and battlefield pack has its own look for them.",
-        "The farm in a town is now called a granary. Factories now add $8 a second (was $10) and granaries 6 manpower a second (was 10), so the new sites matter.",
-        "Holding a town no longer pays a flat $12 a second. Instead, each town now earns $5.3 a second (was $3.3).",
-        "Armor now costs $5,500 instead of $8,000, and its upkeep is $2.50 a second instead of $4, so it is worth buying when you run short of manpower.",
-        "Every land unit now has the same weapon range, 50, and warships reach 80. A unit that is shot at always fires back at its attacker, even at a warship beyond its own range or an enemy it can't see. Generals no longer add range.",
-        "Transports and supply ships now carry a very weak gun, so they fire back when shot at. They still can't be sent to attack.",
-        "Warships are stronger and cheaper to crew: 400 HP (was 300), damage 18 (was 14), $7,000 (was $7,600) and 4,000 manpower (was 10,000). Their upkeep is $2 a second (was $1.50).",
-        "Every experience rank now makes a unit hit harder: Trained +3% damage, Seasoned +6% and Veteran +10%. Before, only veterans got a bonus. The unit card now says so, where it used to claim +10% to all combat stats.",
-        "Marines now hit harder away from water and beaches, at 85% of their full strength (was 60%).",
-        "Convoys now carry money, lumber or manpower, with a sign over each one showing which, and a number rises over the town when one arrives. All convoys now move at 80% of infantry speed.",
-        "Each mine, lumber camp and farm keeps one way for all its convoys, set as soon as it is built with the bridges and docks you have then. It is the shortest road through your own land to one of your towns, or to one of your docks when going on by sea is clearly shorter. Its convoys keep to that way straight through the front line, even after the enemy pushes onto it. It is only planned again if the site is lost and built again, if its town or dock falls or if a bridge on it is gone.",
-        "Roads now join all your towns, each town linked to its nearest neighbors, and money convoys run both ways along every road. Each road is planned once and kept until one of its towns changes hands.",
-        "The dashed lines on the map are now these convoy roads, shown with the Resources layer. Under fog of war you only see an enemy's roads where you have explored.",
-        "Convoy roads now run from tile to tile instead of cutting straight across the map.",
-        "An armed unit that reaches an enemy convoy anywhere on its road captures it, cargo and all, unless an armed unit of the convoy's own side is right beside it. The convoy then takes a new road to its captor's nearest town and delivers its cargo there.",
-        "The computer builds on its sites first, guards them and raids yours, and sends troops to wait on the road of any convoy of yours that has no escort.",
-        "The computer trades too: it swaps lumber and manpower it can't use in Exchange, re-routes roads where it keeps losing convoys, and builds docks so its towns on different islands trade by sea.",
-        "Towns now send a steady stream of small money convoys, like mines and farms: every 24 seconds each town sends $55 to one of the towns it is linked to, taking them in turn. Towns used to send one $300 convoy at a time, so towns far apart traded less. Computer towns now send them as often as yours do.",
-        "New Trade panel: press the ship button at the top of the screen (the Trade tab on a phone) to see your convoys, what they delivered in the last minute, and what each route brought in and lost over the last five minutes.",
-        "The top bar now keeps income and trade apart. The green number is what you gain every second. The Trade line under it is what your convoys delivered in the last minute.",
-        "Point at your money, manpower or lumber, or tap it on a phone, for a breakdown that adds up: each source of income per second, every kind of upkeep, then trade on its own. It stays open while you read it and keeps up with the numbers.",
-        "Trade links now join your towns, docks, mines, lumber camps and farms. The game still makes the first ones for you. Add your own with Add a link to build your network your way.",
-        "New in Trade: Exchange swaps money, lumber and manpower at a poor rate, so losing your lumber camp or farm no longer leaves you stuck. What you get is worth a quarter of what you give: $2,000 buys 250 lumber or 500 manpower.",
-        "Market news: now and then in a skirmish or multiplayer match, lumber or manpower is worth twice or half as much in Exchange for 3 minutes. A gold banner tells every player, and the Trade panel shows the new prices and how long they last.",
-        "Re-route a road for $2,000. It is planned again through the land you hold now, away from the front and enemy troops, and over any bridges you built since. Use it when the enemy was taking your convoys on a road but the front has since settled, or after you build a bridge or dock. On the road from a mine, lumber camp or farm, it plans that site's whole way again, so a dock built since can take its convoys by sea. Nothing is charged if the way would stay the same.",
-        "Harbors are gone. Any town can now build an admiralty ($1,500 and 300 lumber), which lets your docks train warships, transports, supply ships and marines.",
-        "New building: the dock ($1,500 and 300 lumber, 45 seconds), placed on your own coast. Docks train ships and marines (click one to open its card) and carry convoys over the water from dock to dock.",
-        "Ships from a dock launch into the water beside it, and marines land on the shore next to it. Marines are no longer trained in coastal towns.",
-        "A mine, lumber camp or farm on an island with no town of yours now needs a dock on that island to send anything home.",
-        "Docks are never destroyed in a capture. A dock goes to whoever takes its tile.",
-        "The computer builds its admiralty and docks, links its island sites by sea, and re-routes roads where it keeps losing convoys once the front has settled.",
-        "The computer no longer spends the money for its first factory on troops at the start of a match. Some matches used to go ten minutes without one.",
-        "When enemies come near, a computer town guard that stepped aside to let troops past now goes straight back to its town. Before, a lone raider could walk into the empty town.",
-        "The computer no longer plans a flanking move that ends within range of enemy troops, and a regiment left over when it forms its attack groups now joins a nearby group instead of standing idle.",
-        "Computer fleets waiting off a captured shore for troops that cannot land now sail on after 25 seconds.",
-        "A town that had a harbor in an older save, map or mission now has an admiralty, and a dock on its coast where there is room for one.",
-        "Many more keys, all of them changeable in Settings under Controls: R retreats the selected units, B, U and T open Buildings, Units and Trade, the group keys can be moved, and every building and unit has its own key, shown in the corner of its card.",
-        "New in Settings under Accessibility: Interface size makes everything on screen bigger or smaller, from 80% up to as big as your screen allows (125% on a Steam Deck). It starts on Auto, which makes everything bigger on a screen larger than 1920 by 1080. It is in the Steam game; in a web browser, use the browser's own zoom.",
-        "The Buildings and Units menus are redone. Every card shows the name, the cost, how long it takes and where it is built, with a colored edge for towns, resource sites, docks and open land. A cost you can't pay right now turns red. The cards fill even rows on every screen, from phones to wide monitors.",
-        "Every building's description was checked against the game and rewritten. Forts and hospitals now say how far they reach.",
-        "In narrow windows the top bar no longer runs into the Stats, Cities and Trade buttons. On a phone or tablet, held either way, money, manpower and lumber now fit in one row.",
-        "Lumber in the top bar now has a pile of logs for its icon, and money now shows commas like manpower and lumber (10,000 instead of 10000).",
-        "On a phone held sideways, the unit card's numbers no longer cover the unit's name, the Unit groups bar moves beside the card instead of covering your money, the Buildings menu shows two full rows of cards, and the tab names along the bottom fit.",
-        "In the pause menu, Help and Settings now fill the space under the buttons and scroll on their own, so they no longer run off the bottom of a short screen.",
-        "On touch screens, the campaign's Length and AI difficulty lists now fit their box, and on a narrow phone the Exchange buttons in Trade fit the panel.",
-        "In a window less than 900 pixels tall, the main menu puts its buttons in two columns so all of them fit without scrolling. In a short window, Game Setup keeps the map preview a good size and scrolls the page instead of squeezing it.",
-        "The Layers panel is redone to match the map key. Each layer has an icon and an on/off switch, and clicking or tapping the Layers header folds the panel away until you open it again. On a phone, the Map tab shows the layers first as big buttons, and its map key folds away too.",
-        "On a phone held upright, the name of the open tab along the bottom is now easy to read, and on any phone the Unit groups bar no longer covers the objective.",
-        "Long tutorial steps now scroll inside their box, which keeps clear of the bars at the top and bottom of the screen, so it no longer covers the objective or runs off a phone held sideways. Skip tutorial is easier to tap.",
-        "Campaign briefings and mission messages now fit any screen: the text scrolls and the buttons stay under it. On the campaign map, the army column scrolls in a short window, so the Recruit buttons are never cut off, and on a tablet the selected region has room for its text.",
-        "On a phone held sideways, a dock's card now fits under the top bar with a bigger close button, and Missions keeps Back and Saved games on screen when a tab is empty. On a phone or tablet, Saved games opened from the pause menu no longer opens behind it.",
-        "In the game lobby, a seat's buttons move under the player's name when the column is narrow, instead of cutting the name short. Clan descriptions now take up to two lines, and the friends you can invite to a seat are no longer listed in black on a dark background. On touch screens, player names you can tap are easier to hit.",
-        "In Shop missions, each mission's name, description and Owned badge now have their own lines instead of running together, and long names in Community maps take two lines instead of being cut short.",
-        "On a phone, the tables in the game guide now fit the screen, and on a phone held sideways the objective at the top shows in full. On a clan's page, long member names and the names of rival clans wrap instead of being cut short.",
-        "On a phone, a tablet or in a narrow window, the map editor now scrolls, so the Selection panel under the map is no longer out of reach.",
-        "Eleven new campaigns, each with four linked battles on maps of the real battlefields. Ancient: Alexander: From the Granicus to the Hydaspes, Hannibal: From the Alps to Lake Trasimene and Caesar: The Civil War. Medieval: Richard I: The Third Crusade, Robert the Bruce: The Road to Bannockburn and Edward III: The Crécy Campaign. Napoleonic: Bonaparte in Italy: From Lodi to Rivoli, Wellington in the Peninsula and 1813: From Lützen to Leipzig. Modern: Operation Compass: Sidi Barrani to Beda Fomm and The Central Pacific: Tarawa to Okinawa.",
-        "Every campaign now costs 1,250 gold in Shop › Missions, whatever its era: Berlin 1945, Normandy and Market Garden cost less than before. The older-era campaigns need that era's army.",
-        "Battles from the shop are no longer used up when you win them: replay any battle you own, and any campaign stage you have unlocked, as often as you like. Battles you had already won are playable again. When a war on the Ashen Front ends, in victory or defeat, a New war button starts the next one.",
-        "Storm the walled Persian Gates or send troops over the shepherd's track around them, hold the windmill ridge at Crécy against charge after charge, and march the Imperial Guard out of Leipzig over the causeway to Lindenau as the Allies close in.",
-        "Hold the line at the Trebia while Mago's horsemen wait in the stream bed, lead Caesar's legions over the Genusus at Dyrrhachium, wade the ditch at Perth by night, defend the Cerro de Medellín at Talavera, block the Italian retreat at Beda Fomm and cross the reef at Tarawa.",
-        "Every battle and campaign was played through again and checked against its history. Reinforcements now arrive under the names of their real formations, every campaign battle fields the units that were there on the day, and many briefings and messages now match the map. Saladin attacks your camp at Acre, raiders make for Jaffa behind your line, a French relief army marches on Calais and the Guard reaches Ney at Lützen, while Arnhem, Bastogne and the D-Day landings are harder to win.",
-        "Shop › Missions is split into two tabs, Campaigns and Battles, each showing how many it holds and sorted by era.",
-        "Plainer wording across the game, from battle briefings to unit tooltips, settings and the map editor. The retreat tooltip no longer says retreating units don't shoot back (they do).",
-        "New in Settings › Privacy: choose whether the game shares anonymous usage stats, such as how many matches are played and how far new players get with the tutorial. No names, chat or other personal details are sent, and you can turn it off at any time.",
-        "The tutorial now has resource sites: it shows you how to build a mine, and how convoys and captured sites work.",
-        "The tutorial and the guide now explain trade, admiralties and docks.",
-        "In languages other than English, the tutorial no longer shows the English word \"click\" or \"tap\" when it asks you to pick a town.",
-        "More of the game is translated: these update notes, the names of units, towns and places in battles and campaigns, the battlefield pack preview, unit numbers such as \"10th Infantry\", income per second and other short labels.",
-        "Every map, battle and campaign has resource sites. In the map editor, the new Place deposit tool puts down ore, timber and farmland; leave them out and each side gets its three when the match starts.",
-        "Map editor: set each side's starting lumber under Faction start, and see each side's resource sites in the balance preview. Scenario events can now fire when the player has built a number of mines, lumber camps and farms or captured a number of enemy convoys, and an event can give a side money, manpower or lumber.",
-        "The player at the top of the daily quest leaderboard now wins 100 gold when the day ends. If you aren't online then, the gold is there the next time you play.",
-        "The daily quests now have a weekly champion. The main menu lists this week's days from Monday to Sunday with the top player of each. When the week ends, the player who topped the most days wins another 100 gold and is congratulated on the main menu all the next week.",
-        "How scores work on the daily quest leaderboard now opens a list of the rules instead of a message that vanished after a few seconds. It now also says that every enemy unit you destroy counts, not only regiments, and that time spent paused does not count.",
-        "Daily quests to recruit, destroy or lose a number of regiments now say units, since ships, transports and supply wagons count too.",
-        "Loading a saved game no longer sometimes shows an error message a moment later.",
-        "Alerts are now thin colored banners, all in one style: red for trouble, green for good news, blue for information and gold for market news. One shows at a time, each for at least 3 seconds, while the rest wait their turn. They never cover the menus, panels or buttons, and they wait while a menu such as Trade or the pause menu is open.",
-        "Click any alert to close it. Click one about something on the map, such as a captured convoy, a lost dock, a finished unit or an order you just gave, and the camera moves there and marks the spot. New alerts tell you when one of your towns is under attack or falls, and when you take a town.",
-        "A battle's reports, such as enemy reinforcements arriving, now show as banners and no longer stop the game. Click one to see where it happens. Only the orders at the start of a battle still open in a box.",
-        "Keep training: when you pick a unit, switch on Keep training there before you click the town. The town then trains that unit again whenever it is free and you can afford it, and waits when you can't. A loop on the map marks the town, and its card has a Stop button.",
-        "A unit that is destroyed now falls where it stood, with a flash and a puff of smoke (a cloud of dust in the ancient and medieval eras), instead of vanishing from the map. If it is one of yours, a red banner tells you. Click it to see where."
+    {at:"2026-12-13T00:50:00Z",title:"Resource sites, trade and docks, and eleven new campaigns",sections:[
+        {title:"Resource sites and lumber",items:[
+            "A third resource: lumber. Every building now costs lumber as well as money: a factory 600, a granary 400, an admiralty or dock 300, a fort or hospital 400 and a bridge 160 per water cell. You start with 600 and gain 1 a second while you hold a town.",
+            "Every side now starts with three resource sites on its own land: an ore deposit, timber and farmland. Build a mine ($2,500) for money, a lumber camp ($1,500) for lumber or a farm ($2,000) for manpower. Every 24 seconds each one sends a convoy to your nearest town with $240, 120 lumber or 240 manpower.",
+            "Take the tile of an enemy's site and the building on it is destroyed. The deposit stays, so you can build your own there.",
+            "Sites are marked on the map with colored rings and signs, listed in the map key, and have their own Resources layer button. Each era and battlefield pack has its own look for them."
+        ]},
+        {title:"Convoys and roads",items:[
+            "Convoys now carry money, lumber or manpower, with a sign over each one showing which, and a number rises over the town when one arrives. All convoys now move at 80% of infantry speed.",
+            "Each mine, lumber camp and farm keeps one way for all its convoys, set as soon as it is built with the bridges and docks you have then. It is the shortest road through your own land to one of your towns, or to one of your docks when going on by sea is clearly shorter. Its convoys keep to that way straight through the front line, even after the enemy pushes onto it. It is only planned again if the site is lost and built again, if its town or dock falls or if a bridge on it is gone.",
+            "Roads now join all your towns, each town linked to its nearest neighbors, and money convoys run both ways along every road. Each road is planned once and kept until one of its towns changes hands.",
+            "The dashed lines on the map are now these convoy roads, shown with the Resources layer. Under fog of war you only see an enemy's roads where you have explored.",
+            "Convoy roads now run from tile to tile instead of cutting straight across the map.",
+            "An armed unit that reaches an enemy convoy anywhere on its road captures it, cargo and all, unless an armed unit of the convoy's own side is right beside it. The convoy then takes a new road to its captor's nearest town and delivers its cargo there.",
+            "Towns now send a steady stream of small money convoys, like mines and farms: every 24 seconds each town sends $55 to one of the towns it is linked to, taking them in turn. Towns used to send one $300 convoy at a time, so towns far apart traded less. Computer towns now send them as often as yours do."
+        ]},
+        {title:"Income",items:[
+            "Holding a town no longer pays a flat $12 a second. Instead, each town now earns $5.3 a second (was $3.3).",
+            "The farm in a town is now called a granary. Factories now add $8 a second (was $10) and granaries 6 manpower a second (was 10), so the new sites matter.",
+            "The top bar now keeps income and trade apart. The green number is what you gain every second. The Trade line under it is what your convoys delivered in the last minute.",
+            "Point at your money, manpower or lumber, or tap it on a phone, for a breakdown that adds up: each source of income per second, every kind of upkeep, then trade on its own. It stays open while you read it and keeps up with the numbers."
+        ]},
+        {title:"Trade",items:[
+            "New Trade panel: press the ship button at the top of the screen (the Trade tab on a phone) to see your convoys, what they delivered in the last minute, and what each route brought in and lost over the last five minutes.",
+            "Trade links now join your towns, docks, mines, lumber camps and farms. The game still makes the first ones for you. Add your own with Add a link to build your network your way.",
+            "New in Trade: Exchange swaps money, lumber and manpower at a poor rate, so losing your lumber camp or farm no longer leaves you stuck. What you get is worth a quarter of what you give: $2,000 buys 250 lumber or 500 manpower.",
+            "Market news: now and then in a skirmish or multiplayer match, lumber or manpower is worth twice or half as much in Exchange for 3 minutes. A gold banner tells every player, and the Trade panel shows the new prices and how long they last.",
+            "Re-route a road for $2,000. It is planned again through the land you hold now, away from the front and enemy troops, and over any bridges you built since. Use it when the enemy was taking your convoys on a road but the front has since settled, or after you build a bridge or dock. On the road from a mine, lumber camp or farm, it plans that site's whole way again, so a dock built since can take its convoys by sea. Nothing is charged if the way would stay the same."
+        ]},
+        {title:"Docks and the navy",items:[
+            "Harbors are gone. Any town can now build an admiralty ($1,500 and 300 lumber), which lets your docks train warships, transports, supply ships and marines.",
+            "New building: the dock ($1,500 and 300 lumber, 45 seconds), placed on your own coast. Docks train ships and marines (click one to open its card) and carry convoys over the water from dock to dock.",
+            "Ships from a dock launch into the water beside it, and marines land on the shore next to it. Marines are no longer trained in coastal towns.",
+            "A mine, lumber camp or farm on an island with no town of yours now needs a dock on that island to send anything home.",
+            "Docks are never destroyed in a capture. A dock goes to whoever takes its tile.",
+            "A town that had a harbor in an older save, map or mission now has an admiralty, and a dock on its coast where there is room for one."
+        ]},
+        {title:"Campaigns and battles",items:[
+            "Eleven new campaigns, each with four linked battles on maps of the real battlefields.",
+            "Ancient: Alexander: From the Granicus to the Hydaspes, Hannibal: From the Alps to Lake Trasimene and Caesar: The Civil War.",
+            "Medieval: Richard I: The Third Crusade, Robert the Bruce: The Road to Bannockburn and Edward III: The Crécy Campaign.",
+            "Napoleonic: Bonaparte in Italy: From Lodi to Rivoli, Wellington in the Peninsula and 1813: From Lützen to Leipzig.",
+            "Modern: Operation Compass: Sidi Barrani to Beda Fomm and The Central Pacific: Tarawa to Okinawa.",
+            "Storm the walled Persian Gates or send troops over the shepherd's track around them, hold the windmill ridge at Crécy against charge after charge, and march the Imperial Guard out of Leipzig over the causeway to Lindenau as the Allies close in.",
+            "Hold the line at the Trebia while Mago's horsemen wait in the stream bed, lead Caesar's legions over the Genusus at Dyrrhachium, wade the ditch at Perth by night, defend the Cerro de Medellín at Talavera, block the Italian retreat at Beda Fomm and cross the reef at Tarawa.",
+            "Every battle and campaign was played through again and checked against its history. Reinforcements now arrive under the names of their real formations, every campaign battle fields the units that were there on the day, and many briefings and messages now match the map. Saladin attacks your camp at Acre, raiders make for Jaffa behind your line, a French relief army marches on Calais and the Guard reaches Ney at Lützen, while Arnhem, Bastogne and the D-Day landings are harder to win.",
+            "Every campaign now costs 1,250 gold in Shop › Missions, whatever its era: Berlin 1945, Normandy and Market Garden cost less than before. The older-era campaigns need that era's army.",
+            "Battles from the shop are no longer used up when you win them: replay any battle you own, and any campaign stage you have unlocked, as often as you like. Battles you had already won are playable again. When a war on the Ashen Front ends, in victory or defeat, a New war button starts the next one.",
+            "Shop › Missions is split into two tabs, Campaigns and Battles, each showing how many it holds and sorted by era."
+        ]},
+        {title:"Combat and balance",items:[
+            "Armor now costs $5,500 instead of $8,000, and its upkeep is $2.50 a second instead of $4, so it is worth buying when you run short of manpower.",
+            "Every land unit now has the same weapon range, 50, and warships reach 80. A unit that is shot at always fires back at its attacker, even at a warship beyond its own range or an enemy it can't see. Generals no longer add range.",
+            "Transports and supply ships now carry a very weak gun, so they fire back when shot at. They still can't be sent to attack.",
+            "Warships are stronger and cheaper to crew: 400 HP (was 300), damage 18 (was 14), $7,000 (was $7,600) and 4,000 manpower (was 10,000). Their upkeep is $2 a second (was $1.50).",
+            "Every experience rank now makes a unit hit harder: Trained +3% damage, Seasoned +6% and Veteran +10%. Before, only veterans got a bonus. The unit card now says so, where it used to claim +10% to all combat stats.",
+            "Marines now hit harder away from water and beaches, at 85% of their full strength (was 60%)."
+        ]},
+        {title:"The computer opponent",items:[
+            "The computer builds on its sites first, guards them and raids yours, and sends troops to wait on the road of any convoy of yours that has no escort.",
+            "The computer trades too: it swaps lumber and manpower it can't use in Exchange, re-routes roads where it keeps losing convoys, and builds docks so its towns on different islands trade by sea.",
+            "The computer no longer spends the money for its first factory on troops at the start of a match. Some matches used to go ten minutes without one.",
+            "When enemies come near, a computer town guard that stepped aside to let troops past now goes straight back to its town. Before, a lone raider could walk into the empty town.",
+            "The computer no longer plans a flanking move that ends within range of enemy troops, and a regiment left over when it forms its attack groups now joins a nearby group instead of standing idle.",
+            "Computer fleets waiting off a captured shore for troops that cannot land now sail on after 25 seconds."
+        ]},
+        {title:"Daily quests",items:[
+            "The player at the top of the daily quest leaderboard now wins 100 gold when the day ends. If you aren't online then, the gold is there the next time you play.",
+            "The daily quests now have a weekly champion. The main menu lists this week's days from Monday to Sunday with the top player of each. When the week ends, the player who topped the most days wins another 100 gold and is congratulated on the main menu all the next week.",
+            "How scores work on the daily quest leaderboard now opens a list of the rules instead of a message that vanished after a few seconds. It now also says that every enemy unit you destroy counts, not only regiments, and that time spent paused does not count.",
+            "Daily quests to recruit, destroy or lose a number of regiments now say units, since ships, transports and supply wagons count too."
+        ]},
+        {title:"Alerts and orders",items:[
+            "Alerts are now thin colored banners, all in one style: red for trouble, green for good news, blue for information and gold for market news. One shows at a time, each for at least 3 seconds, while the rest wait their turn. They never cover the menus, panels or buttons, and they wait while a menu such as Trade or the pause menu is open.",
+            "Click any alert to close it. Click one about something on the map, such as a captured convoy, a lost dock, a finished unit or an order you just gave, and the camera moves there and marks the spot. New alerts tell you when one of your towns is under attack or falls, and when you take a town.",
+            "A battle's reports, such as enemy reinforcements arriving, now show as banners and no longer stop the game. Click one to see where it happens. Only the orders at the start of a battle still open in a box.",
+            "A unit that is destroyed now falls where it stood, with a flash and a puff of smoke (a cloud of dust in the ancient and medieval eras), instead of vanishing from the map. If it is one of yours, a red banner tells you. Click it to see where.",
+            "Keep training: when you pick a unit, switch on Keep training there before you click the town. The town then trains that unit again whenever it is free and you can afford it, and waits when you can't. A loop on the map marks the town, and its card has a Stop button."
+        ]},
+        {title:"Controls and settings",items:[
+            "Many more keys, all of them changeable in Settings under Controls: R retreats the selected units, B, U and T open Buildings, Units and Trade, the group keys can be moved, and every building and unit has its own key, shown in the corner of its card.",
+            "New in Settings under Accessibility: Interface size makes everything on screen bigger or smaller, from 80% up to as big as your screen allows (125% on a Steam Deck). It starts on Auto, which makes everything bigger on a screen larger than 1920 by 1080. It is in the Steam game; in a web browser, use the browser's own zoom."
+        ]},
+        {title:"Menus and screens",items:[
+            "The Buildings and Units menus are redone. Every card shows the name, the cost, how long it takes and where it is built, with a colored edge for towns, resource sites, docks and open land. A cost you can't pay right now turns red. The cards fill even rows on every screen, from phones to wide monitors.",
+            "Every building's description was checked against the game and rewritten. Forts and hospitals now say how far they reach.",
+            "The Layers panel is redone to match the map key. Each layer has an icon and an on/off switch, and clicking or tapping the Layers header folds the panel away until you open it again. On a phone, the Map tab shows the layers first as big buttons, and its map key folds away too.",
+            "Lumber in the top bar now has a pile of logs for its icon, and money now shows commas like manpower and lumber (10,000 instead of 10000).",
+            "In a window less than 900 pixels tall, the main menu puts its buttons in two columns so all of them fit without scrolling. In a short window, Game Setup keeps the map preview a good size and scrolls the page instead of squeezing it.",
+            "In narrow windows the top bar no longer runs into the Stats, Cities and Trade buttons. On a phone or tablet, held either way, money, manpower and lumber now fit in one row.",
+            "In the pause menu, Help and Settings now fill the space under the buttons and scroll on their own, so they no longer run off the bottom of a short screen.",
+            "Many fixes for phones, tablets and short windows: the unit card, the Unit groups bar, tutorial steps, briefings, the campaign map, the lobby, the shop, the guide and the map editor now fit the screen, and long names wrap instead of being cut short."
+        ]},
+        {title:"Tutorial, guide and map editor",items:[
+            "The tutorial now has resource sites: it shows you how to build a mine, and how convoys and captured sites work.",
+            "The tutorial and the guide now explain trade, admiralties and docks.",
+            "In languages other than English, the tutorial no longer shows the English word \"click\" or \"tap\" when it asks you to pick a town.",
+            "Every map, battle and campaign has resource sites. In the map editor, the new Place deposit tool puts down ore, timber and farmland; leave them out and each side gets its three when the match starts.",
+            "Map editor: set each side's starting lumber under Faction start, and see each side's resource sites in the balance preview. Scenario events can now fire when the player has built a number of mines, lumber camps and farms or captured a number of enemy convoys, and an event can give a side money, manpower or lumber."
+        ]},
+        {title:"Other changes",items:[
+            "More of the game is translated: these update notes, the names of units, towns and places in battles and campaigns, the battlefield pack preview, unit numbers such as \"10th Infantry\", income per second and other short labels.",
+            "Plainer wording across the game, from battle briefings to unit tooltips, settings and the map editor. The retreat tooltip no longer says retreating units don't shoot back (they do).",
+            "Loading a saved game no longer sometimes shows an error message a moment later."
+        ]}
     ]},
     {at:"2026-12-05T23:40:00Z",title:"30 languages, Diorama 3D, eight new battles, replays and custom maps",items:[
         "Simple Wars now speaks 30 languages: English, Arabic, Bulgarian, Chinese (Simplified), Chinese (Traditional), Czech, Danish, Dutch, Finnish, French, German, Greek, Hungarian, Indonesian, Italian, Japanese, Korean, Norwegian, Polish, Portuguese (Brazil), Portuguese (Portugal), Romanian, Russian, Spanish (Latin America), Spanish (Spain), Swedish, Thai, Turkish, Ukrainian and Vietnamese.",

@@ -110,20 +110,6 @@ function wireUiScaleSelect() {
     // (a zoom from elsewhere, such as the window's own zoom keys, goes back to the chosen size)
     window.addEventListener('resize', () => wodApplyUiScale());
 }
-/** Settings, Privacy: share anonymous usage stats (js/play-stats.js); turned off, nothing more is sent. */
-function wireShareStatsCheckbox() {
-    document.querySelectorAll('.opt-share-stats-sync').forEach(el => { el.checked = gameData.uiSettings.shareStats !== false; });
-    if(window._wodShareStatsCheckboxBound) return;
-    window._wodShareStatsCheckboxBound = true;
-    document.addEventListener('change', e => {
-        const t = e.target;
-        if(!t || !t.classList || !t.classList.contains('opt-share-stats-sync')) return;
-        gameData.uiSettings.shareStats = !!t.checked;
-        document.querySelectorAll('.opt-share-stats-sync').forEach(el => { el.checked = !!t.checked; });
-        saveUiSettings();
-        if(typeof wodPlayStatsFlush === 'function') wodPlayStatsFlush();
-    });
-}
 function syncOrderArrowsPathfindingCheckbox() {
     let on = !!(gameData.uiSettings && gameData.uiSettings.orderArrowsUsePathfinding);
     document.querySelectorAll('.opt-order-arrows-follow-pathfinding-sync').forEach(el => { el.checked = on; });

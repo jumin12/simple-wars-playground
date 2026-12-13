@@ -1,9 +1,8 @@
-// Play stats: while "Share anonymous usage stats" is on (Settings, Privacy; on unless the player turns it off), the game
-// tells the relay a few things it does, for the admin's Play stats view (server/play-stats.js keeps daily totals only):
+// Play stats: the game tells the relay a few things it does, for the admin's Play stats view (server/play-stats.js keeps daily totals only):
 // a session with the language, the name chosen at the first launch, the tutorial started, finished or skipped, and each
 // match's start and end (its kind, the mission, the result and how many minutes it lasted). Nothing else: no names,
-// chat, maps or orders. Events wait (at most 20) until the game is signed in with the relay; turning the switch off
-// drops them, and sends nothing more.
+// chat, maps or orders. Events wait (at most 20) until the game is signed in with the relay. Settings had a switch for
+// this until 17.8 (uiSettings.shareStats, still saved by js/core.js): a player who turned it off then still sends nothing.
 // Part of the game script; loaded by index.html in a fixed order (see the list there).
 
 const WodPlayStats = { queue: [], sessionSent: false };
