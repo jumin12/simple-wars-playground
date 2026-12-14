@@ -1200,14 +1200,14 @@
                         <li>Re-route costs $2,000 and plans a road again through the land you hold now, away from the front and enemy troops where your land allows. It also crosses bridges finished since the road was planned. On a site's road it plans the site's whole way again, so a dock built since can take its convoys by sea when that is clearly shorter. If nothing would change, nothing is charged.</li>
                         <li>Use Re-route when the enemy was taking convoys on a road but the front has since settled, or after you build a bridge or dock that gives a shorter way. Convoys already on the old road keep to it. Sea lanes can't be re-routed.</li>
                         <li>Convoys are unarmed. An armed enemy unit that reaches one captures it, cargo and all, unless an armed unit of your own is beside it. At sea, an enemy warship does the same.</li>
-                        <li>Exchange, also in Trade, swaps money, lumber and manpower at a poor rate: what you get is worth a quarter of what you give. $2,000 buys 250 lumber or 500 manpower, and 1,000 lumber buys $500. Use it when you run short of one, such as after losing your lumber camp.</li>
+                        <li>Exchange, also in Trade, swaps money, lumber and manpower at a poor rate: you give about three and a half times the worth of what you get. $1,800 buys 250 lumber or 500 manpower, and 900 lumber buys $500. Use it when you run short of one, such as after losing your lumber camp.</li>
                         <li>Now and then in a skirmish or multiplayer match, market news makes lumber or manpower worth twice or half as much in Exchange for 3 minutes. A gold banner announces it, and Trade shows the new prices and the time left.</li>
                     </ul>
                     <p><strong>Upkeep.</strong> Every unit costs a little money each second (see the unit table). If your money runs out while your upkeep is higher than your income, your units lose 2.5% of their maximum HP every second until you can pay again. <strong>Disband</strong> on the unit card removes a unit and its upkeep, with no refund (unload a transport first).</p>
                     <h4>Recruiting</h4>
                     <ul>
                         <li>Open <strong>Units</strong>, choose a unit, then click one of your towns that can train it. Press <kbd>Esc</kbd> to cancel.</li>
-                        <li>Warships, transports, supply ships and marines are trained at your docks instead. Choose one and click a dock, or click a dock to open its card and train from there.</li>
+                        <li>Warships, transports and supply ships are trained at your docks instead. Choose one and click a dock, or click a dock to open its card and train from there. Marines train in a town with an admiralty.</li>
                         <li>You pay the full cost at once. The unit appears beside the town when its training time is up, or as soon as there is room beside the town; you never lose a paid unit for lack of space.</li>
                         <li>Each town handles one order at a time: one unit or one building.</li>
                         <li>To have a town train the same unit again and again, switch on Keep training there in the bar at the top before you click the town. It starts the next one whenever it is free and you can afford it. Select the town to stop it.</li>
@@ -1220,8 +1220,8 @@
                             <tbody>
                                 <tr><th scope="row">Factory</th><td data-label="Cost">$4,000 · 600 lumber</td><td data-label="Where">One per town</td><td data-label="Effect">+$8/s. The town can train armor and motorized infantry.</td></tr>
                                 <tr><th scope="row">Granary</th><td data-label="Cost">$2,400 · 400 lumber</td><td data-label="Where">One per town</td><td data-label="Effect">+6 MP/s.</td></tr>
-                                <tr><th scope="row">Admiralty</th><td data-label="Cost">$1,500 · 300 lumber</td><td data-label="Where">One per town, any town</td><td data-label="Effect">Your docks can train warships, transports, supply ships and marines. One is enough for all of them.</td></tr>
-                                <tr><th scope="row">Dock</th><td data-label="Cost">$1,500 · 300 lumber</td><td data-label="Where">Your own coast</td><td data-label="Effect">Trains ships and marines, and carries convoys over the water.</td></tr>
+                                <tr><th scope="row">Admiralty</th><td data-label="Cost">$1,500 · 300 lumber</td><td data-label="Where">One per town, any town</td><td data-label="Effect">Your docks can train warships, transports and supply ships, and the town can train marines. One is enough for all your docks.</td></tr>
+                                <tr><th scope="row">Dock</th><td data-label="Cost">$1,500 · 300 lumber</td><td data-label="Where">Your own coast</td><td data-label="Effect">Trains ships and carries convoys over the water.</td></tr>
                                 <tr><th scope="row">Fort</th><td data-label="Cost">$3,000 · 400 lumber</td><td data-label="Where">Your own land outside towns</td><td data-label="Effect">Your troops within about 4 tiles take 20% less damage, and enemy troops there move 20% slower. See <a href="#helpGuide-supply" onclick="return wodHelpGuideJump(this)">Supply and healing</a>.</td></tr>
                                 <tr><th scope="row">Hospital</th><td data-label="Cost">$3,000 · 400 lumber</td><td data-label="Where">Your own land outside towns</td><td data-label="Effect">Your units within about 4 tiles heal 3% of their strength a second while they are not fighting.</td></tr>
                                 <tr><th scope="row">Mine</th><td data-label="Cost">$2,500 · 300 lumber</td><td data-label="Where">An ore deposit on your land</td><td data-label="Effect">$240 by convoy every 24 s.</td></tr>
@@ -1233,7 +1233,7 @@
                     </div>
                     <ul>
                         <li>Mines, lumber camps and farms take 40 seconds, docks 45, and every other building 60.</li>
-                        <li>Factories, granaries and admiralties count as the town's one order. Forts, hospitals, bridges, docks, mines, lumber camps and farms are built out on the map and don't. A dock trains one ship or one regiment of marines at a time, apart from its town.</li>
+                        <li>Factories, granaries and admiralties count as the town's one order. Forts, hospitals, bridges, docks, mines, lumber camps and farms are built out on the map and don't. A dock trains one ship at a time, apart from its town.</li>
                         <li>Forts and hospitals go on your own land, but not on water, mountains or town tiles.</li>
                         <li>A clock beside the town or site counts down the seconds left. Pausing stops it.</li>
                         <li><strong>A town under attack pauses its order</strong> until the danger passes, and you keep what you paid. A town is under attack while there is fighting on its tiles (enemy fire from outside counts, warships too), while an enemy holds or stands on any of its tiles, or while it is cut off. You can't start a new order there until it clears.</li>
@@ -1250,7 +1250,7 @@
                                 <tr><th scope="row"><canvas id="menuHelpCanvasUnitLight" class="help-guide-unit-icon" width="40" height="40" aria-hidden="true"></canvas>Infantry</th><td data-label="Cost">$1,000 · 2,000 MP</td><td data-label="Time" class="num">15 s</td><td data-label="HP" class="num">100</td><td data-label="Upkeep" class="num">$0.45/s</td><td data-label="Needs">Any town</td><td data-label="Good at">Cheap and flexible. Strong cover in forest, hills and towns.</td></tr>
                                 <tr><th scope="row"><canvas id="menuHelpCanvasUnitMotorized" class="help-guide-unit-icon" width="40" height="40" aria-hidden="true"></canvas>Motorized infantry</th><td data-label="Cost">$3,000 · 2,400 MP</td><td data-label="Time" class="num">23 s</td><td data-label="HP" class="num">180</td><td data-label="Upkeep" class="num">$1.25/s</td><td data-label="Needs">Factory</td><td data-label="Good at">Stronger and 10% faster than infantry. Forest, hills, swamp and towns slow it down.</td></tr>
                                 <tr><th scope="row"><canvas id="menuHelpCanvasUnitMountaineer" class="help-guide-unit-icon" width="40" height="40" aria-hidden="true"></canvas>Mountaineers</th><td data-label="Cost">$1,600 · 2,000 MP</td><td data-label="Time" class="num">20 s</td><td data-label="HP" class="num">85</td><td data-label="Upkeep" class="num">$0.55/s</td><td data-label="Needs">Any town</td><td data-label="Good at">The only unit that can enter mountains. Very strong on hills and mountains, weak on open ground.</td></tr>
-                                <tr><th scope="row"><canvas id="menuHelpCanvasUnitMarine" class="help-guide-unit-icon" width="40" height="40" aria-hidden="true"></canvas>Marines</th><td data-label="Cost">$1,000 · 2,000 MP</td><td data-label="Time" class="num">20 s</td><td data-label="HP" class="num">100</td><td data-label="Upkeep" class="num">$0.45/s</td><td data-label="Needs">Dock and admiralty</td><td data-label="Good at">Cross water without attrition. Full strength on water and beaches, a little weaker inland.</td></tr>
+                                <tr><th scope="row"><canvas id="menuHelpCanvasUnitMarine" class="help-guide-unit-icon" width="40" height="40" aria-hidden="true"></canvas>Marines</th><td data-label="Cost">$1,000 · 2,000 MP</td><td data-label="Time" class="num">20 s</td><td data-label="HP" class="num">100</td><td data-label="Upkeep" class="num">$0.45/s</td><td data-label="Needs">Admiralty in the town</td><td data-label="Good at">Cross water without attrition. Full strength on water and beaches, a little weaker inland.</td></tr>
                                 <tr><th scope="row"><canvas id="menuHelpCanvasUnitHeavy" class="help-guide-unit-icon" width="40" height="40" aria-hidden="true"></canvas>Armor</th><td data-label="Cost">$5,500 · 2,000 MP</td><td data-label="Time" class="num">25 s</td><td data-label="HP" class="num">300</td><td data-label="Upkeep" class="num">$2.50/s</td><td data-label="Needs">Factory</td><td data-label="Good at">Hits hardest and lasts longest, but 10% slower. Best on open ground; poor in forest, hills and swamp. In towns it hits less hard but takes less damage.</td></tr>
                                 <tr><th scope="row"><canvas id="menuHelpCanvasUnitShip" class="help-guide-unit-icon" width="40" height="40" aria-hidden="true"></canvas>Warship</th><td data-label="Cost">$7,000 · 4,000 MP</td><td data-label="Time" class="num">30 s</td><td data-label="HP" class="num">400</td><td data-label="Upkeep" class="num">$2.00/s</td><td data-label="Needs">Dock and admiralty</td><td data-label="Good at">Fights other ships and anything near the shore.</td></tr>
                                 <tr><th scope="row"><canvas id="menuHelpCanvasUnitTransport" class="help-guide-unit-icon" width="40" height="40" aria-hidden="true"></canvas>Transport</th><td data-label="Cost">$2,000 · 1,000 MP</td><td data-label="Time" class="num">18 s</td><td data-label="HP" class="num">50</td><td data-label="Upkeep" class="num">$0.60/s</td><td data-label="Needs">Dock and admiralty</td><td data-label="Good at">Carries one land unit across water. Fragile.</td></tr>
@@ -1361,8 +1361,8 @@
                 <section id="helpGuide-navy" class="help-guide-section" tabindex="-1">
                     <h3><span class="help-guide-num">9</span>The navy</h3>
                     <h4>Admiralty and docks</h4>
-                    <p>Any town can build an admiralty. While you hold one, your docks can train warships, transports, supply ships and marines. If you lose your last admiralty, your docks keep working but can't start new ships or marines.</p>
-                    <p>A dock goes on a tile of your own coast with open water beside it, not on a town center, and at least two tiles from any other dock. Ships it trains launch into the water beside it, and marines land on the shore next to it. Docks also carry your convoys over the water. A site whose way was planned before you built a dock keeps its road until you re-route it in Trade.</p>
+                    <p>Any town can build an admiralty. While you hold one, your docks can train warships, transports and supply ships, and each town with an admiralty can train marines. If you lose your last admiralty, your docks keep working but can't start new ships.</p>
+                    <p>A dock goes on a tile of your own coast with open water beside it, not on a town center, and at least two tiles from any other dock. Ships it trains launch into the water beside it. Docks also carry your convoys over the water. A site whose way was planned before you built a dock keeps its road until you re-route it in Trade.</p>
                     <h4>Ships</h4>
                     <ul>
                         <li><strong>Warships</strong> stay on the water. They can hit land units near the shore but never capture land.</li>
@@ -1372,7 +1372,7 @@
                         <li>Ships repair near your towns: see <a href="#helpGuide-supply" onclick="return wodHelpGuideJump(this)">Healing</a>.</li>
                     </ul>
                     <h4>Marines</h4>
-                    <p>Marines are trained at a dock, like ships, once you have an admiralty. They move through water at 90% speed with no attrition, fight at full strength on water and beaches, and hit a little less hard inland. They can't heal while in the water.</p>
+                    <p>Marines are trained in a town with an admiralty, like other troops. They move through water at 90% speed with no attrition, fight at full strength on water and beaches, and hit a little less hard inland. They can't heal while in the water.</p>
                     <h4>Other troops in water</h4>
                     <p>Infantry, armor and the other land units can wade into water if you order them to, at 90% speed. They are out of supply there, hit about half as hard and take 40–60% more damage, so use transports or bridges instead.</p>
                     <h4>Bridges</h4>
@@ -2304,7 +2304,7 @@
                 <div class="wod-m-sheet wod-m-sheet--units">
                     <div class="wod-m-sheet-banner">
                         <span class="wod-m-sheet-title">Army</span>
-                        <span class="wod-m-sheet-sub">Most units train in your towns. Ships and marines train at your docks.</span>
+                        <span class="wod-m-sheet-sub">Most units train in your towns. Ships train at your docks.</span>
                     </div>
                     <div class="bottom-bar wod-prod-grid" id="buildUnitsBarMobile">
                         <button type="button" class="build-btn" onclick="buyUnit('light')">Infantry</button>
@@ -2736,52 +2736,52 @@
     <script src="battle-audio.js?v=a7356989e2"></script>
     <script src="campaign-ui.js?v=1654292d2f"></script>
     <!-- Game script, in load order: functions and constants per area first, js/main.js (startup) last. -->
-    <script src="js/changelog.js?v=beac84685f"></script>
+    <script src="js/changelog.js?v=78e79ade5e"></script>
     <script src="js/i18n.js?v=654651ac0c"></script>
     <script src="js/core.js?v=698f60dc07"></script>
     <script src="js/world.js?v=6795cc9fcc"></script>
-    <script src="js/units.js?v=f895abbe81"></script>
+    <script src="js/units.js?v=a444244a67"></script>
     <script src="js/eras.js?v=313f5b465b"></script>
     <script src="js/mapgen-sym.js?v=8dabd40e18"></script>
     <script src="js/mapgen.js?v=a31bc2f9c2"></script>
     <script src="js/workers.js?v=7c5e70aa64"></script>
     <script src="js/territory.js?v=2d26bc73c0"></script>
-    <script src="js/movement.js?v=e22b3c525a"></script>
-    <script src="js/orders.js?v=142a84fa9d"></script>
+    <script src="js/movement.js?v=95a79e7de8"></script>
+    <script src="js/orders.js?v=d1940ccd04"></script>
     <script src="js/deploy.js?v=852bfb5d41"></script>
     <script src="js/economy.js?v=242cac153d"></script>
-    <script src="js/production.js?v=e6974e69fc"></script>
+    <script src="js/production.js?v=702161773d"></script>
     <script src="js/resources.js?v=2b2fd82c89"></script>
-    <script src="js/trade.js?v=bb3f353aab"></script>
+    <script src="js/trade.js?v=c2e3dd1cd0"></script>
     <script src="js/sim.js?v=69a6e89159"></script>
     <script src="js/fog.js?v=1202a9511b"></script>
     <!-- The AI, by concern (js/ai/brain.js explains the parts and the engine's entry points). -->
     <script src="js/ai/brain.js?v=77a01c4d7a"></script>
     <script src="js/ai/knowledge.js?v=b97fd5be92"></script>
     <script src="js/ai/orders.js?v=b098629e3f"></script>
-    <script src="js/ai/economy.js?v=39a5c128ae"></script>
+    <script src="js/ai/economy.js?v=dca5870dcb"></script>
     <script src="js/ai/defence.js?v=b0f3f0bda6"></script>
     <script src="js/ai/task-forces.js?v=4d8a3b6239"></script>
     <script src="js/ai/fronts.js?v=914fdf7c08"></script>
     <script src="js/ai/navy.js?v=a0c87b6c7f"></script>
-    <script src="js/ai/medical.js?v=2dc0fce4c2"></script>
+    <script src="js/ai/medical.js?v=17bb024335"></script>
     <script src="js/ai/field-command.js?v=af48537539"></script>
     <script src="js/render-terrain.js?v=63a9c73ee3"></script>
     <script src="js/render-units.js?v=175f463a55"></script>
     <script src="js/render-orders.js?v=dd9c691ac4"></script>
     <script src="js/render.js?v=a68f5a8e21"></script>
-    <script src="js/ui.js?v=61e8a31967"></script>
+    <script src="js/ui.js?v=320003259b"></script>
     <script src="js/report.js?v=e021dcb488"></script>
     <script src="js/keybinds.js?v=12ea3f5132"></script>
-    <script src="js/input.js?v=c317ef205c"></script>
+    <script src="js/input.js?v=1601eff63b"></script>
     <script src="js/saves.js?v=8c50d638cc"></script>
-    <script src="js/game-saves.js?v=5d73f96b99"></script>
+    <script src="js/game-saves.js?v=316d249671"></script>
     <script src="js/progress.js?v=532f6e148a"></script>
     <script src="js/shop.js?v=1a35316925"></script>
     <script src="js/audio.js?v=e47e9ed124"></script>
     <script src="js/missions.js?v=2badf10122"></script>
-    <script src="js/campaign.js?v=30e424432e"></script>
-    <script src="js/multiplayer.js?v=f48d5edc52"></script>
+    <script src="js/campaign.js?v=892213fb8e"></script>
+    <script src="js/multiplayer.js?v=456d5ae879"></script>
     <script src="js/clans.js?v=e195d12c05"></script>
     <script src="js/admin.js?v=7c14d9459a"></script>
     <script src="js/mp-chat.js?v=cc4082fca5"></script>
@@ -2794,7 +2794,7 @@
     <script src="js/map-library.js?v=5a21fb25d2"></script>
     <script src="js/game.js?v=69347a2b41"></script>
     <script src="js/dev.js?v=1fec22765c"></script>
-    <script src="js/tutorial.js?v=18c0293503"></script>
+    <script src="js/tutorial.js?v=6379cfbc18"></script>
     <script src="js/main.js?v=01cfd33e2a"></script>
     <script src="map-editor.js?v=4c0a2f3c87"></script>
 </body>

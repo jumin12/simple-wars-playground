@@ -2602,7 +2602,7 @@ function wodCampaignOnBattleStart() {
             'Opening reserves: $' + startCash.toLocaleString() + ' and ' + startMp.toLocaleString() + ' manpower.',
             incomeLine].filter(Boolean).join('\n'),
         enemyLine,
-        'Recruit more troops with money and manpower as usual. Armor and motorized troops need factories. Ships and marines need an admiralty and are trained at docks. Use Call reserves to bring in troops already in your army at no cost. Survivors rejoin your campaign army up to its size limit; reserves you did not deploy stay safe. Every loss here is permanent.',
+        'Recruit more troops with money and manpower as usual. Armor and motorized troops need factories. Ships need an admiralty and are trained at docks. Marines are trained in a town with an admiralty. Use Call reserves to bring in troops already in your army at no cost. Survivors rejoin your campaign army up to its size limit; reserves you did not deploy stay safe. Every loss here is permanent.',
         'Deployment: place your troops in your territory by right-clicking, dragging a formation line or drawing a path, then press Begin battle. Pan with WASD or the arrow keys.'
     ].filter(Boolean).join('\n\n');
     setGameSpeed(0, true);

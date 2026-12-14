@@ -348,6 +348,30 @@
       ],
       "desc": "Supply over ocean routes."
     },
+    "verify-lake-encirclement": {
+      "tiers": [
+        "game"
+      ],
+      "desc": "Ground on a lake inside enemy land is encircled and, when empty, taken like ground inland; the sea, a lake with an unheld shore and a lake that touches your own supplied land stay a way out. A marine beside a lake the enemy rings gets no supply from it."
+    },
+    "verify-routed-ai": {
+      "tiers": [
+        "game"
+      ],
+      "desc": "A routed unit holds its fire while it runs, the player's and the computer's alike, and the computer gives its routed units no orders (its medical service included) until they rally; a unit that has not broken still fires and takes orders."
+    },
+    "verify-marine-bridge-water": {
+      "tiers": [
+        "game"
+      ],
+      "desc": "With a bridge elsewhere on the map, the player's marine and a computer marine ordered across a strait swim straight over (they used to stop at the beach and re-route over and over), a marine sent into the strait gets there, and infantry still walks round over the bridge."
+    },
+    "verify-marine-admiralty": {
+      "tiers": [
+        "game"
+      ],
+      "desc": "Marines train in a town with an admiralty and come out beside it; a town without one, and every dock, cannot train them (with the reason shown), repeat training follows the same rule, the computer recruits marines the same way and the dock card offers only ships."
+    },
     "verify-partitions-movement-supply": {
       "tiers": [
         "fast",

@@ -1,6 +1,6 @@
 'use strict';
 // Exchange in the Trade panel (js/trade.js WOD_TRADE_EXCHANGE): each row gives a lot worth $500 (250 lumber, $500 or
-// 500 manpower) for four times its worth in either of the other two. A click pays and credits at once; a swap you can't pay
+// 500 manpower) for 3.6 times its worth in either of the other two ($1,800, 900 lumber or 1,800 manpower). A click pays and credits at once; a swap you can't pay
 // for is a disabled button; the host applies a guest's swap for that seat only and ignores anything not offered.
 // The T key opens the panel. Screenshot: output/trade-exchange/panel.png
 // Usage: node scripts/verify-trade-exchange.js
@@ -38,8 +38,8 @@ const OUT = path.join(path.resolve(__dirname, '..'), 'output/trade-exchange'); f
         res.manpowerForMoney = await stock();
         await page.waitForTimeout(600);
         res.rowsAfter = await rows();
-        // (the rule holds without the button too: $999 can't buy a lot of lumber)
-        res.refused = await page.evaluate(() => { gameData.money = 1999; const ok = wodTradeExchange(1, 'lumber', 'money', true); return { ok, same: gameData.money === 1999 }; });
+        // (the rule holds without the button too: $1,799 can't buy a lot of lumber)
+        res.refused = await page.evaluate(() => { gameData.money = 1799; const ok = wodTradeExchange(1, 'lumber', 'money', true); return { ok, same: gameData.money === 1799 }; });
 
         // the host applies a guest's swap for that seat
         res.host = await page.evaluate(() => {
@@ -59,15 +59,15 @@ const OUT = path.join(path.resolve(__dirname, '..'), 'output/trade-exchange'); f
     console.log(JSON.stringify(res, null, 1));
     assert.ok(res.open, 'T opens Trade');
     assert.deepEqual(res.rows.map(r => r.get), ['250 lumber', '$500', '500 manpower'], 'one row for each resource you get');
-    assert.deepEqual(res.rows.map(r => r.pay.map(p => p.text)), [['$2,000', '2,000 manpower'], ['1,000 lumber', '2,000 manpower'], ['$2,000', '1,000 lumber']], 'what each costs');
+    assert.deepEqual(res.rows.map(r => r.pay.map(p => p.text)), [['$1,800', '1,800 manpower'], ['900 lumber', '1,800 manpower'], ['$1,800', '900 lumber']], 'what each costs');
     assert.deepEqual(res.rows.map(r => r.pay.map(p => p.disabled)), [[false, false], [true, false], [false, true]], 'swaps you can\'t pay for are disabled (800 lumber, 3,000 manpower)');
     assert.deepEqual(res.before, { money: 6000, lumber: 800, manpower: 3000 });
-    assert.deepEqual(res.lumberForMoney, { money: 4000, lumber: 1050, manpower: 3000 }, '$2,000 buys 250 lumber');
-    assert.deepEqual(res.moneyForLumber, { money: 4500, lumber: 50, manpower: 3000 }, '1,000 lumber buys $500');
-    assert.deepEqual(res.manpowerForMoney, { money: 2500, lumber: 50, manpower: 3500 }, '$2,000 buys 500 manpower');
+    assert.deepEqual(res.lumberForMoney, { money: 4200, lumber: 1050, manpower: 3000 }, '$1,800 buys 250 lumber');
+    assert.deepEqual(res.moneyForLumber, { money: 4700, lumber: 150, manpower: 3000 }, '900 lumber buys $500');
+    assert.deepEqual(res.manpowerForMoney, { money: 2900, lumber: 150, manpower: 3500 }, '$1,800 buys 500 manpower');
     assert.ok(res.rowsAfter[1].pay[0].disabled && !res.rowsAfter[0].pay[0].disabled, 'the buttons follow what you have');
     assert.deepEqual(res.refused, { ok: false, same: true }, 'a swap you cannot pay for is refused');
-    assert.deepEqual(res.host.once, { money: 2000, lumber: 250 }, 'the host swaps for the guest\'s seat');
+    assert.deepEqual(res.host.once, { money: 2200, lumber: 250 }, 'the host swaps for the guest\'s seat');
     assert.deepEqual(res.host.after, res.host.once, 'swaps not offered are ignored');
     assert.ok(res.host.p1same, 'the host\'s own stock is untouched');
     assert.deepEqual(res.errors, [], 'no page errors');

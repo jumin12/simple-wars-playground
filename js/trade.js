@@ -19,7 +19,8 @@
 // because a bridge or dock was built (2026-12-08, the user's rule).
 //
 // The admiralty is the town building kept under the old harbor key ('harbor', city.hasHarbor). It lets its side train
-// warships, transports, supply ships and marines, which are trained at docks (js/production.js). A dock changes hands
+// warships, transports and supply ships, which are trained at docks (js/production.js), and lets its own town train marines
+// (at docks until 2026-12-13, when the player asked for them in the admiralty's town). A dock changes hands
 // with its tile; it is never destroyed.
 
 const WOD_PRICE_DOCK = 1500;
@@ -36,7 +37,7 @@ const WOD_TRADE_MAX_LINKS = 160;
 WOD_BUILD_LUMBER.dock = 300;
 WOD_PRODUCTION_SECONDS.dock = 45;
 
-function wodIsDockMode(mode) { return mode === 'ship' || mode === 'transport' || mode === 'supply' || mode === 'marine'; }
+function wodIsDockMode(mode) { return mode === 'ship' || mode === 'transport' || mode === 'supply'; }
 function wodTradeClock() { return gameData._aiEconomyClock || 0; }
 function wodCellDist(a, b) { return Math.hypot(a.q - b.q, a.r - b.r); }
 
@@ -152,14 +153,14 @@ function wodDockEligibleForMode(dock, mode, owner) {
 }
 function wodDockBlockReason(dock, mode, owner) {
     if(!dock || dock.owner !== owner) return 'Choose one of your docks.';
-    if(!wodOwnerHasAdmiralty(owner)) return 'Build an admiralty in one of your towns first. It lets your docks train ships and marines.';
+    if(!wodOwnerHasAdmiralty(owner)) return 'Build an admiralty in one of your towns first. It lets your docks train ships.';
     const job = wodCityProductionJob(dock);
     if(job) return 'This dock is busy: ' + wodProductionLabel(job.mode) + ' · ' + Math.ceil(job.remaining) + 's remaining.';
     if(wodDockProductionBlocked(dock)) return 'This dock is under attack or cut off. Training pauses until it is safe.';
     const cost = getUnitCost(mode), money = Math.floor(wodPlayerTreasury(owner)), mp = Math.floor(wodPlayerMpPool(owner));
     if(money < cost.money) return 'Not enough money to train ' + wodProductionLabel(mode).toLowerCase() + ': needs $' + formatFullCount(cost.money) + ' (you have $' + formatFullCount(money) + ').';
     if(mp < cost.manpower) return 'Not enough manpower to train ' + wodProductionLabel(mode).toLowerCase() + ': needs ' + formatPeople(cost.manpower) + ' MP (you have ' + formatPeople(mp) + ' MP).';
-    return mode === 'marine' ? 'No clear ground next to this dock.' : 'No clear water next to this dock.';
+    return 'No clear water next to this dock.';
 }
 /** A town's docks (its own side's, within WOD_DOCK_TOWN_CELLS), nearest first. */
 function wodTownDocks(city, owner) {
@@ -853,12 +854,12 @@ function wodTradeRerouteSite(owner, link, siteKey, say) {
 // ---------- exchange ----------
 // Money, lumber and manpower can be swapped in the Trade panel at a poor rate, so a side that lost its lumber camp (or
 // its farm) is never stuck. A lot is worth $500, counting 1 lumber as $2 and 1 manpower as $1 (what a lumber camp, a
-// mine and a farm each send in the same time), and costs four times that in either of the other two (four for one,
-// like a bank trade in a board game; it was two for one until 2026-12-09).
+// mine and a farm each send in the same time), and costs 3.6 times that in either of the other two ($1,800 or 900 lumber;
+// it was two for one until 2026-12-09, then four for one like a bank trade in a board game until 2026-12-14).
 const WOD_TRADE_EXCHANGE = {
-    lumber: { get: 250, pay: { money: 2000, manpower: 2000 } },
-    money: { get: 500, pay: { lumber: 1000, manpower: 2000 } },
-    manpower: { get: 500, pay: { money: 2000, lumber: 1000 } },
+    lumber: { get: 250, pay: { money: 1800, manpower: 1800 } },
+    money: { get: 500, pay: { lumber: 900, manpower: 1800 } },
+    manpower: { get: 500, pay: { money: 1800, lumber: 900 } },
 };
 // Market news: now and then, in a skirmish or multiplayer match, lumber or manpower is worth double or half in Exchange
 // for three minutes, announced to everyone (user, 2026-12-10). Worth double, it costs twice as much to buy and buys twice
@@ -1428,9 +1429,9 @@ function wodRefreshDockCard() {
     if(!dock || dock.owner !== lo || gameState !== 'PLAYING') { card.hidden = true; return; }
     const job = wodCityProductionJob(dock), admiralty = wodOwnerHasAdmiralty(lo);
     let html = '<div class="wod-dock-card-head"><strong>' + wodEscapeHtmlLite(dock.name) + '</strong><button type="button" class="wod-dock-card-x" data-dock-act="close" aria-label="Close">×</button></div>';
-    html += '<p class="wod-dock-card-sub">' + (job ? wodEscapeHtmlLite(wodProductionLabel(job.mode) + ' · ' + Math.ceil(job.remaining) + 's') : admiralty ? 'Ready to train ships and marines.' : 'Build an admiralty in one of your towns to train ships and marines here.') + '</p>';
+    html += '<p class="wod-dock-card-sub">' + (job ? wodEscapeHtmlLite(wodProductionLabel(job.mode) + ' · ' + Math.ceil(job.remaining) + 's') : admiralty ? 'Ready to train ships.' : 'Build an admiralty in one of your towns to train ships here.') + '</p>';
     html += '<div class="wod-dock-card-btns">';
-    for(const mode of ['ship', 'transport', 'supply', 'marine']) {
+    for(const mode of ['ship', 'transport', 'supply']) {
         const cost = getUnitCost(mode), ok = wodDockEligibleForMode(dock, mode, lo);
         const name = mode === 'transport' ? wodTransportLabel() : wodProductionLabel(mode);
         html += '<button type="button" class="build-btn" data-dock-act="' + mode + '"' + (ok ? '' : ' aria-disabled="true"') + '><strong class="production-name">' + wodEscapeHtmlLite(name) +
@@ -1540,7 +1541,7 @@ function refreshWodTradePanel() {
         '</div>';
     // exchange
     if(!gameData._spectator) {
-        html += '<h3 class="trade-h">Exchange</h3><p class="trade-exchange-note">Swap money, lumber and manpower at a poor rate: what you get is worth a quarter of what you give. Use it when you run short of one.</p>' +
+        html += '<h3 class="trade-h">Exchange</h3><p class="trade-exchange-note">Swap money, lumber and manpower at a poor rate: you give about three and a half times the worth of what you get. Use it when you run short of one.</p>' +
             '<div class="trade-table-wrap"><table class="cities-chart trade-table trade-exchange"><thead><tr><th>You get</th><th colspan="2">Pay with</th></tr></thead><tbody>';
         const market = wodMarketNow();
         if(market) {

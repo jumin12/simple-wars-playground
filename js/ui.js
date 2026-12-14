@@ -1537,7 +1537,7 @@ function syncInfoCardPanel() {
                 cityEffects.push({ label: 'Granary', stats: formatManpowerRate(mpBd.farm), detail: 'Granary bonus to manpower growth.' });
             }
             if(sel.hasHarbor) {
-                cityEffects.push({ label: 'Admiralty', stats: 'Navy', detail: 'Your docks can train ships and marines.' });
+                cityEffects.push({ label: 'Admiralty', stats: 'Navy', detail: 'Your docks can train ships, and this town can train marines.' });
             }
             if(incBd.bonus > 0) cityEffects.push({ label: 'Income bonus', stats: formatDollarRate(incBd.bonus), detail: 'Extra $ income.' });
             if(mpBd.bonus > 0) cityEffects.push({ label: 'Manpower bonus', stats: formatManpowerRate(mpBd.bonus), detail: 'Extra manpower growth.' });

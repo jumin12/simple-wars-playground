@@ -166,6 +166,8 @@ const WOD_GAME_SAVE_SKIP_KEYS = new Set([
     '_aiDefenseWork',
     '_uiTroopCache', '_uiTankCache', '_uiShipCache', '_enemyDistField', '_aiFrontlineHexCache', '_landIncomeCache',
     '_citySupplyCache', '_healingCombatRange', '_generalAuraCache', '_aiArrivalCache', '_hdRegionGeometry',
+    // (the map's bodies of water, worked out again from the map: js/units.js wodWaterBodyOf)
+    '_waterBodies',
     '_combatCamBounds', '_wodBootSettledUntil', '_wodSaveClock', '_wodSavedSlot', '_fogSeenAt',
 ]);
 // Fields left out wherever they occur: map-cell caches stamped against counters that start again in a new page, and

@@ -321,7 +321,7 @@ function wodPickCityOrUnitForMapSelection(worldPos) {
     gameData._cityUnitStackTap = null;
     if(pickedUnit) return { city: null, unit: pickedUnit };
     if(bestCity) return { city: bestCity, unit: null };
-    // (one of your docks: its card, to train ships and marines there)
+    // (one of your docks: its card, to train ships there)
     const dock = !gameData._spectator && gameState === 'PLAYING' ? wodPickDockAt(worldPos, wodLocalPlayerOwner()) : null;
     if(dock) { wodOpenDockCard(dock); return { city: null, unit: null, dock }; }
     return { city: null, unit: null };

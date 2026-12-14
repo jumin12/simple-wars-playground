@@ -220,6 +220,8 @@ function wodAiManageRecovery(owner) {
     // still heal whoever stands in them).
     const stand=wodAiLastStand(owner);
     for(const u of army){
+        // (a routed unit runs on its own until it rallies, wodUpdateUnitMorale; then it is booked in like any other)
+        if(u.moraleBroken)continue;
         if(stand&&isLandArmyUnit(u)&&!u._medicalEvacuating&&!u.pickupUid&&!u.cargo&&wodAiCanReach(u,stand.town)){
             if(u._medicalRecovering||u._medicalGoal)wodReleaseRecoveredUnit(u,false);
             continue;
@@ -228,7 +230,7 @@ function wodAiManageRecovery(owner) {
         const groupId=u._aiRecoveryGroup||task?.unitJob[u.uid],job=task?.jobs.find(j=>j.id===groupId);
         if(wodAiTownHoldContext(u,job)){wodAiCancelTownWithdrawal(u);continue;}
         const group=job?army.filter(a=>job.members.includes(a.uid)||a._aiRecoveryGroup===groupId):[];
-        const ready=group.filter(a=>!a._medicalRecovering&&!a.retreating&&a.hp>a.maxHp*.6).length;
+        const ready=group.filter(a=>!a._medicalRecovering&&!a.retreating&&!a.moraleBroken&&a.hp>a.maxHp*.6).length;
         const needsRotation=job&&!job.city&&!job.fort&&group.length>=3&&ready<Math.max(3,Math.ceil(group.length*.6));
         // Back to the line at about four fifths: the last tenth of a refill takes as long as the rest while the
         // fight goes on without the regiment.

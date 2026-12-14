@@ -252,10 +252,10 @@ const OUT = path.join(path.resolve(__dirname, '..'), 'output/alerts-repeat'); fs
     assert.deepEqual(res.reports.start, { popup: true, speed: 0, gate: true }, 'the orders at the start open the briefing box');
     // market
     const m = res.market;
-    assert.deepEqual(m.normal, [2000, 1000], 'normal prices');
-    assert.deepEqual(m.short, [4000, 4000, 500, 500, 2000], 'a timber shortage: lumber costs double and buys double');
-    assert.equal(m.paid, 6000, 'a swap pays the price of the moment');
-    assert.deepEqual(m.glut, [1000, 4000, 4000], 'volunteers: manpower costs half, and paying with it takes twice as much');
+    assert.deepEqual(m.normal, [1800, 900], 'normal prices');
+    assert.deepEqual(m.short, [3600, 3600, 450, 450, 1800], 'a timber shortage: lumber costs double and buys double');
+    assert.equal(m.paid, 6400, 'a swap pays the price of the moment');
+    assert.deepEqual(m.glut, [900, 3600, 3600], 'volunteers: manpower costs half, and paying with it takes twice as much');
     assert.match(m.line, /^Volunteers flock in Manpower costs half as much in Exchange.* Ends in 1:4\d$/, 'the Trade panel shows the event and its time left');
     assert.deepEqual([m.cheaper, m.dearer], [2, 2], 'and marks the prices that moved');
     assert.ok(m.started && m.startBanner.length === 1, 'the host starts the next event (never the same twice running) with a gold banner');

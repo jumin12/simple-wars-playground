@@ -436,8 +436,10 @@ function wodSamplePosOnWalkableTerrain(unit, px, py) {
     // (wodPointBesideBridge, where it is still on the bridge: wodUnitClingsToBridge). The water cells a deck touches are
     // bridge cells for routing, and any point in them used to pass here: crowded on a bridge or stalled in a fight at its
     // end, troops were steered and pushed out round the deck into the river and drowned there. (One already in the water
-    // may still move about in it to get out; a swim order or a ferry leave is not affected.)
-    if(h&&isWaterHex(h)&&wodUnitUsesLandBridges(unit)&&gameData.bridges?.length&&!wodOrderIntoWater(unit,h)&&!wodUnitAfloatForLeave(unit)){
+    // may still move about in it to get out; a swim order or a ferry leave is not affected.) Marines swim, so this is not
+    // for them: it held every marine on dry land out of the water once any bridge stood anywhere on the map, and one sent
+    // across the sea walked to the beach and pushed at the water there, re-routing over and over (2026-12-14).
+    if(h&&isWaterHex(h)&&wodUnitPrefersLandOnlyPath(unit)&&gameData.bridges?.length&&!wodOrderIntoWater(unit,h)&&!wodUnitAfloatForLeave(unit)){
         const here=getNearestHexToPoint(unit.x,unit.y);
         if((!here||!isWaterHex(here)||wodPointBesideBridge(unit,unit.x,unit.y))&&!wodPointBesideBridge(unit,px,py))return false;
     }
@@ -3851,7 +3853,10 @@ function wodPlayerMarchArrowPoints(unit) {
     return wodLiveMarchPathPoints(unit);
 }
 function assignUnitMoveAlongWaypoints(unit, worldPoints, opt) {
-    if(unit?.moraleBroken&&!opt?.retainMoraleBroken&&!opt?.fromLegAdvance&&!opt?.transportInternal)return false;
+    // A routed unit runs on its own (wodUpdateUnitMorale) until it rallies; only its own retreat, resumed after making
+    // way for a friend, and the moves of a player's ships pass. The computer's medical service and fleets sent their
+    // orders as transportInternal and took its routed regiments back into the fight until 2026-12-13.
+    if(unit?.moraleBroken&&!opt?.retainMoraleBroken&&!opt?.fromLegAdvance&&(!opt?.transportInternal||!opt?.retainRetreat&&!wodMpIsHumanOwner(unit.owner)))return false;
     if(unit&&worldPoints?.length===1&&!opt?.fromLegAdvance&&(opt?.forceRetreat||unit.retreating&&opt?.retainRetreat)) {
         const goal=getNearestHexToPoint(worldPoints[0].x,worldPoints[0].y),path=wodFindSafeRetreatPath(unit,goal);
         if(path&&!path.length)return false;

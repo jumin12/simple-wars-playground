@@ -5233,7 +5233,7 @@ function wodMpHostHandleRemoteCmd(ev) {
             }
             return;
         }
-        // (a town, or a dock for ships and marines)
+        // (a town, or a dock for ships)
         let city = gameData.cities.find(c => c.q === d.cmd.cq && c.r === d.cmd.cr) || wodDockAtHex(d.cmd.cq, d.cmd.cr);
         if(!city || city.owner !== d.fromSlot) return;
         if(!cityEligibleForBuildPlacementForOwner(city, mode, d.fromSlot)) return;

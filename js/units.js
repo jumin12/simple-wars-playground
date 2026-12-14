@@ -789,7 +789,7 @@ function wodCurrentSupplyComponent(hex,owner=hex?.owner) {
     if(!wodSupplyPassable(hex,owner)) {
         const result={city:false,water:false};
         wodSupplyNeighbors(hex,n=>{
-            if(isWaterHex(n)&&!isBridgeHex(n)){result.water=true;return;}
+            if(isWaterHex(n)&&!isBridgeHex(n)&&!result.water&&wodWaterIsWayOut(n,owner))result.water=true;
         });return result;
     }
     if(!cache.owners.has(owner))cache.owners.set(owner,new Map());
@@ -801,21 +801,24 @@ function wodCurrentSupplyComponent(hex,owner=hex?.owner) {
     // marking visited cells on the cells themselves rather than in a set of text keys.
     const stamp=wodSupplyFloodStamp=(wodSupplyFloodStamp+1)|0||1,friendly=new Map();
     const friend=o=>{let v=friendly.get(o);if(v===undefined){v=wodIsFriendlyOwner(o,owner);friendly.set(o,v);}return v;};
-    const queue=[hex],result={city:false,water:false};hex._supplyStamp=stamp;
+    const queue=[hex],result={city:false,water:false},lakes=new Set();hex._supplyStamp=stamp;
     for(let i=0;i<queue.length;i++) {
         const h=queue[i];
         if(!result.city&&mine.has(getHexKey(h)))result.city=true;
         const links=wodSupplyLinks(h);
         for(let j=0;j<links.length;j++){
             const n=links[j],water=isWaterHex(n);
-            if(water&&!isBridgeHex(n)){result.water=true;continue;}
+            if(water&&!isBridgeHex(n)){if(!result.water){const body=wodWaterBodyOf(n);if(!body||body.sea)result.water=true;else lakes.add(body);}continue;}
             if(n._supplyStamp===stamp)continue;
             if(!(isBridgeHex(n)||!water&&isClaimableLand(n)&&friend(n.owner)))continue;
             if(!wodSupplyCornerOpen(h,n,owner))continue;
             n._supplyStamp=stamp;queue.push(n);
         }
     }
-    for(const h of queue)known.set(getHexKey(h),result);return result;
+    for(const h of queue)known.set(getHexKey(h),result);
+    // (after the patch is stored: the shore test asks for the supply of the patches round the lake, this one included)
+    if(!result.city&&!result.water)for(const body of lakes)if(wodLakeIsWayOut(body,owner)){result.water=true;break;}
+    return result;
 }
 function wodUnitInsideRegion(unit, regionKeys) {
     if(!unit || unit.hp <= 0 || unit.type === 'convoy' || unit.owner <= 0) return false;
@@ -853,10 +856,11 @@ function updateEncirclements(dt) {
 }
 function wodFullyEnclosedLandCaptor(region,owner,keys=new Set(region.map(getHexKey))) {
     const counts={};
-    if(region.some(h=>hexDirections.some(d=>isWaterHex(wodHexAt(h.q+d.q,h.r+d.r)))))return 0;
+    if(region.some(h=>hexDirections.some(d=>{const n=wodHexAt(h.q+d.q,h.r+d.r);return isWaterHex(n)&&wodWaterIsWayOut(n,owner);})))return 0;
     for(const h of region)for(const d of cardinalHexDirections){
         const n=wodHexAt(h.q+d.q,h.r+d.r);
-        if(!n||isWaterHex(n))return 0;
+        if(!n)return 0;
+        if(isWaterHex(n))continue; // (a lake ringed by the enemy, from the test above)
         if(keys.has(getHexKey(n)))continue;
         if(!wodIsHostileOwner(n.owner,owner))return 0;
         counts[n.owner]=(counts[n.owner]||0)+1;
@@ -885,7 +889,7 @@ function wodEncirclementApplyPocket(region, owner, w) {
     let hasOwnerCity = wodRegionHasOwnerCity(regionKeys, owner);
     // A land connection to a town is genuine supply for every unit type.
     if(hasOwnerCity) return;
-    let waterAccess = region.some(h => wodTouchesOpenSea(h)); // (across a corner too: see wodTouchesOpenSea)
+    let waterAccess = region.some(h => wodTouchesOpenSea(h, owner)); // (across a corner too: see wodTouchesOpenSea)
     if(waterAccess) {
         if(!w.marineWaterSupplyHexes) w.marineWaterSupplyHexes = new Set();
         for(let h of region) w.marineWaterSupplyHexes.add(getHexKey(h));
@@ -1081,9 +1085,48 @@ function wodFrontlineSupplyTouch(hex,owner) {
     memo.map.set(key,found);return found;
 }
 // A cell touching open water, straight or across a corner. The supply links into water are straight only, so a beach
-// that met the sea at a corner counted as dry ground and the marines on it as cut off.
-function wodTouchesOpenSea(hex) {
-    return !!hex&&getNeighborHexes(hex).some(n=>n&&isWaterHex(n)&&!isBridgeHex(n));
+// that met the sea at a corner counted as dry ground and the marines on it as cut off. A lake the enemy rings is not
+// open water (wodWaterIsWayOut).
+function wodTouchesOpenSea(hex,owner=hex?.owner) {
+    return !!hex&&getNeighborHexes(hex).some(n=>n&&isWaterHex(n)&&!isBridgeHex(n)&&wodWaterIsWayOut(n,owner));
+}
+// The bodies of water on the map (cells joined side to side or across a corner, bridges included), worked out once per
+// map: one that reaches the map's edge is the sea, any other is a lake, with the land cells round it as its shore.
+function wodWaterBodyOf(hex) {
+    if(!hex||!isWaterHex(hex))return null;
+    let c=gameData._waterBodies;
+    if(!c||c.hexes!==gameData.hexes||c.count!==gameData.hexList.length||c.pf!==(gameData._wodPfVer||0)){
+        c=gameData._waterBodies={hexes:gameData.hexes,count:gameData.hexList.length,pf:gameData._wodPfVer||0,of:new Map()};
+        let id=0;
+        for(const start of gameData.hexList){
+            if(!isWaterHex(start)||c.of.has(start))continue;
+            const body={id:++id,sea:false,cells:[start],shore:[]},shore=new Set();c.of.set(start,body);
+            for(let i=0;i<body.cells.length;i++){const h=body.cells[i];
+                for(const d of hexDirections){const n=wodHexAt(h.q+d.q,h.r+d.r);
+                    if(!n){if(d.q===0||d.r===0)body.sea=true;continue;}
+                    if(!isWaterHex(n)){if(!shore.has(n)){shore.add(n);body.shore.push(n);}continue;}
+                    if(!c.of.has(n)){c.of.set(n,body);body.cells.push(n);}
+                }
+            }
+        }
+    }
+    return c.of.get(hex)||null;
+}
+// Whether a body of water is a way out for a faction: the sea always is; a lake is when some of its shore is no one's,
+// or is the faction's (or an ally's) and joined by land to one of its towns. A lake ringed by the enemy and by the
+// faction's own cut-off ground belongs to the ring round it. (Until 2026-12-13 any water was a way out, so ground on a
+// lake inside enemy land was never shown as encircled, nor taken when empty: the player asked for it to be.)
+function wodWaterIsWayOut(hex,owner) {
+    const body=wodWaterBodyOf(hex);
+    return !body||body.sea||wodLakeIsWayOut(body,owner);
+}
+function wodLakeIsWayOut(body,owner) {
+    if(!(owner>0))return true;
+    for(const s of body.shore){
+        if(!(s.owner>0))return true;
+        if(wodIsFriendlyOwner(s.owner,owner)&&wodCurrentSupplyComponent(s,owner).city)return true;
+    }
+    return false;
 }
 function wodGetUnitEncirclementState(unit, hex) {
     if(!unit||!hex||wodIsNavalUnit(unit)||unit.type==='convoy'&&(!isWaterHex(hex)||unit.convoySeaRoute))return null;
@@ -1103,7 +1146,7 @@ function wodGetUnitEncirclementState(unit, hex) {
     hex=wodUnitSupplyHex(unit,hex);
     if(!wodIsFriendlyOwner(hex.owner,unit.owner)) {
         const supply=wodCurrentSupplyComponent(hex,unit.owner);
-        if(supply.city||unit.type==='marine'&&(supply.water||wodTouchesOpenSea(hex)))return null;
+        if(supply.city||unit.type==='marine'&&(supply.water||wodTouchesOpenSea(hex,unit.owner)))return null;
         // A unit at the front stands on ground it has not taken yet: an enemy on the
         // next tile blocks the claim. It is still in touch with its own lines, not cut
         // off, so supplied friendly land on the next tile supplies it.
@@ -1115,7 +1158,7 @@ function wodGetUnitEncirclementState(unit, hex) {
     // Territory on a townless island is captured locally, but ordinary
     // troops there still need a land-connected city for actual supply.
     const supply=wodCurrentSupplyComponent(hex,unit.owner);
-    if(supply.city||unit.type==='marine'&&(supply.water||wodTouchesOpenSea(hex)))return null;
+    if(supply.city||unit.type==='marine'&&(supply.water||wodTouchesOpenSea(hex,unit.owner)))return null;
     // The tile under a front-line unit is its own even when the tiles round it are not yet:
     // it is in touch with its lines while supplied friendly land lies on the next tile.
     if(wodFrontlineSupplyTouch(hex,unit.owner))return null;

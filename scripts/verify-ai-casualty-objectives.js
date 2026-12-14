@@ -32,7 +32,7 @@ if(wanted('medical-commitment')){
   const op={id:'committed',hexes:gameData.hexes,at:0,until:120000,anchor:h(-3),goal,strategicGoal:goal,hostile:1,members:army.map(u=>u.uid),phase:'advance',mode:'breakthrough',jobs:[]};op.jobs=[{...job,id:'commit-main',frontOperation:op,response:true}];gameData._aiFrontOffensives={2:op};refresh();wodAiCommandDecision(2,op);
   army[0].hp=50;army[1].hp=30;army[2].isGeneral=true;army[2].hp=army[2].maxHp*.5;army[3].moraleBroken=true;wodAiManageRecovery(2);
   const during={wounded:!!army[0]._medicalRecovering,critical:!!army[1]._medicalRecovering,generalCritical:!!army[2]._medicalRecovering,routing:!!army[3]._medicalRecovering};gameData._aiEconomyClock=23;op.commandDecision=null;wodAiUpdateAssaultBudget(2,op,army.filter(u=>u.hp>0),goal,[]);wodAiManageRecovery(2);return{during,after:!!army[0]._medicalRecovering};
- });assert(!results.medical.during.wounded&&results.medical.during.critical&&results.medical.during.generalCritical&&results.medical.during.routing&&results.medical.after,'moderate wounds stay for an active assault; critical troops, the general, routing troops and stalled attacks still receive care');await snapshot('assault-medicine');
+ });assert(!results.medical.during.wounded&&results.medical.during.critical&&results.medical.during.generalCritical&&!results.medical.during.routing&&results.medical.after,'moderate wounds stay for an active assault; critical troops, the general and stalled attacks still receive care, and routed troops are left to their own retreat until they rally: '+JSON.stringify(results.medical));await snapshot('assault-medicine');
 }
 if(wanted('casualty-budget')){
  results.budget=await page.evaluate(()=>{

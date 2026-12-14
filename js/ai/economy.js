@@ -928,9 +928,9 @@ function wodAiEconomyStep(ownerKey, aiCitiesByOwner, aiIncomeByOwner, upkeepByOw
 
 function wodAiCityCanTrain(city,type,owner) {
     if(['heavy','motorized'].includes(type))return !!city.hasFactory;
-    // (ships and marines are trained at the town's dock, once the side has an admiralty)
+    // (ships are trained at the town's dock, once the side has an admiralty; marines in a town with an admiralty)
     if(wodIsNavalType(type))return wodAiTownYardUseful(city,owner);
-    return type!=='marine'||wodTownHasYard(city,owner);
+    return type!=='marine'||!!city.hasHarbor;
 }
 
 function wodAiProductionAvailable(city,type,owner) {
@@ -941,8 +941,9 @@ function wodAiProductionAvailable(city,type,owner) {
 }
 
 function wodAiRecruitTownFits(city,type,demand) {
-    if(!(wodIsNavalType(type)||type==='marine')||!demand.expedition?.sea)return true;
-    // (ships and marines come out at the town's dock, which must open onto the expedition's sea)
+    if(!wodIsNavalType(type)||!demand.expedition?.sea)return true;
+    // (ships come out at the town's dock, which must open onto the expedition's sea; marines come out in their town and
+    // walk or swim to the boats)
     const dock=wodTownDockFor(city,type,city.owner);
     return dock?wodAiDockOnSea(dock,demand.expedition.sea):wodAiCityOnSea(city,demand.expedition.sea);
 }

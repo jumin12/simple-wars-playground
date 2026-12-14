@@ -325,7 +325,9 @@ function wodRefreshUnitCombatProximity(unit, grid) {
         if(shooter&&shooter.hp>0&&!shooter.boardTransportUid&&shooter.type!=='convoy'&&wodIsHostileOwner(shooter.owner,unit.owner)&&
             Math.hypot(shooter.x-unit.x,shooter.y-unit.y)<=Math.max(range,shooter.range||0)*1.05+1){enemy=shooter;if(!smallBoat)engaged=true;}
     }
-    unit._combatEnemy = enemy;
+    // A routed unit holds its fire while it runs (its card says it cannot attack until rallied); it is still caught in
+    // the fight, so it keeps losing heart. Until 2026-12-13 it shot back like any other.
+    unit._combatEnemy = unit.moraleBroken ? null : enemy;
     unit._combatEngaged = engaged;
 }
 function getCombatMovementSlowdownFactor(unit, grid) {

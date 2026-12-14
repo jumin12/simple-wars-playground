@@ -882,7 +882,7 @@ function wodHandleProductionPlacementClick(worldPos) {
         tryApplyBridgeBuildAtWorld(worldPos);
         return true;
     }
-    // (ships and marines come out of docks: a click on one of your docks, or on a town with a dock of yours beside it)
+    // (ships come out of docks: a click on one of your docks, or on a town with a dock of yours beside it)
     if(wodIsDockMode(mode)) {
         const lo = wodLocalPlayerOwner(), town = pickPlayerCityAtWorld(worldPos);
         const dock = wodPickDockAt(worldPos, lo) || town && (wodTownDockFor(town, mode, lo) || wodTownDocks(town, lo)[0]);
@@ -911,7 +911,7 @@ function pickPlayerCityAtWorld(worldPos) {
     return best;
 }
 function cityEligibleForBuildPlacementForOwner(city, mode, owner) {
-    // Ships and marines are trained at docks (js/trade.js). A town stands for its nearest free dock, so the computer and
+    // Ships are trained at docks (js/trade.js). A town stands for its nearest free dock, so the computer and
     // a click on a town both work.
     if(city && wodIsDockMode(mode)) {
         if(city.isDock) return wodDockEligibleForMode(city, mode, owner);
@@ -944,6 +944,8 @@ function cityEligibleForBuildPlacementForOwner(city, mode, owner) {
     if(isCitySiegeBlockedForProduction(city) && (mode === 'light' || mode === 'marine' || mode === 'heavy' || mode === 'ship' || mode === 'transport'))
         return false;
     if(['light','mountaineer','motorized'].includes(mode))return (mode!=='motorized'||city.hasFactory)&&!!findSpawnHex(mode,city,owner);
+    // (marines: in a town with an admiralty, js/trade.js)
+    if(mode === 'marine')return !!city.hasHarbor&&!!findSpawnHex('marine',city,owner);
     if(mode === 'heavy')
         return !!city.hasFactory && !!findSpawnHex('heavy', city, owner);
     return false;
@@ -1049,21 +1051,23 @@ function wodExplainBuildBlockReason(mode, owner, city) {
         if(wodIsDockMode(mode)) {
             if(city.isDock) return wodDockBlockReason(city, mode, owner);
             const near=wodTownDocks(city,owner);
-            return near.length ? wodDockBlockReason(near[0], mode, owner) : 'Ships and marines are trained at docks. This town has no dock of yours beside it.';
+            return near.length ? wodDockBlockReason(near[0], mode, owner) : 'Ships are trained at docks. This town has no dock of yours beside it.';
         }
+        if(mode === 'marine' && !city.hasHarbor) return 'Marines train in a town with an admiralty. This town has none.';
         if((mode === 'heavy'||mode==='motorized') && !city.hasFactory) return wodProductionLabel(mode)+' requires a factory in this town.';
         if(isCityEncircledForProduction(city)) return 'This town is cut off. Training and shipbuilding stop until it is reconnected.';
         if(isCitySiegeBlockedForProduction(city)) return 'There is fighting in this town. Training and shipbuilding pause until it ends.';
         return wodIsNavalType(mode) ? 'No water nearby to launch a ship from this town.' : 'No clear spawn area near this town.';
     }
     if(wodIsDockMode(mode)) {
-        if(!wodOwnerHasAdmiralty(owner)) return 'Build an admiralty in one of your towns first. Ships and marines then train at your docks.';
+        if(!wodOwnerHasAdmiralty(owner)) return 'Build an admiralty in one of your towns first. Ships then train at your docks.';
         const docks = wodOwnerDocks(owner);
-        if(!docks.length) return 'Build a dock on your coast first. Ships and marines train there.';
+        if(!docks.length) return 'Build a dock on your coast first. Ships train there.';
         if(docks.every(d => wodCityProductionJob(d))) return 'All your docks are busy. Wait for their current orders to finish.';
         if(docks.every(d => wodCityProductionJob(d) || wodDockProductionBlocked(d))) return 'All your free docks are under attack or cut off. Training resumes when they are safe.';
-        return mode === 'marine' ? 'No clear ground next to your docks.' : 'No clear water next to your docks.';
+        return 'No clear water next to your docks.';
     }
+    if(mode === 'marine' && !wodOwnerHasAdmiralty(owner)) return 'Build an admiralty in one of your towns first. Marines train in that town.';
     // Global: resources OK but no city can host this unit type.
     let owned = 0, factoryOk = 0, harborOk = 0, coastOk = 0, clearOk = 0, blocked = 0;
     for(let i = 0, cl = gameData.cities.length; i < cl; i++) {
@@ -1073,13 +1077,13 @@ function wodExplainBuildBlockReason(mode, owner, city) {
         if(isCitySiegeBlockedForProduction(c)) { blocked++; continue; }
         if((mode === 'heavy'||mode==='motorized') && c.hasFactory) factoryOk++;
         if(wodIsNavalType(mode) && c.hasHarbor) harborOk++;
-        if(mode === 'marine' && cityHasWaterNeighbor(c)) coastOk++;
+        if(mode === 'marine' && c.hasHarbor) coastOk++;
         let ut = mode;
         if((!['heavy','motorized'].includes(mode) || c.hasFactory) && (!wodIsNavalType(mode) || c.hasHarbor)
-            && (mode !== 'marine' || cityHasWaterNeighbor(c)) && findSpawnHex(ut, c, owner))
+            && (mode !== 'marine' || c.hasHarbor) && findSpawnHex(ut, c, owner))
             clearOk++;
     }
-    const eligible=gameData.cities.filter(c=>c.id&&c.owner===owner&&(!['heavy','motorized'].includes(mode)||c.hasFactory)&&(!wodIsNavalType(mode)||c.hasHarbor)&&(mode!=='marine'||cityHasWaterNeighbor(c)));
+    const eligible=gameData.cities.filter(c=>c.id&&c.owner===owner&&(!['heavy','motorized'].includes(mode)||c.hasFactory)&&(!wodIsNavalType(mode)||c.hasHarbor)&&(mode!=='marine'||c.hasHarbor));
     if(eligible.length&&eligible.every(c=>wodCityProductionJob(c)))return 'All eligible towns are busy. Wait for their current orders to finish.';
     if(!owned) return 'You need a town before you can train ' + unitName + '.';
     if(['heavy','motorized'].includes(mode) && !factoryOk) return wodProductionLabel(mode)+' requires a factory — build one in a town first.';
@@ -1124,11 +1128,12 @@ function wodRepeatFitError(place, mode, owner) {
     if(!place || place.owner !== owner || !place.id) return 'Choose one of your towns on the map.';
     if(!WOD_REPEAT_TYPES.includes(mode)) return 'Only units can be trained again and again.';
     if(wodIsDockMode(mode)) {
-        if(!wodOwnerHasAdmiralty(owner)) return 'Ships and marines need an admiralty in one of your towns.';
+        if(!wodOwnerHasAdmiralty(owner)) return 'Ships need an admiralty in one of your towns.';
         if(!place.isDock && !wodTownDocks(place, owner).length) return 'This town has no dock of yours beside it. Click one of your docks.';
         return null;
     }
-    if(place.isDock) return 'Docks train only ships and marines.';
+    if(place.isDock) return 'Docks train only ships.';
+    if(mode === 'marine' && !place.hasHarbor) return 'Marines train only in a town with an admiralty.';
     if((mode === 'heavy' || mode === 'motorized') && !place.hasFactory) return 'This town needs a factory to train ' + wodProductionLabel(mode) + '.';
     return null;
 }
@@ -1192,7 +1197,7 @@ function wodSyncTrainPickBar() {
         document.body.appendChild(bar);
     }
     const unit = wodProductionLabel(mode);
-    const text = wodIsDockMode(mode) ? 'Click one of your docks, or a town with a dock, to train ' + unit + '.' : 'Click one of your towns to train ' + unit + '.';
+    const text = wodIsDockMode(mode) ? 'Click one of your docks, or a town with a dock, to train ' + unit + '.' : mode === 'marine' ? 'Click a town with an admiralty to train ' + unit + '.' : 'Click one of your towns to train ' + unit + '.';
     const label = bar.querySelector('.wod-train-pick-text');
     if(label._wodText !== text) { label._wodText = text; label.textContent = text; }
     const box = bar.querySelector('input');
@@ -1213,7 +1218,7 @@ function wodQueueProduction(mode, owner, location) {
     return true;
 }
 function wodApplyBuildAtCityForOwner(city, mode, owner) {
-    // (ships and marines asked of a town are trained at its dock)
+    // (ships asked of a town are trained at its dock)
     if(city && !city.isDock && wodIsDockMode(mode)) {
         const dock = wodTownDockFor(city, mode, owner);
         return !!dock && wodApplyBuildAtCityForOwner(dock, mode, owner);
@@ -1529,8 +1534,8 @@ function wodBuildingBlurb(mode) {
     switch(mode) {
         case 'factory': return 'Adds $' + perSec(cash('hasFactory')) + ' a second to one town. That town can then train armor and motorized infantry.';
         case 'farm': return 'Adds ' + perSec(mp('hasFarm')) + ' manpower a second to one town.';
-        case 'harbor': return 'Lets all your docks train warships, transports, supply ships and marines. One is enough for your whole side.';
-        case 'dock': return 'Built on your coast. Trains ships and marines and carries convoys over the water.';
+        case 'harbor': return 'Lets all your docks train warships, transports and supply ships, and lets its town train marines.';
+        case 'dock': return 'Built on your coast. Trains ships and carries convoys over the water.';
         case 'fort': return 'Your troops within about ' + tiles + ' tiles take 20% less damage, and enemy troops there move 20% slower.';
         case 'hospital': return 'Your units within about ' + tiles + ' tiles heal 3% of their strength a second while they are not fighting.';
         case 'mine': return 'Built on an ore deposit. Sends $' + formatFullCount(WOD_SITE_DEFS.ore.amount) + ' by convoy every ' + WOD_SITE_CONVOY_SECONDS + ' seconds.';
@@ -1546,7 +1551,7 @@ function wodUnitBlurb(type) {
         light: 'Flexible infantry for holding ground and towns.',
         motorized: 'Stronger than infantry and faster on open ground, but rough ground slows it. Needs a factory in the town.',
         mountaineer: 'Light infantry that can cross mountains and fights best on hills and mountains.',
-        marine: 'Infantry that lands from the sea and loses no strength in the water, but can\'t heal there. Trained at a dock.',
+        marine: 'Infantry that lands from the sea and loses no strength in the water, but can\'t heal there. Trained in a town with an admiralty.',
         heavy: 'Armor for breaking through, weak in rough ground. Needs a factory in the town.',
         ship: 'A warship as tough as armor. It repairs near your towns or inside a hospital ring. Trained at a dock.',
         transport: 'Carries one land unit across the water. It has only 50 HP. Trained at a dock.',
@@ -1560,8 +1565,8 @@ function wodOpenBuildingInfo(mode) {
     const cards={
         factory:{price:WOD_PRICE_FACTORY,values:[['Money income',formatDollarRate(cash('hasFactory'))],['Limit','One per town']],notes:['Build it in one of your towns. While it is being built it is that town\'s one order, so the town trains nothing else.','Armor and motorized infantry still cost money and manpower, and only towns with a factory can train them.','If an enemy takes the town, the factory has about an even chance of being destroyed.']},
         farm:{price:WOD_PRICE_FARM,values:[['Manpower income',formatManpowerRate(mp('hasFarm'))],['Limit','One per town']],notes:['Build it in one of your towns. While it is being built it is that town\'s one order, so the town trains nothing else.','Manpower pays for new units and brings damaged units back up to strength.','If an enemy takes the town, the granary has about an even chance of being destroyed.']},
-        harbor:{price:WOD_PRICE_HARBOR,values:[['Unlocks','Warships, transports, supply ships, marines'],['Where','Any town of yours']],notes:['The ships and marines are trained at your docks, not in the town. Build a dock on your coast as well.','While it is being built it is that town\'s one order, so the town trains nothing else.','If an enemy takes the town, the admiralty has an even chance of being destroyed. Without one, your docks can\'t train ships or marines.']},
-        dock:{price:WOD_PRICE_DOCK,values:[['Where','Your coast']],notes:['Place it on a tile of your land with open water next to it, with two tiles between it and any other dock.','Ships and marines are trained here once you have an admiralty in one of your towns. A dock trains one at a time and doesn\'t use its town\'s order.','A dock is never destroyed. Whoever takes its tile takes the dock.','A mine, lumber camp or farm on an island needs a dock on that island, linked by sea to a dock that leads to a town.']},
+        harbor:{price:WOD_PRICE_HARBOR,values:[['Unlocks','Warships, transports, supply ships, marines'],['Where','Any town of yours']],notes:['Ships are trained at your docks, not in the town, so build a dock on your coast as well. Marines are trained in the town itself.','While it is being built it is that town\'s one order, so the town trains nothing else.','If an enemy takes the town, the admiralty has an even chance of being destroyed. Without one, your docks can\'t train ships and no town can train marines.']},
+        dock:{price:WOD_PRICE_DOCK,values:[['Where','Your coast']],notes:['Place it on a tile of your land with open water next to it, with two tiles between it and any other dock.','Ships are trained here once you have an admiralty in one of your towns. A dock trains one at a time and doesn\'t use its town\'s order.','A dock is never destroyed. Whoever takes its tile takes the dock.','A mine, lumber camp or farm on an island needs a dock on that island, linked by sea to a dock that leads to a town.']},
         mine:{price:WOD_PRICE_MINE,values:[['Each convoy','$'+formatFullCount(WOD_SITE_DEFS.ore.amount)],['How often','Every '+WOD_SITE_CONVOY_SECONDS+' seconds']],notes:['Build it on an ore deposit on your land, marked with a coin. Each side starts with one.',siteNote,caught,'If the enemy takes the tile, the mine is destroyed but the deposit stays. Retake it to build again.']},
         lumbercamp:{price:WOD_PRICE_LUMBERCAMP,values:[['Each convoy',formatFullCount(WOD_SITE_DEFS.wood.amount)+' lumber'],['How often','Every '+WOD_SITE_CONVOY_SECONDS+' seconds']],notes:['Build it on timber on your land, marked with a log end. Each side starts with one.',siteNote,'Every building costs lumber as well as money. While you hold a town you also get '+WOD_COMMAND_LUMBER+' lumber a second, so a lost camp can always be rebuilt.','If the enemy takes the tile, the camp is destroyed but the timber stays. Retake it to build again.']},
         farmstead:{price:WOD_PRICE_FARMSTEAD,values:[['Each convoy',formatFullCount(WOD_SITE_DEFS.grain.amount)+' manpower'],['How often','Every '+WOD_SITE_CONVOY_SECONDS+' seconds']],notes:['Build it on farmland on your land, marked with an ear of wheat. Each side starts with one.',siteNote,caught,'If the enemy takes the tile, the farm is destroyed but the farmland stays. Retake it to build again.']},

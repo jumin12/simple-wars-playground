@@ -63,11 +63,12 @@ try{
    const v=unit(0,0,1);settle();gameData._supplyTopologyVersion++;gameData.encirclementTimer=10;updateEncirclements(.1);for(let i=0;i<4000&&gameData._encircWork;i++)wodEncirclementProcessChunk();
    return{marked:gameData.encircledHexes.has('0,0'),cut:cut(v)};};
   out.pocketBare=pocket(false);out.pocketRinged=pocket(true);
-  // inside an enemy ring, on a cell that meets the sea only at a corner (water at 1,1)
-  const corner=type=>{world();const w=h(1,1);w.type='water';w.owner=0;gameData._wodPfVer++;
-   for(const p of gameData.hexList)if(Math.max(Math.abs(p.q),Math.abs(p.r))===3&&(p.q+p.r)%2===0)unit(p.q,p.r,2);
+  // inside an enemy ring, on a cell that meets the sea only at a corner (water at 1,1, a channel from there to the
+  // map edge); with pond set, (1,1) is a lone pond in enemy land instead, which is no way out
+  const corner=(type,pond)=>{world();for(let r=1;h(1,r)&&(r===1||!pond);r++){const w=h(1,r);w.type='water';w.owner=0;}gameData._wodPfVer++;
+   for(const p of gameData.hexList)if(Math.max(Math.abs(p.q),Math.abs(p.r))===3&&(p.q+p.r)%2===0&&!isWaterHex(p))unit(p.q,p.r,2);
    const p=h(0,0),v=createUnitAt(type,p.x,p.y,1,{startSpawn:true});v.x=p.x;v.y=p.y;v.isGeneral=false;settle();return cut(v);};
-  out.marineCorner=corner('marine');out.infantryCorner=corner('light');
+  out.marineCorner=corner('marine');out.infantryCorner=corner('light');out.marinePond=corner('marine',true);
   return out;});
  console.log(JSON.stringify(res));
  assert(!res.front,'one cell out from our land, nobody about: supplied');
@@ -85,6 +86,7 @@ try{
  assert(res.pocketBare.marked&&res.pocketBare.cut,'a patch of our land cut off by enemy land is an encircled pocket: '+JSON.stringify(res.pocketBare));
  assert(res.pocketRinged.marked&&res.pocketRinged.cut,'with enemy troops round it, it is an encircled pocket: '+JSON.stringify(res.pocketRinged));
  assert(!res.marineCorner&&res.infantryCorner,'inside a ring on a beach that meets the sea only at a corner, a marine is supplied from the sea and infantry is not: '+JSON.stringify([res.marineCorner,res.infantryCorner]));
+ assert(res.marinePond,'beside a lone pond in enemy land, a marine has no way out: cut off');
  assert.equal(errors.length,0,errors.join('\n'));
 }finally{await browser.close();server.close();}
 })().catch(e=>{console.error(e);process.exit(1);});

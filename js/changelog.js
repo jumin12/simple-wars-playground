@@ -7,6 +7,13 @@
 // check (wodClientBuild in js/game.js, multiplayer-client.js, server/index.js): after changing it, run
 // scripts/stamp-assets.js, which also writes the relay's copy (server/game-build.json).
 const WOD_CHANGELOG = [
+    {at:"2026-12-14T03:45:00Z",title:"Lakes in encirclements, routed troops and marine training",items:[
+        "Ground on a lake inside enemy land is now encircled like ground inland, and the enemy takes it once no troops are left there. A lake still counts as a way out when some of its shore is unheld, or is yours and joined to one of your towns. The sea always does.",
+        "Routed units no longer fire while they run, as their card says. The computer's routed units run on their own too: its medical service and fleets no longer give them orders until they rally.",
+        "Marines now train in a town with an admiralty, like other troops, and come out beside that town. Build admiralties in more towns to train marines in more places. Docks train warships, transports and supply ships.",
+        "Marines no longer get stuck at the shore once a bridge stands anywhere on the map. They used to walk to the beach and turn back over and over instead of swimming out.",
+        "Exchange in Trade is a little cheaper: $1,800 or 1,800 manpower buys 250 lumber, and 900 lumber buys $500 or 500 manpower. Each used to cost $2,000, 2,000 manpower or 1,000 lumber."
+    ]},
     {at:"2026-12-13T00:50:00Z",title:"Resource sites, trade and docks, and eleven new campaigns",sections:[
         {title:"Resource sites and lumber",items:[
             "A third resource: lumber. Every building now costs lumber as well as money: a factory 600, a granary 400, an admiralty or dock 300, a fort or hospital 400 and a bridge 160 per water cell. You start with 600 and gain 1 a second while you hold a town.",
