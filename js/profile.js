@@ -148,7 +148,7 @@ async function wodProfileNameSubmit() {
 })();
 /** First launch: asks for a name before anything else on the menu (js/game.js revealMenu). Never for the automated
  *  tests (unless the page asks with ?askName=1) or a match started straight from the address. */
-function wodProfileFirstLaunch(then) {
+function wodProfileFirstLaunch(then, thenNew) {
     if(wodProfileSkipAsking() || !wodProgress || gameState !== 'MENU') { then(); return; }
     // (a returning player who had a name before is asked once whether to keep it; so is a player whose name arrives from
     // their saved profile while the first-launch box is open)
@@ -156,7 +156,8 @@ function wodProfileFirstLaunch(then) {
         if(wodProfileNeedsName() || wodProfileNameConfirmed() || gameState !== 'MENU') { then(); return; }
         void wodProfileAskName({ returning: true }).then(() => then());
     };
-    if(wodProfileNeedsName()) void wodProfileAskName({}).then(returning);
+    // (a brand-new player who has just chosen a name goes on with thenNew: since 2026-12-14 the menu, not the changelog)
+    if(wodProfileNeedsName()) void wodProfileAskName({}).then(() => thenNew && wodProfileNameConfirmed() && gameState === 'MENU' ? thenNew() : returning());
     else returning();
 }
 /** Never for the automated tests (unless the page asks with ?askName=1) or a match started straight from the address. */

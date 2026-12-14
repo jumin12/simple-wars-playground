@@ -1,5 +1,6 @@
 // Play stats: the game tells the relay a few things it does, for the admin's Play stats view (server/play-stats.js keeps daily totals only):
-// a session with the language, the name chosen at the first launch, the tutorial started, finished or skipped, and each
+// a session with the language, the name chosen at the first launch, the tutorial started, finished or skipped (and the
+// step a player left it at: js/tutorial.js), and each
 // match's start and end (its kind, the mission, the result and how many minutes it lasted). Nothing else: no names,
 // chat, maps or orders. Events wait (at most 20) until the game is signed in with the relay. Settings had a switch for
 // this until 17.8 (uiSettings.shareStats, still saved by js/core.js): a player who turned it off then still sends nothing.
@@ -17,7 +18,7 @@ function wodPlayStatsFlush() {
     }
     while(WodPlayStats.queue.length) if(!mp.sendPlayEvent(WodPlayStats.queue.shift())) break;
 }
-/** One play event: e is session, named, tutorial_start, tutorial_done, tutorial_skip, match_start or match_end. */
+/** One play event: e is session, named, tutorial_start, tutorial_done, tutorial_skip, tutorial_quit, match_start or match_end. */
 function wodPlayStat(e, fields) {
     if(!wodPlayStatsOn()) return;
     WodPlayStats.queue.push(Object.assign({ e }, fields || {}));

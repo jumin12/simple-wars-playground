@@ -12697,11 +12697,11 @@ html.wod-rtl body h2, html.wod-rtl body h3, html.wod-rtl body h4, html.wod-rtl b
 /* (a date written in Arabic keeps its own order beside the English update notes) */
 html.wod-rtl body time[datetime] { direction: rtl; unicode-bidi: isolate; }
 
-/* Lumber, the third resource (js/resources.js): a pile of logs in its own colors, a little wider than the $ sign. */
+/* Bricks, the third resource (lumber in the code, js/resources.js): a stack of bricks in its own colors, a little wider than the $ sign. */
 #inGameUI .wod-m-resource-mark--lumber,
-#inGameUI .wod-hud-compact-group .wod-m-resource-mark--lumber { color: #d39a5b; display: inline-flex; align-items: center; }
+#inGameUI .wod-hud-compact-group .wod-m-resource-mark--lumber { color: #e0805a; display: inline-flex; align-items: center; }
 #inGameUI .wod-m-resource-mark--lumber svg { width: 1.2em; height: 1.2em; display: block; }
-/* Map key rows for ore, timber and farmland: their round sign, and plain sentence case. */
+/* Map key rows for the ore, clay and salt deposits: their round sign, and plain sentence case. */
 .terrain-key-row--site { text-transform: none; }
 .terrain-key-row--site::first-letter { text-transform: uppercase; }
 .terrain-swatch--site { border: 0; border-radius: 50%; box-shadow: none; }

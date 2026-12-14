@@ -2171,7 +2171,7 @@ function wodBridgePlacementError(br, owner, skipCost=false, cost=null) {
     if(owner && !skipCost && wodPlayerTreasury(owner) < (cost != null ? cost : wodBridgeRecordCells(probe) * WOD_PRICE_BRIDGE_PER_CELL)) return 'Not enough money for a bridge.';
     // (and lumber, per water cell: js/resources.js)
     if(owner && !skipCost && typeof wodPlayerLumber === 'function' &&
-        wodPlayerLumber(owner) < wodBuildLumberCost('bridge', cost != null ? Math.round(cost / WOD_PRICE_BRIDGE_PER_CELL) : wodBridgeRecordCells(probe))) return 'Not enough lumber for this bridge.';
+        wodPlayerLumber(owner) < wodBuildLumberCost('bridge', cost != null ? Math.round(cost / WOD_PRICE_BRIDGE_PER_CELL) : wodBridgeRecordCells(probe))) return 'Not enough bricks for this bridge.';
     return null;
 }
 async function wodNaturalizeBiomeBlends(seedOffset, mapShape) {
@@ -4441,7 +4441,7 @@ async function assignStartingCities() {
         gameData._landIncomeCacheDirty = true;
         // Keep water claimed for naval play; visible frontlines stop at the open sea.
         wodAssignAllWaterFromNearestLand(true);
-        // Balanced maps: every side's ore, timber and farmland turned from one model, like its towns (js/resources.js).
+        // Balanced maps: every side's ore, clay and salt deposits turned from one model, like its towns (js/resources.js).
         if(!gameData._resourceSitesAuthored) wodSymMirrorResourceSites(ownersList);
         if(!(gameData._mapGenOptions && gameData._mapGenOptions.units === false) && !gameData._wodMpLaunchFromCommitted) {
             gameData.entities = [];

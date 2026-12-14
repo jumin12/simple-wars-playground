@@ -238,15 +238,17 @@ function stalingrad(MapBuilder,ev){
   history:'From September 1942 the German Sixth Army fought its way into Stalingrad and pushed the 62nd Army back to a strip of the Volga bank, but never took the whole city. On 19 November the Soviet counter-offensive, Operation Uranus, broke through on both sides of the city and encircled the Sixth Army, which surrendered in February 1943.',
   note:'A strip of ruined city along the west bank of the Volga, from the Tractor Factory past Mamayev Kurgan to the Tsaritsa gorge, with the steppe to the west and the east bank across the river.',
   sources:['https://en.wikipedia.org/wiki/Battle_of_Stalingrad'],adaptation:ADAPTATION,
-  economy:{money:18000,manpower:2500,aiMoney:{2:20000},aiManpower:{2:1000}},
+  // (2026-12-14: the Sixth Army raises half its towns' manpower and has less gold, and its two later attacks are a
+  // company smaller: the 62nd Army fell inside five minutes in every test)
+  economy:{money:18000,manpower:2500,aiMoney:{2:14000},aiManpower:{2:1000}},enemyManpowerRate:.5,
   events:[
    ev('stal-assault','The assault on the city',{type:'timer',seconds:15},{title:'Paulus attacks',body:'The Sixth Army is storming into the city, and its first blow is falling on Mamayev Kurgan. Hold the hill and the landing.',style:'alert'},[],[{owner:2,scope:'all',...at(2,-6)}]),
    ev('stal-guards','13th Guards',{type:'timer',seconds:70},{title:'The 13th Guards cross the Volga',body:'General Rodimtsev\'s 13th Guards Rifle Division has crossed the river under fire and is coming up from the central landing.',style:'briefing'},
     [{owner:1,type:'light',count:3,anchor:'coords',...at(11,4),label:['13th Guards Rifle Division','42nd Guards Rifle Regiment','39th Guards Rifle Regiment']}]),
    ev('stal-gorge','Through the gorge',{type:'timer',seconds:130},{title:'Drive on the landing',body:'German armour and infantry are pushing along the Tsaritsa gorge toward the central landing. If it falls, nothing more can cross.',style:'alert'},
-    [{owner:2,type:'heavy',count:1,anchor:'coords',...at(-12,11)},{owner:2,type:'light',count:2,anchor:'coords',...at(-10,13)}],[{owner:2,scope:'reinforcements',...at(12,1)}]),
+    [{owner:2,type:'heavy',count:1,anchor:'coords',...at(-12,11)},{owner:2,type:'light',count:1,anchor:'coords',...at(-10,13)}],[{owner:2,scope:'reinforcements',...at(12,1)}]),
    ev('stal-factories','The factory district',{type:'timer',seconds:190},{title:'The factory district',body:'Fresh German divisions are attacking from the north-west, out of Gorodishche, toward Mamayev Kurgan.',style:'alert'},
-    [{owner:2,type:'light',count:2,anchor:'coords',...at(-12,-18)},{owner:2,type:'heavy',count:1,anchor:'coords',...at(-10,-20)}],[{owner:2,scope:'reinforcements',...at(2,-6)}]),
+    [{owner:2,type:'light',count:1,anchor:'coords',...at(-12,-18)},{owner:2,type:'heavy',count:1,anchor:'coords',...at(-10,-20)}],[{owner:2,scope:'reinforcements',...at(2,-6)}]),
    ev('stal-uranus','Operation Uranus',{type:'timer',seconds:255},{title:'Operation Uranus',body:'Far out on the steppe the Soviet fronts have broken through on both sides of the city, and the Sixth Army is being encircled. Hold on through its last attacks.',style:'briefing'})
   ]});
 }
@@ -273,10 +275,12 @@ function bastogne(MapBuilder,ev){
  // the besiegers round the ring, and the blocking force on the southern roads
  [['26th Volksgrenadier Division',-11,-5],['Volksgrenadier Regiment 77',9,-11],['Volksgrenadier Regiment 78',-7,-16]].forEach(([n,q,r])=>f.unit('light',2,q,r,n));
  f.unit('heavy',2,11,-3,'Panzer Lehr Division');f.unit('heavy',2,8,-19,'2nd Panzer Division');f.unit('motorized',2,-16,-12,'15th Panzergrenadier Division');
- [['5th Fallschirmjäger Division',-3,8],['Fallschirmjäger Regiment 14',-11,10],['Fallschirmjäger Regiment 15',9,7],['Fallschirmjäger Regiment 13',5,9],['Assenois garrison',1,10],['Kampfgruppe Kunkel',0,4]].forEach(([n,q,r])=>f.unit('light',3,q,r,n));
- f.unit('heavy',3,5,12,'Assault gun brigade');f.unit('heavy',3,2,5,'Panzerjäger Abteilung 5');f.unit('mountaineer',3,-8,5,'Fallschirmjäger pioneers');
+ // (2026-12-14: two of its regiments, the assault gun brigade and one strongpoint on the road fewer, and less gold: the
+ // relief force was lost on the road in every test)
+ [['5th Fallschirmjäger Division',-3,8],['Fallschirmjäger Regiment 14',-11,10],['Assenois garrison',1,10],['Kampfgruppe Kunkel',0,4]].forEach(([n,q,r])=>f.unit('light',3,q,r,n));
+ f.unit('heavy',3,2,5,'Panzerjäger Abteilung 5');f.unit('mountaineer',3,-8,5,'Fallschirmjäger pioneers');
  // (dug in on the road to Assenois, and facing the perimeter north of it)
- f.fort(-2,10,3);f.fort(4,11,3);f.fort(1,3,3);
+ f.fort(-2,10,3);f.fort(1,3,3);
  f.label('Bastogne perimeter',6,-14);f.label('Ardennes forest',-20,-18);f.label('Road from Arlon',8,15);f.label('Third Army',-14,21);
  return finish(f,ev,{id:'bastogne-1944',name:'Bastogne: Break the Ring',era:'modern',date:'19–26 December 1944',difficulty:'Hard',
   objective:'Break through to Bastogne: capture Assenois and keep Bastogne.',goal:{type:'capture',towns:['Assenois','Bastogne']},
@@ -284,7 +288,7 @@ function bastogne(MapBuilder,ev){
   history:'In the Battle of the Bulge the 101st Airborne Division and part of the 10th Armored Division were surrounded at Bastogne from 20 December 1944. Their commander answered a German demand to surrender with "Nuts!" On 26 December tanks of the 4th Armored Division broke through at Assenois and reached the perimeter.',
   note:'Wooded Ardennes hills around Bastogne and its perimeter, with the villages of Assenois and Sibret on the roads from the south.',
   sources:['https://en.wikipedia.org/wiki/Siege_of_Bastogne'],adaptation:ADAPTATION,
-  economy:{money:22000,manpower:2500,aiMoney:{2:20000,3:12000},aiManpower:{2:1500,3:800}},alliances:[[2,3]],aiCount:2,enemyManpowerRate:.25,
+  economy:{money:22000,manpower:2500,aiMoney:{2:14000,3:6000},aiManpower:{2:1500,3:800}},alliances:[[2,3]],aiCount:2,enemyManpowerRate:.25,
   // (a name that ends in a number, like "Volksgrenadier Regiment 77", is read as a wave number and not continued,
   // so the regiments' later waves are numbered here)
   events:[
@@ -296,7 +300,7 @@ function bastogne(MapBuilder,ev){
    ev('bast-cobra','Cobra King',{type:'timer',seconds:160},{title:'Cobra King',body:'Fresh tanks of the 37th Tank Battalion are ready to dash up the road through Assenois to the perimeter.',style:'briefing'},
     [{owner:1,type:'heavy',count:2,anchor:'coords',...at(0,20),label:'37th Tank Battalion'}]),
    ev('bast-last','The last assault',{type:'timer',seconds:250},{title:'The last assault on the perimeter',body:'The Germans make one more attempt to break into Bastogne from the north.',style:'alert'},
-    [{owner:2,type:'light',count:2,anchor:'coords',...at(6,-20),label:['Volksgrenadier Regiment 77 III','Volksgrenadier Regiment 78 III']},{owner:2,type:'heavy',count:1,anchor:'coords',...at(4,-21)}],[{owner:2,scope:'reinforcements',...at(0,-6)}])
+    [{owner:2,type:'light',count:2,anchor:'coords',...at(6,-20),label:['Volksgrenadier Regiment 77 III','Volksgrenadier Regiment 78 III']}],[{owner:2,scope:'reinforcements',...at(0,-6)}])
   ]});
 }
 

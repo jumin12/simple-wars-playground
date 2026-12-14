@@ -3,6 +3,7 @@
 //   - the daily totals (server/play-stats.js), on a test clock: a player counted once a day (Steam or web), a profile
 //     made today as a new player whose steps are counted once each (name, tutorial, first match, first finished match),
 //     coming back the next day and in the second week, matches by kind and result, quits by minutes played, missions,
+//     the tutorial step a player left at and how (a bad step id counted as other, a bad how as menu),
 //     languages, at most 300 events a player a day, unknown events refused; a day's player hashes dropped after a week
 //     (its languages kept as counts) and a new player's after two weeks, their counts kept; everything kept across a
 //     restart, and no player ID in what is saved
@@ -41,6 +42,10 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     ev(oldB, 'match_start', { mode: 'clan_war' });
     ev(oldB, 'match_end', { mode: 'clan_war', result: 'surrender', minutes: 7 });
     ev(oldB, 'match_start', { mode: 'mission', mission: 'Bad Id!' });
+    ev(newA, 'tutorial_quit', { step: 'mine', how: 'closed' });
+    ev(oldB, 'tutorial_quit', { step: 'mine', how: 'skip' });
+    ev(oldB, 'tutorial_quit', { step: 'attack', how: 'lost' });
+    ev(newA, 'tutorial_quit', { step: 'Bad Step!', how: 'exploded' });
     assert.equal(ev(oldB, 'hack'), false, 'an unknown event is refused');
     assert.equal(ps.event({ e: 'session' }), false, 'no player, nothing counted');
     let r = ps.report();
@@ -56,6 +61,9 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     assert.deepEqual(r.missions, [{ id: 'marathon-490', started: 1, win: 1, loss: 0, quit: 0 }]);
     assert.deepEqual(r.week.langs, { fr: 1, de: 1 });
     assert.deepEqual([d0.tutorialStart, d0.tutorialSkip, d0.started, d0.finished, d0.quit], [1, 1, 5, 3, 1]);
+    assert.deepEqual(r.tutorialLeft, { mine: { skip: 1, menu: 0, closed: 1, lost: 0 }, attack: { skip: 0, menu: 0, closed: 0, lost: 1 }, other: { skip: 0, menu: 1, closed: 0, lost: 0 } },
+        'where players left the tutorial ' + JSON.stringify(r.tutorialLeft));
+    assert.deepEqual(r.tutorialHows, ['skip', 'menu', 'closed', 'lost']);
     // (a flood from one player stops at 300 events in a day)
     const spam = { playerId: C, steam: false, createdAt: 0 };
     let counted = 0;
@@ -190,6 +198,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
         stranger.play('match_start', { mode: 'skirmish' });
         fresh.play('session', { lang: 'de' });
         for(const e of ['named', 'tutorial_start', 'tutorial_done']) fresh.play(e);
+        fresh.play('tutorial_quit', { step: 'attack', how: 'menu' });
         fresh.play('match_start', { mode: 'mission', mission: 'marathon-490' });
         fresh.play('match_end', { mode: 'mission', mission: 'marathon-490', result: 'win', minutes: 9 });
         old.play('match_start', { mode: 'multiplayer' });
@@ -207,6 +216,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
         assert.equal(rep.week.modes.multiplayer.started, 1, 'multiplayer (no clan war)');
         assert.equal(rep.week.modes.skirmish.started, 29, 'thirty events a minute: the flood is cut off ' + JSON.stringify(rep.week.modes.skirmish));
         assert.deepEqual(rep.week.langs, { de: 1 });
+        assert.deepEqual(rep.tutorialLeft, { attack: { skip: 0, menu: 1, closed: 0, lost: 0 } }, 'the relay passes on the tutorial step');
         for(const s of sockets.splice(0)) await s.close();
         await sleep(2500);
         await stopRelay(); await startRelay();

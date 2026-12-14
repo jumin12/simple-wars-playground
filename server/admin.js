@@ -4,7 +4,8 @@
 // or clan, rename a player or a clan, remove a clan member, make another member the leader, and disband a clan. The
 // Shop view says what players buy with gold and which gold packs they buy; the Credits view lists the supporters' names
 // and can take one out; the Play stats view counts how many play, how new players get on and how matches end
-// (server/play-stats.js).
+// (server/play-stats.js); the Feedback view shows what players wrote when they quit the game, and deletes one message
+// or all of them (server/feedback.js).
 // Only an admin is told they are one (registered.admin), so only they see the Admin tab (js/admin.js); every admin_
 // message is checked here again, so a game that sends one without being an admin is refused. Each change is logged
 // (the hosting service's log, and the last hundred in the Admin tab).
@@ -16,7 +17,7 @@ function parseAdminIds(raw, sanitizePlayerId) {
 
 function createAdmin(ctx) {
     const { adminIds, profiles, clans, sanitizePlayerId, knownPlayerNames, validateDisplayNameForPlayer, displayNameKey,
-        playerNameFlagged, shopReport, credits, questHistory, playStatsReport, isOnline, onPlayerRenamed, onClanChanged, onClanDisbanded, onMemberRemoved, log = console.log, now = Date.now } = ctx;
+        playerNameFlagged, shopReport, credits, questHistory, feedback, playStatsReport, isOnline, onPlayerRenamed, onClanChanged, onClanDisbanded, onMemberRemoved, log = console.log, now = Date.now } = ctx;
     const history = [];
     const isAdmin = pid => !!pid && adminIds.has(pid);
     const nameOf = pid => String(profiles.getProfile(pid)?.profile.mpDisplayName || knownPlayerNames().get(pid) || pid);
@@ -114,6 +115,21 @@ function createAdmin(ctx) {
         if(t === 'admin_shop') return shopReport ? shopReport() : { t: 'admin_error', msg: 'Shop stats are not available.' };
         if(t === 'admin_play_stats') return playStatsReport ? playStatsReport() : { t: 'admin_error', msg: 'Play stats are not available.' };
         if(t === 'admin_credits') return { t: 'admin_credits', entries: credits ? credits.adminList() : [] };
+        // (feedback: the newest messages first, limit at a time; delete one by its id; clear all, or with until only those
+        // that came by then, the ones the admin was shown)
+        if(t === 'admin_feedback' || t === 'admin_feedback_delete' || t === 'admin_feedback_clear') {
+            if(!feedback) return { t: 'admin_error', msg: 'Feedback is not available.' };
+            if(t === 'admin_feedback') return { t: 'admin_feedback', ...feedback.list(msg.limit) };
+            if(t === 'admin_feedback_delete') {
+                const id = String(msg.id || '').slice(0, 40);
+                if(!feedback.remove(id)) return { t: 'admin_error', msg: 'That message is already gone.' };
+                record(by, 'deleted feedback', id);
+                return reply('Deleted the message.', { feedbackId: id });
+            }
+            const r = feedback.clear(msg.until);
+            record(by, 'cleared feedback', r.removed + ' messages', r.left ? r.left + ' newer ones kept' : '');
+            return reply((r.removed === 1 ? 'Deleted 1 message.' : 'Deleted ' + r.removed + ' messages.') + (r.left ? ' ' + (r.left === 1 ? '1 newer message came in and was kept.' : r.left + ' newer messages came in and were kept.') : ''));
+        }
         if(t === 'admin_credit_remove') {
             if(!credits) return { t: 'admin_error', msg: 'Credits are not available.' };
             return credits.remove(pid).then(e => {

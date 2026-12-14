@@ -303,8 +303,8 @@ function wodSyncAllPeriodSelects() {
 }
 function wodApplyPeriodUiLabels() {
     let f = wodActivePeriodFlavor();
-    // Every building costs lumber as well as money (js/resources.js WOD_BUILD_LUMBER).
-    const lum = mode => ', ' + WOD_BUILD_LUMBER[mode] + ' lumber';
+    // Every building costs bricks (lumber internally) as well as money (js/resources.js WOD_BUILD_LUMBER).
+    const lum = mode => ', ' + WOD_BUILD_LUMBER[mode] + ' bricks';
     document.querySelectorAll('.build-btn').forEach(btn => {
         let oc = btn.getAttribute('onclick') || '';
         if(oc.indexOf('beginFactoryBuild') >= 0) btn.textContent = 'Build ' + f.factory + ' ($4k' + lum('factory') + ')';
@@ -313,10 +313,10 @@ function wodApplyPeriodUiLabels() {
         else if(oc.indexOf('beginDockBuild') >= 0) btn.textContent = 'Build Dock ($1.5k' + lum('dock') + ')';
         else if(oc.indexOf('beginFortBuild') >= 0) btn.textContent = 'Build ' + (f.fort || 'Fort') + ' ($3k' + lum('fort') + ')';
         else if(oc.indexOf('beginHospitalBuild') >= 0) btn.textContent = 'Build Hospital ($3k' + lum('hospital') + ')';
-        else if(oc.indexOf('beginBridgeBuild') >= 0) btn.textContent = 'Build Bridge ($1k, ' + WOD_BUILD_LUMBER.bridge + ' lumber per cell)';
+        else if(oc.indexOf('beginBridgeBuild') >= 0) btn.textContent = 'Build Bridge ($1k, ' + WOD_BUILD_LUMBER.bridge + ' bricks per cell)';
         else if(oc.indexOf('beginMineBuild') >= 0) btn.textContent = 'Build Mine ($2.5k' + lum('mine') + ')';
-        else if(oc.indexOf('beginLumberCampBuild') >= 0) btn.textContent = 'Build Lumber camp ($1.5k' + lum('lumbercamp') + ')';
-        else if(oc.indexOf('beginFarmsteadBuild') >= 0) btn.textContent = 'Build Farm ($2k' + lum('farmstead') + ')';
+        else if(oc.indexOf('beginLumberCampBuild') >= 0) btn.textContent = 'Build Brickworks ($1.5k' + lum('lumbercamp') + ')';
+        else if(oc.indexOf('beginFarmsteadBuild') >= 0) btn.textContent = 'Build Salt works ($2k' + lum('farmstead') + ')';
         else if(oc.indexOf("buyUnit('light')") >= 0) btn.textContent = f.trainLight;
         else if(oc.indexOf("buyUnit('motorized')") >= 0)btn.textContent='Train '+wodSpecialistLabel('motorized')+' ($3k, 2.4k MP)';
         else if(oc.indexOf("buyUnit('mountaineer')") >= 0)btn.textContent='Train '+wodSpecialistLabel('mountaineer')+' ($1.6k, 2k MP)';
@@ -330,8 +330,8 @@ function wodApplyPeriodUiLabels() {
         if(mode && btn.closest('.wod-prod-grid')) {
             // Stable semantic fields keep long era names separate from price and timing.
             const price=unitMode?getUnitCost(mode).money:({factory:WOD_PRICE_FACTORY,farm:WOD_PRICE_FARM,harbor:WOD_PRICE_HARBOR,dock:WOD_PRICE_DOCK,fort:WOD_PRICE_FORT,hospital:WOD_PRICE_HOSPITAL,bridge:WOD_PRICE_BRIDGE_PER_CELL,mine:WOD_PRICE_MINE,lumbercamp:WOD_PRICE_LUMBERCAMP,farmstead:WOD_PRICE_FARMSTEAD})[mode];
-            const requirement=mode==='motorized'||mode==='heavy'?f.factory:['ship','transport','supply','marine'].includes(mode)?'Dock':unitMode?'Town':mode==='bridge'?'Friendly bank':['fort','hospital'].includes(mode)?'Friendly land':mode==='harbor'?'Town':mode==='dock'?'Your coast':mode==='mine'?'Ore deposit':mode==='lumbercamp'?'Timber':mode==='farmstead'?'Farmland':'Town';
-            const cost='$'+(price/1000).toLocaleString('en-US',{maximumFractionDigits:1})+'k'+(unitMode?' · '+(getUnitCost(mode).manpower/1000).toLocaleString('en-US',{maximumFractionDigits:1})+'k MP':' · '+WOD_BUILD_LUMBER[mode]+' lumber'+(mode==='bridge'?' per cell':''));
+            const requirement=mode==='motorized'||mode==='heavy'?f.factory:['ship','transport','supply','marine'].includes(mode)?'Dock':unitMode?'Town':mode==='bridge'?'Friendly bank':['fort','hospital'].includes(mode)?'Friendly land':mode==='harbor'?'Town':mode==='dock'?'Your coast':mode==='mine'?'Ore deposit':mode==='lumbercamp'?'Clay deposit':mode==='farmstead'?'Salt deposit':'Town';
+            const cost='$'+(price/1000).toLocaleString('en-US',{maximumFractionDigits:1})+'k'+(unitMode?' · '+(getUnitCost(mode).manpower/1000).toLocaleString('en-US',{maximumFractionDigits:1})+'k MP':' · '+WOD_BUILD_LUMBER[mode]+' bricks'+(mode==='bridge'?' per cell':''));
             btn.dataset.productionMode=mode;
             // (the edge color says where it is built: in a town, on a resource site, out on the map, at a dock or a factory)
             btn.dataset.prodKind=unitMode?(['ship','transport','supply','marine'].includes(mode)?'dock':mode==='motorized'||mode==='heavy'?'factory':'town')

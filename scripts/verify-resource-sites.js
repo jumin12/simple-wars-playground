@@ -1,5 +1,5 @@
 'use strict';
-// Resource sites (js/resources.js): ore deposits, timber and farmland, the mines, lumber camps and farms built on
+// Resource sites (js/resources.js): ore, clay and salt deposits, the mines, brickworks and salt works built on
 // them, their convoys of money, lumber and manpower, and lumber as a building cost.
 //  - every side with a town starts with one site of each kind on its own land, empty, and 600 lumber; the map key
 //    lists them and the Resources layer button hides them;
@@ -50,7 +50,7 @@ const STEP = `(s => { for(let i = 0; i < s / .05; i++) { wodBeginSimPfBudget(8);
         console.log('start', JSON.stringify(start));
         for(const o of start.owners) assert.deepEqual(start.per[o], ['grain own', 'ore own', 'wood own'], 'side ' + o + ' starts with one empty site of each kind on its own land');
         assert.ok(start.lumber.every(n => n === 600), 'every side starts with 600 lumber: ' + start.lumber);
-        for(const t of ['Ore deposit', 'Timber', 'Farmland']) assert.ok(start.key.includes(t), 'the map key lists ' + t);
+        for(const t of ['Ore deposit', 'Clay deposit', 'Salt deposit']) assert.ok(start.key.includes(t), 'the map key lists ' + t);
         assert.ok(start.hud === start.hudWant && /^(599|600)$/.test(start.hud), 'the top bar shows the lumber stock: ' + start.hud);
         assert.equal(start.button, true, 'the Resources layer button starts on');
 
@@ -99,9 +99,9 @@ const STEP = `(s => { for(let i = 0; i < s / .05; i++) { wodBeginSimPfBudget(8);
         });
         console.log('rules', JSON.stringify(rules));
         assert.match(rules.enemyLand, /not on your land/, 'no building on an enemy site');
-        assert.match(rules.wrongKind, /A farm needs farmland/, 'a farm cannot go on ore');
+        assert.match(rules.wrongKind, /A salt works needs a salt deposit/, 'a salt works cannot go on ore');
         assert.match(rules.noMoney, /Not enough money/, 'a mine needs its money');
-        assert.match(rules.noLumber, /lumber/i, 'a mine needs its lumber');
+        assert.match(rules.noLumber, /bricks/i, 'a mine needs its bricks');
         assert.equal(rules.factoryNoLumber, false, 'a factory needs lumber');
         assert.equal(rules.granaryNoLumber, false, 'a granary needs lumber');
         if(rules.fortNoLumber !== null) assert.equal(rules.fortNoLumber, false, 'a fort needs lumber');
@@ -113,7 +113,7 @@ const STEP = `(s => { for(let i = 0; i < s / .05; i++) { wodBeginSimPfBudget(8);
         assert.equal(rules.open, 0, 'the site no longer lights up for placing');
         assert.deepEqual(rules.income.map(v => Math.round(v * 100) / 100), [13.33, 5.33, 16, 10], 'a town earns $5.33/s (since 2026-12-08), a factory adds $8/s and a granary 6 manpower/s');
         assert.equal(rules.granary, 'Granary', 'the town building is the granary');
-        assert.deepEqual(rules.labels, ['Mine', 'Lumber camp', 'Farm']);
+        assert.deepEqual(rules.labels, ['Mine', 'Brickworks', 'Salt works']);
         assert.deepEqual(rules.prices, [[2500, 300], [1500, 120], [2000, 240]]);
 
         // ---- built, then its convoys: cargo, speed, a fixed road, the "+N" over the town
@@ -128,7 +128,7 @@ const STEP = `(s => { for(let i = 0; i < s / .05; i++) { wodBeginSimPfBudget(8);
             const ledger0 = Object.assign({}, wodBattleLedger().byOwner[P] || {});
             // (up to 400 s: on some maps a site's road to its town winds through slow ground and takes minutes)
             // (until each site's own sign has risen: the ledger's convoy money also counts trade convoys' $300)
-            const want = ['+$240', '+120 lumber', '+240 MP'];
+            const want = ['+$240', '+120 bricks', '+240 MP'];
             const lostAt = {};
             for(let t = 0; t < 400 && (Object.keys(seen).length < 3 || !want.every(p => pops.has(p))); t += .5) {
                 step(.5);
@@ -158,7 +158,7 @@ const STEP = `(s => { for(let i = 0; i < s / .05; i++) { wodBeginSimPfBudget(8);
         console.log('convoys', JSON.stringify(run));
         assert.deepEqual(run.built, [1, true], 'the mine works once built');
         assert.deepEqual(run.prepaid, [true, true]);
-        for(const [cargo, value, pop] of [['money', 240, '+$240'], ['lumber', 120, '+120 lumber'], ['manpower', 240, '+240 MP']]) {
+        for(const [cargo, value, pop] of [['money', 240, '+$240'], ['lumber', 120, '+120 bricks'], ['manpower', 240, '+240 MP']]) {
             const c = run.seen[cargo];
             assert.ok(c, 'a ' + cargo + ' convoy set off');
             assert.equal(c.value, value, cargo + ' convoys carry ' + value);
@@ -540,7 +540,8 @@ const STEP = `(s => { for(let i = 0; i < s / .05; i++) { wodBeginSimPfBudget(8);
         assert.equal(tutorial.pointsAtOre, true, 'while placing, the step circles the ore deposit');
         assert.match(tutorial.placingText, /ore deposit/, 'and says where to click');
         assert.equal(tutorial.placed, true, 'the player can afford the mine');
-        assert.match(convoyStep.text, /linked to.*take the same road.*even when the enemy pushes onto it.*unless your own troops are beside it/, 'the convoy step explains linked roads, capture and escorts');
+        // (since 2026-12-14 the step keeps to the basics: how roads are planned is in the Guide)
+        assert.match(convoyStep.text, /along its dashed road to one of your towns.*capture it unless your own troops are beside it/, 'the convoy step explains roads, capture and escorts');
         assert.equal(convoyStep.spot, true, 'and circles the enemy mine');
         await page.evaluate(() => draw());
         await page.screenshot({ path: path.join(OUT, 'tutorial-convoys.png') });

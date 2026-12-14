@@ -221,14 +221,23 @@
    fort:[['p','stone',[-14,9,14,9,12,-5,-12,-5]],['p','stone',rect(-16,-9,32,4)],['p','dark',rect(-8,-1.5,16,2.6)],...[-12,-6,0,6,12].map(x=>['e','sand',x,12,3.4,2.3]),['f',12,-9,12]]
   }
  };
- // Resource sites (js/resources.js). The deposit looks the same in every era: rocks flecked with ore, a stand of
- // timber, a patch of wheat. The building put on it changes with the era, and keeps a hint of its deposit
- // (ore by the mine, logs by the lumber camp, a field by the farm) so a built site still reads as its kind.
+ // Resource sites (js/resources.js). The deposit looks the same in every era: rocks flecked with ore, a bank of
+ // clay with a flooded pit, white heaps on a salt pan. The building put on it changes with the era, and keeps a hint
+ // of its deposit (ore by the mine, bricks by the brickworks, salt by the salt works) so a built site still reads as
+ // its kind. (Until 2026-12-14 these were timber and farmland, with lumber camps and farms on them: grass and forest
+ // are everywhere on the map, so players asked why they could not build on any of it.)
+ /** A rounded heap (salt), from its base line: centre x, base y, half width, height. */
+ const heap=(cx,by,hw,h)=>[cx-hw,by,cx-hw*.62,by-h*.55,cx-hw*.28,by-h*.9,cx,by-h,cx+hw*.28,by-h*.9,cx+hw*.62,by-h*.55,cx+hw,by];
+ /** A stack of bricks standing on y=by: rows of joints, staggered like a wall. */
+ const brickPile=(x,by,w,rows,fill='brick')=>{const rh=3.4,ops=[['p',fill,rect(x,by-rows*rh,w,rows*rh)]];
+  for(let r=0;r<rows;r++){const y0=by-(r+1)*rh,y1=by-r*rh;if(r)ops.push(['l','ink',[x,y1,x+w,y1],.8]);for(const k of r%2?[.25,.75]:[.5])ops.push(['l','ink',[x+w*k,y0,x+w*k,y1],.8]);}return ops;};
  const SITE_DEPOSITS={
   ore:[['p','rock',[-19,14,-15,3,-9,-4,-2,-7,5,-5,11,1,15,8,18,14]],['p','rock',[3,14,7,6,12,5,16,9,18,14]],['l','muted',[-9,-4,-6,6]],['l','muted',[-2,-7,0,2]],
    ['p','ore',[-8,4,-5,1,-3,4,-5,7]],['p','ore',[0,-3,2,-5,4,-2,2,0]],['p','ore',[-14,10,-12,8,-10,10,-12,12]],['p','ore',[9,9,11,7,13,9,11,11]]],
-  wood:[['l','ink',[-11,14,-11,4]],['p','leaf',[-17,6,-11,-12,-5,6]],['l','ink',[13,14,13,6]],['p','leaf',[8,8,13,-8,18,8]],['l','ink',[2,14,2,2]],['p','leaf',[-5,4,2,-20,9,4]],['e','log',-3,13,3.2,1.8]],
-  grain:[['p','field',[-19,14,19,14,16,2,-16,2]],...[-13,-8,-3,2,7,12].map(x=>['l','grain',[x,13,x+1,1]]),...[-13,-8,-3,2,7,12].map(x=>['e','grain',x+1,0,1.5,2.6])]
+  wood:[['p','clay',[-20,14,-17,7,-11,2,-4,0,3,0,10,2,16,6,20,14]],['l','muted',[-15,9,-6,6]],['l','muted',[8,5,15,9]],['e','water',-1,10.5,6.5,2.4],
+   ['e','clay',13.5,12.5,2.6,1.6],['e','clay',-16,12.5,2.2,1.4],['l','ink',[8,-8,5.2,5]],['p','iron',[3.6,4.2,6.8,4.9,6,9.6,2.8,8.9]]],
+  grain:[['p','brine',[-20,14,20,14,17,4,-17,4]],['e','salt',-10,10.8,5,1.3],['e','salt',9,11.6,6,1.2],
+   ['p','salt',heap(-12,12,6,7)],['p','salt',heap(1,12,8,12)],['p','salt',heap(13,12,5,6.5)],['l','muted',[3,2,5,8]]]
  };
  const logEnds=pts=>pts.map(([x,y])=>['e','log',x,y,2.5,2.3]);
  const SITE_BUILDINGS={
@@ -236,52 +245,53 @@
    // A mine cut into a rock face: timbered adit and a heap of ore.
    mine:[['p','rock',[-21,14,-17,1,-9,-7,1,-10,10,-6,17,2,21,14]],['p','dark',[-6,14,-6,4,-3,0,3,0,6,4,6,14]],['p','wood',rect(-8,1,2.4,13)],['p','wood',rect(5.6,1,2.4,13)],['p','wood',rect(-9,-1,18,2.6)],
     ['p','ore',[10,14,12,9,15,8,18,10,19,14]],['p','ore',[-17,14,-15,11,-12,11,-11,14]],['f',-12,-3,12]],
-   // A woodcutters' hut, a pine and a pile of logs.
-   lumbercamp:[['p','leaf',[6,-2,12,-20,18,-2]],['l','ink',[12,-2,12,3]],['p','wall',rect(-20,2,12,12)],['p','roof',[-22,3,-14,-7,-6,3]],['p','dark',rect(-16,7,4,7)],
-    ...logEnds([[-1,12],[4,12],[9,12],[14,12],[1.5,7.6],[6.5,7.6],[11.5,7.6],[4,3.2],[9,3.2]]),['l','ink',[17,14,20,7]],['p','stone',[19,5,22,6,21,9]],['f',-14,-7,8]],
-   // A farmhouse beside a ploughed field.
-   farmstead:[['p','field',[-4,14,21,14,19,0,-2,0]],['l','grain',[-2,3.5,19.5,3.5]],['l','grain',[-3,7,20,7]],['l','grain',[-3.5,10.5,20.5,10.5]],
-    ['p','wall',rect(-20,1,13,13)],['p','roof',[-22,1,-13.5,-7,-5,1]],['p','dark',rect(-16,7,4,7)],['f',-13.5,-7,8]]
+   // A brickworks of sun-dried mud bricks: a mud-brick hut, rows of bricks drying and a stack of finished ones.
+   lumbercamp:[['p','clay',[8,7,11,1,15,-1,19,1,22,7]],['p','mud',rect(-21,2,13,12)],['p','roof',rect(-22,0,15,2.6)],['p','dark',rect(-16,7,4,7)],
+    ...[[-4,12],[1,12],[-1.5,8.6],[3.5,8.6]].map(([x,y])=>['p','mud',rect(x,y,4,2)]),...brickPile(9,14,12,2,'mud'),['f',-14.5,0,8]],
+   // A salt works: a hut beside shallow pans of brine drying in the sun, and heaps of salt raked out of them.
+   farmstead:[['p','brine',[-4,14,21,14,20,3,-3,3]],['l','muted',[-3.5,8.5,20.5,8.5]],['l','muted',[8.5,3,8.5,14]],['p','salt',heap(14.5,8.5,4,6)],['p','salt',heap(2,13.5,3.5,4.5)],
+    ['p','wall',rect(-20,2,13,12)],['p','roof',[-22,2,-13.5,-6,-5,2]],['p','dark',rect(-16,8,4,6)],['f',-13.5,-6,8]]
   },
   medieval:{
    // A shaft under a timber windlass, a spoil heap and an ore cart.
    mine:[['p','rock',[-21,14,-17,5,-12,2,-8,14]],['p','dark',rect(-6,10,13,4)],['p','wood',[-9,14,-7,14,-1,-12,-3,-12]],['p','wood',[10,14,8,14,2,-12,4,-12]],['p','wood',rect(-5,-2,11,2.2)],
     ['c','wood',.5,-1,3.4],['l','ink',[.5,2,.5,9]],['p','stone',rect(-1,7,3,3)],['p','wood',rect(11,6,9,5)],['c','dark',13,12,1.5],['c','dark',18,12,1.5],['p','ore',[12,6,14,3.5,17,3,19,6]],['f',.5,-12,7]],
-   // A timber-framed hut and a log on trestles under a pit saw.
-   lumbercamp:[['p','wall',rect(-21,1,14,13)],['p','grain',[-22.5,1,-14,-9,-5.5,1]],['l','ink',[-18,1,-18,14]],['l','ink',[-10,1,-10,14]],['l','ink',[-21,7,-7,7]],['p','dark',rect(-16,8,4,6)],
-    ['l','ink',[0,14,3,5]],['l','ink',[6,14,3,5]],['l','ink',[13,14,16,5]],['l','ink',[19,14,16,5]],['p','wood',rect(-1,2,21,3.6)],['e','log',20,3.8,1.7,2],['l','muted',[9,-4,9,10]],['f',-14,-9,7]],
-   // A thatched cottage and a strip field with stooks of corn.
-   farmstead:[['p','field',[-4,14,21,14,19,1,-2,1]],['l','muted',[-2.5,5,19.6,5]],['l','muted',[-3.2,9.5,20.3,9.5]],...[[1,12],[8,12],[15,12],[4.5,7.5],[11.5,7.5],[18,7.5]].map(([x,y])=>['p','grain',[x-2,y,x,y-5,x+2,y]]),
-    ['p','wall',rect(-21,1,14,13)],['p','grain',[-22.5,1,-14,-9,-5.5,1]],['p','dark',rect(-16,7,4,7)],['p','dark',rect(-11,4,2.5,2.5)],['f',-14,-9,7]]
+   // A brickworks: a thatched hut and a clamp, a mound of stacked bricks fired where it stands, smoking.
+   lumbercamp:[['p','wall',rect(-21,1,14,13)],['p','grain',[-22.5,1,-14,-9,-5.5,1]],['l','ink',[-18,1,-18,14]],['l','ink',[-10,1,-10,14]],['p','dark',rect(-16,8,4,6)],
+    ['c','smoke',5,-2,2.8],['c','smoke',9,-5.5,2.2],['c','smoke',12,-9,1.6],['p','brick',[-3,14,-1,3,15,3,17,14]],['l','ink',[-2,8.5,16,8.5],.9],
+    ...[[3,3,3,8.5],[9,3,9,8.5],[0,8.5,0,14],[6,8.5,6,14],[12,8.5,12,14]].map(p=>['l','ink',p,.9]),['p','dark',[-1,3,1,1,13,1,15,3]],...brickPile(17.5,14,4.5,2),['f',-14,-9,7]],
+   // A salt works: a thatched boiling house, its smoke, a pan of brine and heaps of salt.
+   farmstead:[['c','smoke',-10,-11,2.4],['c','smoke',-7,-14.5,1.8],['p','wall',rect(-21,1,15,13)],['p','grain',[-22.5,1,-13.5,-9,-4.5,1]],['p','dark',rect(-16,7,4,7)],
+    ['p','salt',heap(14,14,5.5,11)],['p','salt',heap(20,14,2.6,5)],['p','brine',[-3,14,9,14,8,8,-2,8]],['f',-13.5,-9,7]]
   },
   napoleonic:{
    // A stone engine house with its beam and tall chimney, and a spoil heap.
    mine:[['p','rock',[6,14,12,4,16,3,21,14]],['p','ore',[12,11,13.5,9,15,11,13.5,13]],['p','stone',rect(-17,-6,15,20)],['p','roof',[-18,-6,-9.5,-14,-1,-6]],['p','dark',[-12,14,-12,7,-9.5,4.5,-7,7,-7,14]],['p','dark',rect(-11,-2,3,3.5)],
     ['l','ink',[-17,-1,-22,-1]],['l','ink',[-21,-1,-21,10]],['p','stone',rect(1,-22,4.5,36)],['p','dark',rect(1,-23,4.5,2)],['c','smoke',4,-26,2.4],['c','smoke',7.5,-29,1.8],['f',-9.5,-14,8]],
-   // A sawmill on a stream: shed, water wheel and stacked planks.
-   lumbercamp:[['l','water',[-21,14,21,14]],['p','wood',rect(-18,-2,17,15)],['p','roof',[-19.5,-2,-9.5,-11,.5,-2]],['p','dark',rect(-13,4,6,9)],
-    ['c','wood',4,5,6.2],['l','ink',[4,-1,4,11]],['l','ink',[-2,5,10,5]],['l','ink',[0,1,8,9]],['l','ink',[0,9,8,1]],['c','dark',4,5,1.4],
-    ['p','log',rect(11,10.5,10,2.4)],['p','log',rect(11.5,8,9,2.4)],['p','log',rect(12,5.5,8,2.4)],['f',-9.5,-11,8]],
-   // A stone farmhouse behind a fenced field.
-   farmstead:[['p','field',[-3,14,21,14,21,1,-3,1]],...[4.5,8,11.5].map(y=>['l','grain',[-1,y,19,y]]),['l','ink',[-3,1,21,1]],['l','ink',[-3,-1.5,21,-1.5]],...[-3,3,9,15,21].map(x=>['l','ink',[x,1.5,x,-3]]),
-    ['p','wall',rect(-21,-2,15,16)],['p','roof',[-22.5,-2,-13.5,-10,-4.5,-2]],['p','dark',rect(-19,2,3,3)],['p','dark',rect(-11.5,2,3,3)],['p','dark',rect(-15,7,3.5,7)],['f',-13.5,-10,8]]
+   // A brickworks: a drying shed, a bottle kiln with its smoke and stacks of fired bricks.
+   lumbercamp:[['p','wood',rect(-21,1,12,13)],['p','roof',[-22.5,1,-15,-6,-7.5,1]],['p','dark',rect(-17,6,4,8)],['c','smoke',2,-19,2.6],['c','smoke',5.5,-23,2],
+    ['p','brick',[-6,14,-7,6,-4,-2,-1,-8,-1,-14,5,-14,5,-8,8,-2,11,6,10,14]],['p','dark',[0,14,0,9,2,7,4,9,4,14]],['p','dark',rect(-1.5,-15.5,7,2)],...brickPile(12,14,9,2),['f',-15,-6,8]],
+   // A salt works: a stone boiling house with its chimney, heaps of salt and iron pans of brine.
+   farmstead:[['c','smoke',-8.5,-18,2.2],['c','smoke',-5.5,-21,1.6],['p','stone',rect(-10,-15,3,9)],['p','stone',rect(-21,-2,15,16)],['p','roof',[-22.5,-2,-13.5,-10,-4.5,-2]],
+    ['p','dark',rect(-19,2,3,3)],['p','dark',rect(-11.5,2,3,3)],['p','dark',rect(-15,7,3.5,7)],['p','salt',heap(3,7,4,8)],['p','salt',heap(14,7,6.5,13)],
+    ['p','brine',[-3,14,21,14,21,6,-3,6]],['l','ink',[-3,10,21,10]],['l','ink',[9,6,9,14]],['f',-13.5,-10,8]]
   },
   modern:{
    // A steel headframe over the shaft, a winding house and an ore bin.
    mine:[['p','iron',[-10,14,-7.5,14,-1,-15,-3,-15]],['p','iron',[10,14,7.5,14,1,-15,3,-15]],['l','ink',[-7,4,7,4]],['l','ink',[-5,-5,5,-5]],['l','ink',[-7,4,5,-5]],['l','ink',[7,4,-5,-5]],
     ['c','iron',0,-16,4.4],['c','dark',0,-16,1.6],['l','ink',[0,-12,0,10]],['p','wall',rect(-21,4,11,10)],['p','roof',rect(-22,1.5,13,2.8)],['p','dark',rect(-18,8,4,6)],
     ['p','stone',[12,14,12,4,20,4,20,14]],['p','ore',[12,4,14,1,18,1,20,4]],['f',-16,1.5,8]],
-   // A sawmill shed, a log crane and stacked logs.
-   lumbercamp:[['p','wall',rect(-21,-1,20,15)],['p','stone',[-22,-1,-11,-8,0,-1]],['p','dark',rect(-15,5,8,9)],...logEnds([[5,12],[10,12],[15,12],[7.5,7.6],[12.5,7.6],[10,3.2]]),
-    ['l','ink',[20,14,20,-14]],['l','ink',[20,-14,6,-10]],['l','ink',[8,-10.5,8,-3]],['p','iron',rect(17.5,-16,5,3)],['f',-11,-8,7]],
-   // A farmhouse, two grain bins and a tractor in the field.
-   farmstead:[['p','field',[1,14,21,14,21,2,1,2]],...[5,8,11].map(y=>['l','grain',[2,y,20,y]]),['p','wall',rect(-21,2,11,12)],['p','roof',[-22.5,2,-15.5,-5,-8.5,2]],['p','dark',rect(-17.5,8,4,6)],
-    ['p','stone',rect(-8,2,5,12)],['p','roof',[-8.5,2,-5.5,-1.5,-2.5,2]],['p','stone',rect(-3,4,4,10)],['p','roof',[-3.5,4,-1,1,1.5,4]],
-    ['p','team',[7,10,7,5,11,5,12,2,15,2,15,10]],['c','dark',9,11,2.4],['c','dark',14,11.5,1.6],['f',-15.5,-5,7]]
+   // A brickworks: a works hall with a sawtooth roof, a tall chimney and pallets of bricks.
+   lumbercamp:[['p','wall',rect(-21,-1,17,15)],['p','stone',[-22,-1,-22,-5,-17,-1,-17,-5,-12,-1,-12,-5,-7,-1,-7,-5,-3,-1]],['p','dark',rect(-16,5,7,9)],
+    ['c','smoke',2,-25,2.4],['c','smoke',5.5,-28,1.8],['p','brick',rect(-1,-20,4.5,34)],['p','dark',rect(-1.5,-21.5,5.5,2)],
+    ['p','wood',rect(6,12.5,15,1.5)],...brickPile(6.5,12.5,6.5,3),...brickPile(14,12.5,6.5,2),['f',-12,-5,7]],
+   // A salt works: a conveyor heaps salt into a white mountain beside a works shed and an evaporation pond.
+   farmstead:[['p','salt',heap(11,14,11,20)],['p','iron',[-8,4,6,-8,7,-6.5,-7,5.5]],['l','ink',[-3,1.6,-3,9]],['l','ink',[2,-2.6,2,9]],
+    ['p','wall',rect(-21,2,11,12)],['p','roof',rect(-22,0,13,2.5)],['p','dark',rect(-18,8,4,6)],['p','brine',[-9,14,8,14,7,9,-8,9]],['f',-15.5,0,7]]
   }
  };
  /** A resource site in a 2D style ('sticker' for Default and Atlas HD, 'chalkboard', 'whiteboard'): a deposit kind
-  *  (ore, wood, grain) or a building (mine, lumbercamp, farmstead) in the given era. */
+  *  (ore, wood = clay, grain = salt) or a building (mine, lumbercamp = brickworks, farmstead = salt works) in the given era. */
  function site(c,style,kind,x,y,color,scale=1,era='modern'){
   const ops=SITE_DEPOSITS[kind]||(SITE_BUILDINGS[era]||SITE_BUILDINGS.modern)[kind];if(!ops)return false;
   if(!SHAPE_FILLS[style])style='sticker';
@@ -296,9 +306,9 @@
   return kind==='fort'||kind==='city'&&id==='chalkboard'?ERA_SHAPES.modern[kind]:null;
  }
  const SHAPE_FILLS={
-  chalkboard:()=>({wall:'#2c4a41',stone:'#34524a',roof:'#41604f',wood:'#3b4f3c',dark:'#1a2e29',water:'#2d5551',field:'#3d5a40',fire:'#f5d88844',sand:'#4d5a45',grain:'#6b6850',smoke:'#f0edce30',med:'#2c4a41',rock:'#3a4f49',ore:'#c9b25a',leaf:'#33503a',log:'#6b604a',iron:'#2a3a38'}),
-  whiteboard:era=>({wall:{ancient:'#efe6cf',medieval:'#ddd6c6',napoleonic:'#ece2cc'}[era]||'#e4e9e2',stone:{ancient:'#ddd2b6',medieval:'#aab3b5',napoleonic:'#c9c1b0'}[era]||'#aab9c3',roof:{ancient:'#d08e62',medieval:'#7d8b99',napoleonic:'#b8604f'}[era]||'#8ea3ad',wood:'#c9a77d',dark:'#34576a',water:'#92c2ca',field:'#b6c88e',fire:'#f2b14c',sand:'#dcc89a',grain:'#e3c46c',smoke:'#cfd8d8',med:'#f4dde2',rock:'#b7bcb8',ore:'#f2c94c',leaf:'#8fbf86',log:'#e2c08f',iron:'#7d8d96'}),
-  sticker:era=>({wall:{ancient:'#e7dcc0',medieval:'#c9bfa9',napoleonic:'#e2d5ba'}[era]||'#d9d5c6',stone:{ancient:'#cfc09c',medieval:'#9d9a91',napoleonic:'#b9ae98'}[era]||'#a8b0a3',roof:{ancient:'#b8714a',medieval:'#5d6670',napoleonic:'#9c4c3c'}[era]||'#718a89',wood:'#9b7651',dark:'#2f3f45',water:'#4f8fa8',field:'#8fa86a',fire:'#f0a23c',sand:'#cdb488',grain:'#dbb85a',smoke:'#c6ccc9',med:'#f2e9dc',rock:'#9a968c',ore:'#f2c94c',leaf:'#5e8c46',log:'#d9b07a',iron:'#5d6468'})
+  chalkboard:()=>({wall:'#2c4a41',stone:'#34524a',roof:'#41604f',wood:'#3b4f3c',dark:'#1a2e29',water:'#2d5551',field:'#3d5a40',fire:'#f5d88844',sand:'#4d5a45',grain:'#6b6850',smoke:'#f0edce30',med:'#2c4a41',rock:'#3a4f49',ore:'#c9b25a',clay:'#6e4f43',brick:'#7a463b',mud:'#6b5d48',salt:'#d6dfdb',brine:'#2f5653',leaf:'#33503a',log:'#6b604a',iron:'#2a3a38'}),
+  whiteboard:era=>({wall:{ancient:'#efe6cf',medieval:'#ddd6c6',napoleonic:'#ece2cc'}[era]||'#e4e9e2',stone:{ancient:'#ddd2b6',medieval:'#aab3b5',napoleonic:'#c9c1b0'}[era]||'#aab9c3',roof:{ancient:'#d08e62',medieval:'#7d8b99',napoleonic:'#b8604f'}[era]||'#8ea3ad',wood:'#c9a77d',dark:'#34576a',water:'#92c2ca',field:'#b6c88e',fire:'#f2b14c',sand:'#dcc89a',grain:'#e3c46c',smoke:'#cfd8d8',med:'#f4dde2',rock:'#b7bcb8',ore:'#f2c94c',clay:'#e0a07c',brick:'#d8775a',mud:'#e2c39a',salt:'#ffffff',brine:'#cfe7ea',leaf:'#8fbf86',log:'#e2c08f',iron:'#7d8d96'}),
+  sticker:era=>({wall:{ancient:'#e7dcc0',medieval:'#c9bfa9',napoleonic:'#e2d5ba'}[era]||'#d9d5c6',stone:{ancient:'#cfc09c',medieval:'#9d9a91',napoleonic:'#b9ae98'}[era]||'#a8b0a3',roof:{ancient:'#b8714a',medieval:'#5d6670',napoleonic:'#9c4c3c'}[era]||'#718a89',wood:'#9b7651',dark:'#2f3f45',water:'#4f8fa8',field:'#8fa86a',fire:'#f0a23c',sand:'#cdb488',grain:'#dbb85a',smoke:'#c6ccc9',med:'#f2e9dc',rock:'#9a968c',ore:'#f2c94c',clay:'#bf6f45',brick:'#ad4a2e',mud:'#cfa271',salt:'#f6f4ee',brine:'#a9cdd3',leaf:'#5e8c46',log:'#d9b07a',iron:'#5d6468'})
  };
  function paintShapes(c,style,ops,color,era,small){
   const fills=SHAPE_FILLS[style](era),lw=small?(style==='sticker'?.9:1.2):(style==='sticker'?1.2:1.8),chalk=style==='chalkboard';

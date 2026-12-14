@@ -71,3 +71,11 @@
 .adm-day-winner { margin: 4px 0 8px; font-size: 14px; }
 .adm-day-note { color: #ffd2a8; }
 .adm-day .adm-table { margin-top: 4px; }
+/* The Feedback view (js/admin.js wodAdminFeedbackHtml): each message as the player wrote it, line breaks kept. */
+.adm-fb-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.adm-fb-bar .adm-count { margin: 0; }
+.adm-fb-text { margin: 2px 0; padding: 8px 10px; border-radius: 6px; background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(255, 255, 255, 0.08); color: var(--wod-text, #ecf0f1); font-size: 14px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+.adm-fb-anon { color: var(--wod-text-muted); font-style: italic; font-weight: 600; }
+/* The admin panel's text can be selected and copied; the rest of the game blocks it (body, css/game.css). */
+#mpPaneAdmin { -webkit-user-select: text; user-select: text; }
+#mpPaneAdmin button { -webkit-user-select: none; user-select: none; }

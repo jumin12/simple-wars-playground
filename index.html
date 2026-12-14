@@ -8,14 +8,15 @@
     <link rel="icon" type="image/png" href="branding/favicon-32.png" sizes="32x32">
     <link rel="icon" type="image/png" href="branding/favicon-192.png" sizes="192x192">
     <link rel="apple-touch-icon" href="branding/favicon-192.png">
-    <link rel="stylesheet" href="css/game.css?v=8447fd4f7d">
+    <link rel="stylesheet" href="css/game.css?v=3557a57a5d">
     <link rel="stylesheet" href="css/tutorial.css?v=6caf28b53f">
     <link rel="stylesheet" href="css/mp-chat.css?v=956505d769">
     <link rel="stylesheet" href="css/profile.css?v=2e6946471f">
     <link rel="stylesheet" href="css/keybinds.css?v=4a32d028e3">
     <link rel="stylesheet" href="css/map-library.css?v=7c1b1180d9">
     <link rel="stylesheet" href="css/clans.css?v=523ea9670c">
-    <link rel="stylesheet" href="css/admin.css?v=3f96289b57">
+    <link rel="stylesheet" href="css/admin.css?v=c198cc56ed">
+    <link rel="stylesheet" href="css/feedback.css?v=0bf96efa60">
     <link rel="stylesheet" href="css/saves.css?v=75b8b98e34">
 <link rel="stylesheet" href="commerce-shop.css?v=778f1f8dcd">
     <link rel="stylesheet" href="campaign-ui.css?v=93eb7d26bc">
@@ -1103,9 +1104,9 @@
                     <h3><span class="help-guide-num">2</span>Your first few minutes</h3>
                     <ol class="help-guide-steps">
                         <li><strong>Start a skirmish.</strong> Choose Play vs AI, then Skirmish. The default settings (one AI opponent, Domination, $10,000 starting money, Balance on) make a good first game. With <strong>Balance</strong> on, the map is mirrored so every side gets the same land, towns, terrain, starting army and distance to its rivals; with it off, starting spots are random but land, towns and armies are still equal. Press Start Game.</li>
-                        <li><strong>Read the top bar.</strong> It shows your money, manpower and lumber. The green number under each is what you gain every second, after upkeep for money. The Trade line under that is what your convoys delivered in the last minute. Convoys pay only when they arrive, so trade is counted apart from the income per second. You begin with 5,000 manpower and 600 lumber. Point at any of them, or tap it on a phone, to see where it comes from.</li>
-                        <li><strong>Build a factory.</strong> Open Buildings, choose Factory, then click one of your towns. It costs $4,000 and 600 lumber and takes 60 seconds. It raises that town's income and lets it train armor and motorized infantry. It adds no manpower; a granary or a farm does that.</li>
-                        <li><strong>Build on your resource sites.</strong> Your land has an ore deposit, timber and farmland, each marked with a colored ring. Build a mine, a lumber camp and a farm on them from Buildings: they send convoys of money, lumber and manpower to your towns.</li>
+                        <li><strong>Read the top bar.</strong> It shows your money, manpower and bricks. The green number under each is what you gain every second, after upkeep for money. The Trade line under that is what your convoys delivered in the last minute. Convoys pay only when they arrive, so trade is counted apart from the income per second. You begin with 5,000 manpower and 600 bricks. Point at any of them, or tap it on a phone, to see where it comes from.</li>
+                        <li><strong>Build a factory.</strong> Open Buildings, choose Factory, then click one of your towns. It costs $4,000 and 600 bricks and takes 60 seconds. It raises that town's income and lets it train armor and motorized infantry. It adds no manpower; a granary or a salt works does that.</li>
+                        <li><strong>Build on your resource sites.</strong> Your land has an ore deposit, a clay deposit and a salt deposit, each marked with a colored ring. Build a mine, a brickworks and a salt works on them from Buildings: they send convoys of money, bricks and manpower to your towns.</li>
                         <li><strong>Train infantry.</strong> Open Units, choose Infantry, then click a town. The new unit appears beside the town 15 seconds later. Each town works on one order at a time, so spread your orders across your towns.</li>
                         <li><strong>Push your border.</strong> Drag a box around a few units and right-click a spot inside enemy land. Units capture ground as they move, and every land tile you own adds a little money.</li>
                         <li><strong>Stay connected.</strong> Troops need a path of your own land back to one of your towns. A yellow countdown over a unit means it is cut off. Reconnect it before the countdown runs out.</li>
@@ -1163,11 +1164,11 @@
 
                 <section id="helpGuide-economy" class="help-guide-section" tabindex="-1">
                     <h3><span class="help-guide-num">4</span>Money, manpower and building</h3>
-                    <p>You have three resources. <strong>Money</strong> ($) pays for units, buildings and upkeep. <strong>Manpower</strong> (MP) is needed to recruit units and to refill damaged ones while they heal. <strong>Lumber</strong> is needed for every building, along with its money. The top bar shows all three, what each gains per second, and a Trade line with what your convoys delivered in the last minute.</p>
+                    <p>You have three resources. <strong>Money</strong> ($) pays for units, buildings and upkeep. <strong>Manpower</strong> (MP) is needed to recruit units and to refill damaged ones while they heal. <strong>Bricks</strong> are needed for every building, along with its money. The top bar shows all three, what each gains per second, and a Trade line with what your convoys delivered in the last minute.</p>
                     <h4>Income</h4>
                     <div class="help-guide-table-wrap">
                         <table class="help-guide-table">
-                            <thead><tr><th scope="col">Source</th><th scope="col" class="num">Money / s</th><th scope="col" class="num">Manpower / s</th><th scope="col" class="num">Lumber / s</th></tr></thead>
+                            <thead><tr><th scope="col">Source</th><th scope="col" class="num">Money / s</th><th scope="col" class="num">Manpower / s</th><th scope="col" class="num">Bricks / s</th></tr></thead>
                             <tbody>
                                 <tr><th scope="row">Holding at least one town</th><td class="num">–</td><td class="num">–</td><td class="num">+1.0</td></tr>
                                 <tr><th scope="row">Each town</th><td class="num">+$5.3</td><td class="num">+10.0</td><td class="num">–</td></tr>
@@ -1179,10 +1180,10 @@
                     </div>
                     <p>Land income adds up: 500 tiles bring in $2 a second, so taking ground pays even before you take another town.</p>
                     <h4>Resource sites</h4>
-                    <p>Every side starts with three resource sites on its own land: an <strong>ore deposit</strong>, <strong>timber</strong> and <strong>farmland</strong>. Each has a colored ring and a sign (a coin, a log end or an ear of wheat), and they are listed in the map key. The Resources button among the map layers shows or hides them, along with the convoy roads.</p>
+                    <p>Every side starts with three resource sites on its own land: an ore deposit, a clay deposit and a salt deposit. Each has a colored ring and a sign (a coin, a brick or a heap of salt), and they are listed in the map key. The Resources button among the map layers shows or hides them, along with the convoy roads.</p>
                     <ul>
-                        <li>A site gives nothing until you build on it: a <strong>mine</strong> on ore, a <strong>lumber camp</strong> on timber, a <strong>farm</strong> on farmland. Open Buildings, choose one, and the sites it can go on light up; click one.</li>
-                        <li>Every 24 seconds a working site sends a convoy along its trade links to one of your towns. A mine's convoy carries $240, a lumber camp's 120 lumber, a farm's 240 manpower. A number rises over the town when it arrives.</li>
+                        <li>A site gives nothing until you build on it: a mine on ore, a brickworks on clay and a salt works on salt. Open Buildings, choose one, and the sites it can go on light up; click one.</li>
+                        <li>Every 24 seconds a working site sends a convoy along its trade links to one of your towns. A convoy from a mine carries $240, from a brickworks 120 bricks, and from a salt works 240 manpower. A number rises over the town when it arrives.</li>
                         <li>A site's way to a town is planned as soon as the site is built, with the bridges and docks you have then. Its road is the shortest way through your own land and over your finished bridges to the nearest town on the same land, drawn on the map as a dashed line that runs from tile to tile. If one of your docks on the same land gives a clearly shorter way, the road goes to that dock instead and its convoys go the rest of the way by sea. Every convoy from that site keeps to that way, straight through the front line, even after the enemy pushes onto it.</li>
                         <li>A bridge or dock you build later does not change a site's way by itself. To use it, press Re-route on the site's road in Trade. That plans the site's whole way again with the bridges and docks you have now. Otherwise the way is only planned again if the site is lost and built again, if its town or dock falls, or if a bridge on it is gone.</li>
                         <li>Site convoys travel at 80% of infantry speed. Anywhere along the road, an armed enemy unit that reaches one captures it, cargo and all, unless an armed unit of its own side is right beside it. It then takes a new road to the captor's nearest town, or at sea to the captor's nearest dock, and delivers its cargo there.</li>
@@ -1192,7 +1193,7 @@
                     </ul>
                     <h4>Trade</h4>
                     <ul>
-                        <li>Trade links join your towns, docks, mines, lumber camps and farms. The game makes the first ones for you: each town is linked to the nearest town on the same land, each site to the nearest town on its land or to the nearest dock there when going by sea is clearly shorter, and each dock to the nearest town on its land and to your nearest dock on the same water. Roads show on the map as dashed lines, and sea lanes as pale blue ones.</li>
+                        <li>Trade links join your towns, docks, mines, brickworks and salt works. The game makes the first ones for you: each town is linked to the nearest town on the same land, each site to the nearest town on its land or to the nearest dock there when going by sea is clearly shorter, and each dock to the nearest town on its land and to your nearest dock on the same water. Roads show on the map as dashed lines, and sea lanes as pale blue ones.</li>
                         <li>Every 24 seconds each of your towns sends a small money convoy to one of the towns it is linked to, taking them in turn. Each pays $55 when it arrives, however far it has to go. Convoys cross the water from dock to dock.</li>
                         <li>A road is planned once, from tile to tile through your own land and over the bridges you have then, and every convoy on it keeps to it. A sea lane is planned the same way between two docks.</li>
                         <li>The ship button at the top of the screen opens Trade (on a phone, the Trade tab at the bottom). At the top it shows what your convoys delivered in the last minute. Below that it lists your routes and links, with what each brought in and how many convoys were lost over the last five minutes. Click a link to see it on the map.</li>
@@ -1200,8 +1201,8 @@
                         <li>Re-route costs $2,000 and plans a road again through the land you hold now, away from the front and enemy troops where your land allows. It also crosses bridges finished since the road was planned. On a site's road it plans the site's whole way again, so a dock built since can take its convoys by sea when that is clearly shorter. If nothing would change, nothing is charged.</li>
                         <li>Use Re-route when the enemy was taking convoys on a road but the front has since settled, or after you build a bridge or dock that gives a shorter way. Convoys already on the old road keep to it. Sea lanes can't be re-routed.</li>
                         <li>Convoys are unarmed. An armed enemy unit that reaches one captures it, cargo and all, unless an armed unit of your own is beside it. At sea, an enemy warship does the same.</li>
-                        <li>Exchange, also in Trade, swaps money, lumber and manpower at a poor rate: you give about three and a half times the worth of what you get. $1,800 buys 250 lumber or 500 manpower, and 900 lumber buys $500. Use it when you run short of one, such as after losing your lumber camp.</li>
-                        <li>Now and then in a skirmish or multiplayer match, market news makes lumber or manpower worth twice or half as much in Exchange for 3 minutes. A gold banner announces it, and Trade shows the new prices and the time left.</li>
+                        <li>Exchange, also in Trade, swaps money, bricks and manpower at a poor rate: you give about three and a half times the worth of what you get. $1,800 buys 250 bricks or 500 manpower, and 900 bricks buy $500. Use it when you run short of one, such as after losing your brickworks.</li>
+                        <li>Now and then in a skirmish or multiplayer match, market news makes bricks or manpower worth twice or half as much in Exchange for 3 minutes. A gold banner announces it, and Trade shows the new prices and the time left.</li>
                     </ul>
                     <p><strong>Upkeep.</strong> Every unit costs a little money each second (see the unit table). If your money runs out while your upkeep is higher than your income, your units lose 2.5% of their maximum HP every second until you can pay again. <strong>Disband</strong> on the unit card removes a unit and its upkeep, with no refund (unload a transport first).</p>
                     <h4>Recruiting</h4>
@@ -1218,26 +1219,26 @@
                         <table class="help-guide-table help-guide-table--cards">
                             <thead><tr><th scope="col">Building</th><th scope="col">Cost</th><th scope="col">Where</th><th scope="col">What it does</th></tr></thead>
                             <tbody>
-                                <tr><th scope="row">Factory</th><td data-label="Cost">$4,000 · 600 lumber</td><td data-label="Where">One per town</td><td data-label="Effect">+$8/s. The town can train armor and motorized infantry.</td></tr>
-                                <tr><th scope="row">Granary</th><td data-label="Cost">$2,400 · 400 lumber</td><td data-label="Where">One per town</td><td data-label="Effect">+6 MP/s.</td></tr>
-                                <tr><th scope="row">Admiralty</th><td data-label="Cost">$1,500 · 300 lumber</td><td data-label="Where">One per town, any town</td><td data-label="Effect">Your docks can train warships, transports and supply ships, and the town can train marines. One is enough for all your docks.</td></tr>
-                                <tr><th scope="row">Dock</th><td data-label="Cost">$1,500 · 300 lumber</td><td data-label="Where">Your own coast</td><td data-label="Effect">Trains ships and carries convoys over the water.</td></tr>
-                                <tr><th scope="row">Fort</th><td data-label="Cost">$3,000 · 400 lumber</td><td data-label="Where">Your own land outside towns</td><td data-label="Effect">Your troops within about 4 tiles take 20% less damage, and enemy troops there move 20% slower. See <a href="#helpGuide-supply" onclick="return wodHelpGuideJump(this)">Supply and healing</a>.</td></tr>
-                                <tr><th scope="row">Hospital</th><td data-label="Cost">$3,000 · 400 lumber</td><td data-label="Where">Your own land outside towns</td><td data-label="Effect">Your units within about 4 tiles heal 3% of their strength a second while they are not fighting.</td></tr>
-                                <tr><th scope="row">Mine</th><td data-label="Cost">$2,500 · 300 lumber</td><td data-label="Where">An ore deposit on your land</td><td data-label="Effect">$240 by convoy every 24 s.</td></tr>
-                                <tr><th scope="row">Lumber camp</th><td data-label="Cost">$1,500 · 120 lumber</td><td data-label="Where">Timber on your land</td><td data-label="Effect">120 lumber by convoy every 24 s.</td></tr>
-                                <tr><th scope="row">Farm</th><td data-label="Cost">$2,000 · 240 lumber</td><td data-label="Where">Farmland on your land</td><td data-label="Effect">240 manpower by convoy every 24 s.</td></tr>
-                                <tr><th scope="row">Bridge</th><td data-label="Cost">$1,000 · 160 lumber per water cell</td><td data-label="Where">From your bank across water</td><td data-label="Effect">A land route over 1 to 4 water cells. See <a href="#helpGuide-navy" onclick="return wodHelpGuideJump(this)">The navy</a>.</td></tr>
+                                <tr><th scope="row">Factory</th><td data-label="Cost">$4,000 · 600 bricks</td><td data-label="Where">One per town</td><td data-label="Effect">+$8/s. The town can train armor and motorized infantry.</td></tr>
+                                <tr><th scope="row">Granary</th><td data-label="Cost">$2,400 · 400 bricks</td><td data-label="Where">One per town</td><td data-label="Effect">+6 MP/s.</td></tr>
+                                <tr><th scope="row">Admiralty</th><td data-label="Cost">$1,500 · 300 bricks</td><td data-label="Where">One per town, any town</td><td data-label="Effect">Your docks can train warships, transports and supply ships, and the town can train marines. One is enough for all your docks.</td></tr>
+                                <tr><th scope="row">Dock</th><td data-label="Cost">$1,500 · 300 bricks</td><td data-label="Where">Your own coast</td><td data-label="Effect">Trains ships and carries convoys over the water.</td></tr>
+                                <tr><th scope="row">Fort</th><td data-label="Cost">$3,000 · 400 bricks</td><td data-label="Where">Your own land outside towns</td><td data-label="Effect">Your troops within about 4 tiles take 20% less damage, and enemy troops there move 20% slower. See <a href="#helpGuide-supply" onclick="return wodHelpGuideJump(this)">Supply and healing</a>.</td></tr>
+                                <tr><th scope="row">Hospital</th><td data-label="Cost">$3,000 · 400 bricks</td><td data-label="Where">Your own land outside towns</td><td data-label="Effect">Your units within about 4 tiles heal 3% of their strength a second while they are not fighting.</td></tr>
+                                <tr><th scope="row">Mine</th><td data-label="Cost">$2,500 · 300 bricks</td><td data-label="Where">An ore deposit on your land</td><td data-label="Effect">$240 by convoy every 24 s.</td></tr>
+                                <tr><th scope="row">Brickworks</th><td data-label="Cost">$1,500 · 120 bricks</td><td data-label="Where">A clay deposit on your land</td><td data-label="Effect">120 bricks by convoy every 24 s.</td></tr>
+                                <tr><th scope="row">Salt works</th><td data-label="Cost">$2,000 · 240 bricks</td><td data-label="Where">A salt deposit on your land</td><td data-label="Effect">240 manpower by convoy every 24 s.</td></tr>
+                                <tr><th scope="row">Bridge</th><td data-label="Cost">$1,000 · 160 bricks per water cell</td><td data-label="Where">From your bank across water</td><td data-label="Effect">A land route over 1 to 4 water cells. See <a href="#helpGuide-navy" onclick="return wodHelpGuideJump(this)">The navy</a>.</td></tr>
                             </tbody>
                         </table>
                     </div>
                     <ul>
-                        <li>Mines, lumber camps and farms take 40 seconds, docks 45, and every other building 60.</li>
-                        <li>Factories, granaries and admiralties count as the town's one order. Forts, hospitals, bridges, docks, mines, lumber camps and farms are built out on the map and don't. A dock trains one ship at a time, apart from its town.</li>
+                        <li>Mines, brickworks and salt works take 40 seconds, docks 45, and every other building 60.</li>
+                        <li>Factories, granaries and admiralties count as the town's one order. Forts, hospitals, bridges, docks, mines, brickworks and salt works are built out on the map and don't. A dock trains one ship at a time, apart from its town.</li>
                         <li>Forts and hospitals go on your own land, but not on water, mountains or town tiles.</li>
                         <li>A clock beside the town or site counts down the seconds left. Pausing stops it.</li>
                         <li><strong>A town under attack pauses its order</strong> until the danger passes, and you keep what you paid. A town is under attack while there is fighting on its tiles (enemy fire from outside counts, warships too), while an enemy holds or stands on any of its tiles, or while it is cut off. You can't start a new order there until it clears.</li>
-                        <li>If you lose the town before the order is finished, the order is lost. A fort, hospital, mine, lumber camp or farm still being built is lost, with no refund, if the enemy takes its tile; a bridge is refunded if you lose both banks.</li>
+                        <li>If you lose the town before the order is finished, the order is lost. A fort, hospital, mine, brickworks or salt works still being built is lost, with no refund, if the enemy takes its tile; a bridge is refunded if you lose both banks.</li>
                     </ul>
                 </section>
 
@@ -1353,9 +1354,9 @@
                         <li>A green + above a unit means it is healing.</li>
                     </ul>
                     <h4>Hospitals</h4>
-                    <p>A hospital costs $3,000 and 200 lumber and takes 60 seconds to build on your own land outside towns, away from water and mountains. It heals, but gives no supply and no defense. If the enemy captures its tile, it is destroyed, so keep hospitals behind the front.</p>
+                    <p>A hospital costs $3,000 and 400 bricks and takes 60 seconds to build on your own land outside towns, away from water and mountains. It heals, but gives no supply and no defense. If the enemy captures its tile, it is destroyed, so keep hospitals behind the front.</p>
                     <h4>Forts</h4>
-                    <p>A fort costs $3,000 and 200 lumber and takes 60 seconds to build on your own land outside towns, away from water and mountains. Inside its blue ring, which reaches about 4 tiles, your units take 20% less damage and enemy units move 20% slower. Overlapping forts don't add up. A fort also halves supply attrition for your cut-off units close to it (about two cells, on land). Forts don't supply or heal. If the enemy captures a fort's tile, the fort is destroyed.</p>
+                    <p>A fort costs $3,000 and 400 bricks and takes 60 seconds to build on your own land outside towns, away from water and mountains. Inside its blue ring, which reaches about 4 tiles, your units take 20% less damage and enemy units move 20% slower. Overlapping forts don't add up. A fort also halves supply attrition for your cut-off units close to it (about two cells, on land). Forts don't supply or heal. If the enemy captures a fort's tile, the fort is destroyed.</p>
                 </section>
 
                 <section id="helpGuide-navy" class="help-guide-section" tabindex="-1">
@@ -1512,8 +1513,8 @@
                         <li><strong>Pink ring</strong>: the area a hospital heals.</li>
                         <li><strong>Gold bars above a unit</strong>: its rank.</li>
                         <li><strong>Clock beside a town or site</strong>: seconds left on a building or recruit.</li>
-                        <li><strong>Colored ring with a round sign</strong>: a resource site. Gold with a coin is ore, brown with a log end is timber, green with wheat is farmland. The ring is dashed until something is built on it.</li>
-                        <li><strong>Sign over a convoy</strong>: what it carries: a coin for money, a log end for lumber, a figure for manpower.</li>
+                        <li><strong>Colored ring with a round sign</strong>: a resource site. Gold with a coin is ore, red with a brick is clay, green with a heap of salt is salt. The ring is dashed until something is built on it.</li>
+                        <li><strong>Sign over a convoy</strong>: what it carries: a coin for money, a brick for bricks, a figure for manpower.</li>
                     </ul>
                     <h4>Unit status icons</h4>
                     <p>While a condition applies, a unit shows an icon above its marker and a matching line on its unit card. The examples use your equipped troop skin.</p>
@@ -2130,7 +2131,7 @@
                             <span class="wod-m-resource-values"><span class="wod-m-kpi-val" data-ui-sync="ui-manpower">0</span><span class="wod-m-resource-rate" data-ui-sync="ui-manpower-net">+0/s</span><span class="wod-hud-trade wod-m-resource-trade is-zero"><span class="wod-hud-trade-lbl">Trade</span> <span class="wod-hud-trade-val" data-ui-sync="ui-trade-manpower">+0/min</span></span></span>
                         </div>
                         <div class="wod-m-kpi wod-m-resource-card wod-hud-tip-host" data-hud-tip="lumber">
-                            <span class="wod-m-resource-mark wod-m-resource-mark--lumber" aria-hidden="true"><svg viewBox="0 0 32 32" fill="none" stroke-linecap="round"><path d="M13.9 10.93l4 -2.5M9.55 18.47l4 -2.5M18.25 18.47l4 -2.5M5.2 26l4 -2.5M13.9 26l4 -2.5M22.6 26l4 -2.5" stroke="#24150a" stroke-width="10"/><path d="M13.9 10.93l4 -2.5M9.55 18.47l4 -2.5M18.25 18.47l4 -2.5M5.2 26l4 -2.5M13.9 26l4 -2.5M22.6 26l4 -2.5" stroke="#7a4b24" stroke-width="8.4"/><path d="M15.16 7.91l4 -2.5M10.81 15.44l4 -2.5M19.51 15.44l4 -2.5M6.46 22.98l4 -2.5M15.16 22.98l4 -2.5M23.86 22.98l4 -2.5" stroke="#a36a36" stroke-width="1.76"/><path d="M8.9 10.93a5 5 0 1 0 10 0a5 5 0 1 0 -10 0M4.55 18.47a5 5 0 1 0 10 0a5 5 0 1 0 -10 0M13.25 18.47a5 5 0 1 0 10 0a5 5 0 1 0 -10 0M0.2 26a5 5 0 1 0 10 0a5 5 0 1 0 -10 0M8.9 26a5 5 0 1 0 10 0a5 5 0 1 0 -10 0M17.6 26a5 5 0 1 0 10 0a5 5 0 1 0 -10 0" fill="#24150a"/><path d="M9.7 10.93a4.2 4.2 0 1 0 8.4 0a4.2 4.2 0 1 0 -8.4 0M5.35 18.47a4.2 4.2 0 1 0 8.4 0a4.2 4.2 0 1 0 -8.4 0M14.05 18.47a4.2 4.2 0 1 0 8.4 0a4.2 4.2 0 1 0 -8.4 0M1 26a4.2 4.2 0 1 0 8.4 0a4.2 4.2 0 1 0 -8.4 0M9.7 26a4.2 4.2 0 1 0 8.4 0a4.2 4.2 0 1 0 -8.4 0M18.4 26a4.2 4.2 0 1 0 8.4 0a4.2 4.2 0 1 0 -8.4 0" fill="#8a5628"/><path d="M10.71 10.93a3.19 3.19 0 1 0 6.38 0a3.19 3.19 0 1 0 -6.38 0M6.36 18.47a3.19 3.19 0 1 0 6.38 0a3.19 3.19 0 1 0 -6.38 0M15.06 18.47a3.19 3.19 0 1 0 6.38 0a3.19 3.19 0 1 0 -6.38 0M2.01 26a3.19 3.19 0 1 0 6.38 0a3.19 3.19 0 1 0 -6.38 0M10.71 26a3.19 3.19 0 1 0 6.38 0a3.19 3.19 0 1 0 -6.38 0M19.41 26a3.19 3.19 0 1 0 6.38 0a3.19 3.19 0 1 0 -6.38 0" fill="#f0d29a"/><path d="M12.05 10.93a1.85 1.85 0 1 0 3.7 0a1.85 1.85 0 1 0 -3.7 0M7.7 18.47a1.85 1.85 0 1 0 3.7 0a1.85 1.85 0 1 0 -3.7 0M16.4 18.47a1.85 1.85 0 1 0 3.7 0a1.85 1.85 0 1 0 -3.7 0M3.35 26a1.85 1.85 0 1 0 3.7 0a1.85 1.85 0 1 0 -3.7 0M12.05 26a1.85 1.85 0 1 0 3.7 0a1.85 1.85 0 1 0 -3.7 0M20.75 26a1.85 1.85 0 1 0 3.7 0a1.85 1.85 0 1 0 -3.7 0" stroke="#c48e52" stroke-width="0.63"/><path d="M13.35 10.93a0.55 0.55 0 1 0 1.09 0a0.55 0.55 0 1 0 -1.09 0M9 18.47a0.55 0.55 0 1 0 1.09 0a0.55 0.55 0 1 0 -1.09 0M17.7 18.47a0.55 0.55 0 1 0 1.09 0a0.55 0.55 0 1 0 -1.09 0M4.65 26a0.55 0.55 0 1 0 1.09 0a0.55 0.55 0 1 0 -1.09 0M13.35 26a0.55 0.55 0 1 0 1.09 0a0.55 0.55 0 1 0 -1.09 0M22.05 26a0.55 0.55 0 1 0 1.09 0a0.55 0.55 0 1 0 -1.09 0" fill="#a86f3a"/></svg></span>
+                            <span class="wod-m-resource-mark wod-m-resource-mark--lumber" aria-hidden="true"><svg viewBox="0 0 32 32" fill="none"><rect x="1" y="23" width="10" height="6.4" rx="1.1" fill="#a9472c" stroke="#2a120a" stroke-width="1.3"/><path d="M2.4 24.5h7.2" stroke="#f0b090" stroke-width="1.1" stroke-linecap="round"/><rect x="11" y="23" width="10" height="6.4" rx="1.1" fill="#a9472c" stroke="#2a120a" stroke-width="1.3"/><path d="M12.4 24.5h7.2" stroke="#f0b090" stroke-width="1.1" stroke-linecap="round"/><rect x="21" y="23" width="10" height="6.4" rx="1.1" fill="#a9472c" stroke="#2a120a" stroke-width="1.3"/><path d="M22.4 24.5h7.2" stroke="#f0b090" stroke-width="1.1" stroke-linecap="round"/><rect x="6" y="16" width="10" height="6.4" rx="1.1" fill="#a9472c" stroke="#2a120a" stroke-width="1.3"/><path d="M7.4 17.5h7.2" stroke="#f0b090" stroke-width="1.1" stroke-linecap="round"/><rect x="16" y="16" width="10" height="6.4" rx="1.1" fill="#a9472c" stroke="#2a120a" stroke-width="1.3"/><path d="M17.4 17.5h7.2" stroke="#f0b090" stroke-width="1.1" stroke-linecap="round"/><rect x="11" y="9" width="10" height="6.4" rx="1.1" fill="#a9472c" stroke="#2a120a" stroke-width="1.3"/><path d="M12.4 10.5h7.2" stroke="#f0b090" stroke-width="1.1" stroke-linecap="round"/></svg></span>
                             <span class="wod-m-resource-values"><span class="wod-m-kpi-val" data-ui-sync="ui-lumber">0</span><span class="wod-m-resource-rate" data-ui-sync="ui-lumber-net">+0/s</span><span class="wod-hud-trade wod-m-resource-trade is-zero"><span class="wod-hud-trade-lbl">Trade</span> <span class="wod-hud-trade-val" data-ui-sync="ui-trade-lumber">+0/min</span></span></span>
                         </div>
                     </div>
@@ -2186,7 +2187,7 @@
                 </div>
             </div>
             <div class="wod-hud-top">
-                <div class="wod-hud-compact" aria-label="Money, manpower and lumber">
+                <div class="wod-hud-compact" aria-label="Money, manpower and bricks">
                     <div class="wod-hud-compact-group wod-hud-tip-host" data-hud-tip="economy">
                         <span class="wod-m-resource-mark" aria-hidden="true">$</span>
                         <span class="wod-hud-compact-values">
@@ -2206,9 +2207,9 @@
                         </span>
                     </div>
                     <div class="wod-hud-compact-group wod-hud-tip-host" data-hud-tip="lumber">
-                        <span class="wod-m-resource-mark wod-m-resource-mark--lumber" aria-hidden="true"><svg viewBox="0 0 32 32" fill="none" stroke-linecap="round"><path d="M13.9 10.93l4 -2.5M9.55 18.47l4 -2.5M18.25 18.47l4 -2.5M5.2 26l4 -2.5M13.9 26l4 -2.5M22.6 26l4 -2.5" stroke="#24150a" stroke-width="10"/><path d="M13.9 10.93l4 -2.5M9.55 18.47l4 -2.5M18.25 18.47l4 -2.5M5.2 26l4 -2.5M13.9 26l4 -2.5M22.6 26l4 -2.5" stroke="#7a4b24" stroke-width="8.4"/><path d="M15.16 7.91l4 -2.5M10.81 15.44l4 -2.5M19.51 15.44l4 -2.5M6.46 22.98l4 -2.5M15.16 22.98l4 -2.5M23.86 22.98l4 -2.5" stroke="#a36a36" stroke-width="1.76"/><path d="M8.9 10.93a5 5 0 1 0 10 0a5 5 0 1 0 -10 0M4.55 18.47a5 5 0 1 0 10 0a5 5 0 1 0 -10 0M13.25 18.47a5 5 0 1 0 10 0a5 5 0 1 0 -10 0M0.2 26a5 5 0 1 0 10 0a5 5 0 1 0 -10 0M8.9 26a5 5 0 1 0 10 0a5 5 0 1 0 -10 0M17.6 26a5 5 0 1 0 10 0a5 5 0 1 0 -10 0" fill="#24150a"/><path d="M9.7 10.93a4.2 4.2 0 1 0 8.4 0a4.2 4.2 0 1 0 -8.4 0M5.35 18.47a4.2 4.2 0 1 0 8.4 0a4.2 4.2 0 1 0 -8.4 0M14.05 18.47a4.2 4.2 0 1 0 8.4 0a4.2 4.2 0 1 0 -8.4 0M1 26a4.2 4.2 0 1 0 8.4 0a4.2 4.2 0 1 0 -8.4 0M9.7 26a4.2 4.2 0 1 0 8.4 0a4.2 4.2 0 1 0 -8.4 0M18.4 26a4.2 4.2 0 1 0 8.4 0a4.2 4.2 0 1 0 -8.4 0" fill="#8a5628"/><path d="M10.71 10.93a3.19 3.19 0 1 0 6.38 0a3.19 3.19 0 1 0 -6.38 0M6.36 18.47a3.19 3.19 0 1 0 6.38 0a3.19 3.19 0 1 0 -6.38 0M15.06 18.47a3.19 3.19 0 1 0 6.38 0a3.19 3.19 0 1 0 -6.38 0M2.01 26a3.19 3.19 0 1 0 6.38 0a3.19 3.19 0 1 0 -6.38 0M10.71 26a3.19 3.19 0 1 0 6.38 0a3.19 3.19 0 1 0 -6.38 0M19.41 26a3.19 3.19 0 1 0 6.38 0a3.19 3.19 0 1 0 -6.38 0" fill="#f0d29a"/><path d="M12.05 10.93a1.85 1.85 0 1 0 3.7 0a1.85 1.85 0 1 0 -3.7 0M7.7 18.47a1.85 1.85 0 1 0 3.7 0a1.85 1.85 0 1 0 -3.7 0M16.4 18.47a1.85 1.85 0 1 0 3.7 0a1.85 1.85 0 1 0 -3.7 0M3.35 26a1.85 1.85 0 1 0 3.7 0a1.85 1.85 0 1 0 -3.7 0M12.05 26a1.85 1.85 0 1 0 3.7 0a1.85 1.85 0 1 0 -3.7 0M20.75 26a1.85 1.85 0 1 0 3.7 0a1.85 1.85 0 1 0 -3.7 0" stroke="#c48e52" stroke-width="0.63"/><path d="M13.35 10.93a0.55 0.55 0 1 0 1.09 0a0.55 0.55 0 1 0 -1.09 0M9 18.47a0.55 0.55 0 1 0 1.09 0a0.55 0.55 0 1 0 -1.09 0M17.7 18.47a0.55 0.55 0 1 0 1.09 0a0.55 0.55 0 1 0 -1.09 0M4.65 26a0.55 0.55 0 1 0 1.09 0a0.55 0.55 0 1 0 -1.09 0M13.35 26a0.55 0.55 0 1 0 1.09 0a0.55 0.55 0 1 0 -1.09 0M22.05 26a0.55 0.55 0 1 0 1.09 0a0.55 0.55 0 1 0 -1.09 0" fill="#a86f3a"/></svg></span>
+                        <span class="wod-m-resource-mark wod-m-resource-mark--lumber" aria-hidden="true"><svg viewBox="0 0 32 32" fill="none"><rect x="1" y="23" width="10" height="6.4" rx="1.1" fill="#a9472c" stroke="#2a120a" stroke-width="1.3"/><path d="M2.4 24.5h7.2" stroke="#f0b090" stroke-width="1.1" stroke-linecap="round"/><rect x="11" y="23" width="10" height="6.4" rx="1.1" fill="#a9472c" stroke="#2a120a" stroke-width="1.3"/><path d="M12.4 24.5h7.2" stroke="#f0b090" stroke-width="1.1" stroke-linecap="round"/><rect x="21" y="23" width="10" height="6.4" rx="1.1" fill="#a9472c" stroke="#2a120a" stroke-width="1.3"/><path d="M22.4 24.5h7.2" stroke="#f0b090" stroke-width="1.1" stroke-linecap="round"/><rect x="6" y="16" width="10" height="6.4" rx="1.1" fill="#a9472c" stroke="#2a120a" stroke-width="1.3"/><path d="M7.4 17.5h7.2" stroke="#f0b090" stroke-width="1.1" stroke-linecap="round"/><rect x="16" y="16" width="10" height="6.4" rx="1.1" fill="#a9472c" stroke="#2a120a" stroke-width="1.3"/><path d="M17.4 17.5h7.2" stroke="#f0b090" stroke-width="1.1" stroke-linecap="round"/><rect x="11" y="9" width="10" height="6.4" rx="1.1" fill="#a9472c" stroke="#2a120a" stroke-width="1.3"/><path d="M12.4 10.5h7.2" stroke="#f0b090" stroke-width="1.1" stroke-linecap="round"/></svg></span>
                         <span class="wod-hud-compact-values">
-                            <span class="wod-hud-compact-title">Lumber</span>
+                            <span class="wod-hud-compact-title">Bricks</span>
                             <span class="wod-hud-compact-total" data-ui-sync="ui-lumber">0</span>
                             <span class="wod-hud-compact-rate" id="ui-lumber-net" data-ui-sync="ui-lumber-net">+0/s</span>
                             <span class="wod-hud-trade is-zero"><span class="wod-hud-trade-lbl">Trade</span> <span class="wod-hud-trade-val" data-ui-sync="ui-trade-lumber">+0/min</span></span>
@@ -2273,7 +2274,7 @@
                         <button type="button" class="layer-btn active" id="btnLayerCityNames" role="switch" aria-checked="true" onclick="toggleLayer('cityNames')"><span class="layer-ico" aria-hidden="true"><svg viewBox="0 0 16 16"><rect x="1.5" y="4.5" width="13" height="7" rx="1.5"/><path d="M4 8h8"/></svg></span><span class="layer-name">City Names</span><span class="layer-switch" aria-hidden="true"></span></button>
                         <button type="button" class="layer-btn active" id="btnLayerUnits" role="switch" aria-checked="true" onclick="toggleLayer('units')"><span class="layer-ico" aria-hidden="true"><svg viewBox="0 0 16 16"><rect x="1.5" y="3.5" width="13" height="9" rx="1"/><path d="M1.5 3.5l13 9M14.5 3.5l-13 9"/></svg></span><span class="layer-name">Units</span><span class="layer-switch" aria-hidden="true"></span></button>
                         <button type="button" class="layer-btn active" id="btnLayerStructures" role="switch" aria-checked="true" onclick="toggleLayer('structures')" title="Show forts and their blue rings on the map"><span class="layer-ico" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M3 14.5v-8h10v8M3 6.5V2.5h2v2h2v-2h2v2h2v-2h2v4M6.5 14.5v-3.5h3v3.5"/></svg></span><span class="layer-name">Structures</span><span class="layer-switch" aria-hidden="true"></span></button>
-                        <button type="button" class="layer-btn active" id="btnLayerResources" role="switch" aria-checked="true" onclick="toggleLayer('resources')" title="Show ore, timber and farmland, the mines, lumber camps and farms on them, and the convoy roads"><span class="layer-ico" aria-hidden="true"><svg viewBox="0 0 16 16"><circle cx="4.8" cy="11" r="2.6"/><circle cx="11.2" cy="11" r="2.6"/><circle cx="8" cy="5.4" r="2.6"/></svg></span><span class="layer-name">Resources</span><span class="layer-switch" aria-hidden="true"></span></button>
+                        <button type="button" class="layer-btn active" id="btnLayerResources" role="switch" aria-checked="true" onclick="toggleLayer('resources')" title="Show ore, clay and salt deposits, the mines, brickworks and salt works on them, and the convoy roads"><span class="layer-ico" aria-hidden="true"><svg viewBox="0 0 16 16"><circle cx="4.8" cy="11" r="2.6"/><circle cx="11.2" cy="11" r="2.6"/><circle cx="8" cy="5.4" r="2.6"/></svg></span><span class="layer-name">Resources</span><span class="layer-switch" aria-hidden="true"></span></button>
                         </div>
                     </div>
                 </div>
@@ -2283,15 +2284,15 @@
                 <div class="wod-m-sheet wod-m-sheet--build">
                     <div class="wod-m-sheet-banner">
                         <span class="wod-m-sheet-title">Structures</span>
-                        <span class="wod-m-sheet-sub">Factories, granaries and admiralties go in towns. Docks go on your coast. Mines, lumber camps and farms go on resource sites. Drag a bridge from bank to bank.</span>
+                        <span class="wod-m-sheet-sub">Factories, granaries and admiralties go in towns. Docks go on your coast. Mines, brickworks and salt works go on resource sites. Drag a bridge from bank to bank.</span>
                     </div>
                     <div class="bottom-bar wod-prod-grid" id="buildStructuresBarMobile">
                         <button type="button" class="build-btn" onclick="beginFactoryBuild()">Factory</button>
                         <button type="button" class="build-btn" onclick="beginFarmBuild()">Granary</button>
                         <button type="button" class="build-btn" onclick="beginHarborBuild()">Admiralty</button>
                         <button type="button" class="build-btn" onclick="beginMineBuild()">Mine</button>
-                        <button type="button" class="build-btn" onclick="beginLumberCampBuild()">Lumber camp</button>
-                        <button type="button" class="build-btn" onclick="beginFarmsteadBuild()">Farm</button>
+                        <button type="button" class="build-btn" onclick="beginLumberCampBuild()">Brickworks</button>
+                        <button type="button" class="build-btn" onclick="beginFarmsteadBuild()">Salt works</button>
                         <button type="button" class="build-btn" onclick="beginDockBuild()">Dock</button>
                         <button type="button" class="build-btn" onclick="beginFortBuild()">Fort</button>
                         <button type="button" class="build-btn" onclick="beginHospitalBuild()">Hospital</button>
@@ -2327,8 +2328,8 @@
                             <button type="button" class="build-btn" onclick="beginFarmBuild()">Granary</button>
                             <button type="button" class="build-btn" onclick="beginHarborBuild()">Admiralty</button>
                             <button type="button" class="build-btn" onclick="beginMineBuild()">Mine</button>
-                            <button type="button" class="build-btn" onclick="beginLumberCampBuild()">Lumber camp</button>
-                            <button type="button" class="build-btn" onclick="beginFarmsteadBuild()">Farm</button>
+                            <button type="button" class="build-btn" onclick="beginLumberCampBuild()">Brickworks</button>
+                            <button type="button" class="build-btn" onclick="beginFarmsteadBuild()">Salt works</button>
                             <button type="button" class="build-btn" onclick="beginDockBuild()">Dock</button>
                             <button type="button" class="build-btn" onclick="beginFortBuild()">Fort</button>
                             <button type="button" class="build-btn" onclick="beginHospitalBuild()">Hospital</button>
@@ -2725,34 +2726,34 @@
 <script src="store-catalog.js?v=6a021657e1"></script>
 <script src="map-gen-worker.js?v=dfa8860cff"></script>
 <script src="premium-unit-art.js?v=393b6dd3cc"></script>
-<script src="diorama-3d.js?v=bc89cbdba6"></script>
-<script src="board-art.js?v=9de9302453"></script>
+<script src="diorama-3d.js?v=930b9daf34"></script>
+<script src="board-art.js?v=a18c3e72e5"></script>
 <script src="hd-relief.js?v=6e7d9a7607"></script>
 <link rel="stylesheet" href="board-art.css?v=8c5d282b68">
 <script src="commerce-client.js?v=c4c8ef20e9"></script>
-<script src="multiplayer-client.js?v=2c86792590"></script>
+<script src="multiplayer-client.js?v=7a8a969fca"></script>
     <script src="ancient-civ-emblems.js?v=5c7b33e5a1"></script>
     <script src="music-player.js?v=b4fbba5985"></script>
     <script src="battle-audio.js?v=a7356989e2"></script>
     <script src="campaign-ui.js?v=1654292d2f"></script>
     <!-- Game script, in load order: functions and constants per area first, js/main.js (startup) last. -->
-    <script src="js/changelog.js?v=78e79ade5e"></script>
+    <script src="js/changelog.js?v=1a4e638533"></script>
     <script src="js/i18n.js?v=654651ac0c"></script>
     <script src="js/core.js?v=698f60dc07"></script>
     <script src="js/world.js?v=6795cc9fcc"></script>
     <script src="js/units.js?v=a444244a67"></script>
-    <script src="js/eras.js?v=313f5b465b"></script>
+    <script src="js/eras.js?v=991ecb4f07"></script>
     <script src="js/mapgen-sym.js?v=8dabd40e18"></script>
-    <script src="js/mapgen.js?v=a31bc2f9c2"></script>
+    <script src="js/mapgen.js?v=12befd1e23"></script>
     <script src="js/workers.js?v=7c5e70aa64"></script>
     <script src="js/territory.js?v=2d26bc73c0"></script>
     <script src="js/movement.js?v=95a79e7de8"></script>
     <script src="js/orders.js?v=d1940ccd04"></script>
-    <script src="js/deploy.js?v=852bfb5d41"></script>
+    <script src="js/deploy.js?v=40921b8a9e"></script>
     <script src="js/economy.js?v=242cac153d"></script>
-    <script src="js/production.js?v=702161773d"></script>
-    <script src="js/resources.js?v=2b2fd82c89"></script>
-    <script src="js/trade.js?v=c2e3dd1cd0"></script>
+    <script src="js/production.js?v=c505a1adf3"></script>
+    <script src="js/resources.js?v=92a1330684"></script>
+    <script src="js/trade.js?v=9cd8832a7a"></script>
     <script src="js/sim.js?v=69a6e89159"></script>
     <script src="js/fog.js?v=1202a9511b"></script>
     <!-- The AI, by concern (js/ai/brain.js explains the parts and the engine's entry points). -->
@@ -2770,7 +2771,7 @@
     <script src="js/render-units.js?v=175f463a55"></script>
     <script src="js/render-orders.js?v=dd9c691ac4"></script>
     <script src="js/render.js?v=a68f5a8e21"></script>
-    <script src="js/ui.js?v=320003259b"></script>
+    <script src="js/ui.js?v=27773cc2bc"></script>
     <script src="js/report.js?v=e021dcb488"></script>
     <script src="js/keybinds.js?v=12ea3f5132"></script>
     <script src="js/input.js?v=1601eff63b"></script>
@@ -2779,23 +2780,24 @@
     <script src="js/progress.js?v=532f6e148a"></script>
     <script src="js/shop.js?v=1a35316925"></script>
     <script src="js/audio.js?v=e47e9ed124"></script>
-    <script src="js/missions.js?v=2badf10122"></script>
+    <script src="js/missions.js?v=8d4a7b6443"></script>
     <script src="js/campaign.js?v=892213fb8e"></script>
     <script src="js/multiplayer.js?v=456d5ae879"></script>
     <script src="js/clans.js?v=e195d12c05"></script>
-    <script src="js/admin.js?v=7c14d9459a"></script>
+    <script src="js/admin.js?v=818ebb22f1"></script>
     <script src="js/mp-chat.js?v=cc4082fca5"></script>
     <script src="js/mp-ping.js?v=b2754a6369"></script>
     <script src="js/quests.js?v=bb1ad81cfc"></script>
-    <script src="js/play-stats.js?v=32bba38f3a"></script>
+    <script src="js/play-stats.js?v=aa29ee9cf9"></script>
+    <script src="js/feedback.js?v=c6dc343cba"></script>
     <script src="js/replay.js?v=4cef2b1243"></script>
-    <script src="js/profile.js?v=783481e819"></script>
+    <script src="js/profile.js?v=abbb9059d6"></script>
     <script src="js/credits.js?v=a3f2a76368"></script>
     <script src="js/map-library.js?v=5a21fb25d2"></script>
-    <script src="js/game.js?v=69347a2b41"></script>
+    <script src="js/game.js?v=183bcbe08c"></script>
     <script src="js/dev.js?v=1fec22765c"></script>
-    <script src="js/tutorial.js?v=6379cfbc18"></script>
+    <script src="js/tutorial.js?v=f9aefe5ae1"></script>
     <script src="js/main.js?v=01cfd33e2a"></script>
-    <script src="map-editor.js?v=4c0a2f3c87"></script>
+    <script src="map-editor.js?v=82b4198e31"></script>
 </body>
 </html>

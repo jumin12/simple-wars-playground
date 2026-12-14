@@ -270,8 +270,10 @@ function buildHistoricalCampaigns({MapBuilder,ev}) {
    }else{
     block(['light','light','light','light','heavy','heavy','heavy','light','light','light','light','motorized','motorized','mountaineer'],c.q,c.r);
     if(plan.marine)for(const p of plan.marine)add('marine',1,...p);
-    // the hardest assaults bring more: IS-2 regiments and shock troops for the last of Berlin, armour at Carentan
-    const extra={'berlin-06-reichstag':['heavy','light'],'berlin-07-center':['heavy','heavy','light'],'normandy-04-carentan':['heavy','light']}[s.id];
+    // the hardest assaults bring more: IS-2 regiments and shock troops for the last of Berlin, armour at Carentan (and,
+    // since 2026-12-14, for the river crossings at Köpenick and the airfield and canal in the south, the two Berlin
+    // stages tests found hardest)
+    const extra={'berlin-03-southeast':['heavy','heavy','light'],'berlin-04-south':['heavy','light'],'berlin-06-reichstag':['heavy','light'],'berlin-07-center':['heavy','heavy','light'],'normandy-04-carentan':['heavy','light']}[s.id];
     if(extra)block(extra,c.q+2,c.r+4);
    }
    // (forces the stage places apart from the main army: Mago's ambush, a flank march, a column coming in from elsewhere)

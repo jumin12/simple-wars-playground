@@ -53,6 +53,13 @@ function initSteam() {
     console.warn('Steam init skipped:', err && err.message ? err.message : err);
   }
 }
+// The game's language in Steam (the game's Properties > Language), for the page's first-run language (js/i18n.js). It
+// goes on the page's command line, which the sandboxed preload can read before the game starts.
+function steamLanguageArgs() {
+  let lang = '';
+  try { lang = steamClient ? String(steamClient.apps.currentGameLanguage() || '') : ''; } catch (_) {}
+  return /^[a-z]{2,20}$/.test(lang) ? ['--simple-wars-steam-language=' + lang] : [];
+}
 function trustedGameEvent(event) {
   if (!mainWindow || event.sender !== mainWindow.webContents || event.senderFrame !== mainWindow.webContents.mainFrame) return false;
   try { const url = new URL(event.senderFrame.url); return url.origin === `http://127.0.0.1:${localPort}` && url.pathname === '/index.html'; }
@@ -167,6 +174,7 @@ function createWindow() {
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
+      additionalArguments: steamLanguageArgs(),
       // The multiplayer host simulates the match for every player. Chromium pauses a hidden or
       // minimized window by default, which froze the game for all guests whenever the host alt-tabbed.
       backgroundThrottling: false,
@@ -208,6 +216,19 @@ function createWindow() {
     }, 400);
   });
   mainWindow.on('unresponsive', () => console.warn('Simple Wars window is not responding'));
+  // The close button (Alt+F4): the game shows its feedback box first and quits through simple-wars-quit (js/feedback.js).
+  // Only a page that said it handles this is asked, and one that does not answer within two seconds (busy, hung) is
+  // closed anyway. Quitting any other way (the game's own Quit, Steam, Windows signing out) closes at once.
+  mainWindow.on('close', event => {
+    const page = mainWindow.webContents;
+    if (quitting || !closeHandled || page.isDestroyed() || (typeof page.isCrashed === 'function' && page.isCrashed())) return;
+    event.preventDefault();
+    if (closeAnswerTimer) return;
+    closeAnswerTimer = setTimeout(() => { closeAnswerTimer = null; quitting = true; app.quit(); }, 2000);
+    mainWindow.webContents.send('simple-wars-close-request');
+  });
+  mainWindow.on('query-session-end', () => { quitting = true; });
+  mainWindow.on('session-end', () => { quitting = true; });
   mainWindow.loadURL(`http://127.0.0.1:${localPort}/index.html`);
 }
 
@@ -223,6 +244,17 @@ async function boot() {
 
 ipcMain.on('simple-wars-quit', event => {
   if (trustedGameEvent(event)) app.quit();
+});
+// The window's close button asks the game first (createWindow): the page says it handles that, and answers each ask.
+let quitting = false, closeHandled = false, closeAnswerTimer = null;
+app.on('before-quit', () => { quitting = true; });
+ipcMain.on('simple-wars-close-handler', event => {
+  if (trustedGameEvent(event)) closeHandled = true;
+});
+ipcMain.on('simple-wars-close-answer', event => {
+  if (!trustedGameEvent(event) || !closeAnswerTimer) return;
+  clearTimeout(closeAnswerTimer);
+  closeAnswerTimer = null;
 });
 ipcMain.handle('simple-wars-store', async (event, action, payload) => {
   if (!trustedGameEvent(event))

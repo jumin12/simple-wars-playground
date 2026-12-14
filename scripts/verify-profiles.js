@@ -123,7 +123,8 @@ const battle = (id, at, extra) => ({ id, at, mode: 'skirmish', result: 'win', ti
         await page.fill('#wodWelcomeNameFld', 'Fresh Recruit'); await page.click('#wodWelcomeNameOk');
         await page.waitForSelector('#wodWelcomeNameDlg.hidden', { state: 'attached', timeout: 15000 });
         await sleep(1700);
-        res.fresh = await page.evaluate(() => ({ name: wodProfileName(), chip: document.querySelector('#wodProfileChip .wod-profile-chip-name').textContent }));
+        res.fresh = await page.evaluate(() => ({ name: wodProfileName(), chip: document.querySelector('#wodProfileChip .wod-profile-chip-name').textContent,
+            changelog: !document.getElementById('wodChangelogPopup').classList.contains('hidden') }));
         await ctx.close();
         // a returning player: their name arrives from their saved profile, never confirmed
         const rctx = await browser.newContext({ viewport: { width: 1280, height: 860 } }); await rctx.addInitScript(ws => window.WOD_MP_WS_URL = ws, 'ws://127.0.0.1:' + relayPort);
@@ -187,6 +188,7 @@ const battle = (id, at, extra) => ({ id, at, mode: 'skirmish', result: 'win', ti
     assert.ok(res.taken.open && res.taken.name === 'Card Ada', 'a taken name is refused: ' + JSON.stringify(res.taken));
     assert.ok(res.stillSignedIn && res.renamed, 'Ada stays signed in and takes a free name');
     assert.ok(/three/.test(res.short) && res.fresh.name === 'Fresh Recruit' && res.fresh.chip === 'Fresh Recruit', 'the first-launch box keeps the name: ' + JSON.stringify(res.fresh));
+    assert.equal(res.fresh.changelog, false, 'a new player goes on to the menu, not the list of changes');
     assert.deepEqual(res.returning, { field: 'Old Timer', keep: true, ok: 'Use this name', foot: 'You will only be asked this once. You can change your name later on your profile card.' }, 'a returning player may keep their name');
     assert.deepEqual(res.kept, { name: 'Old Timer', confirmed: true });
     assert.deepEqual(res.askedAgain, { open: false, name: 'Old Timer' }, 'and is not asked again');

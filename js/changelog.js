@@ -7,6 +7,51 @@
 // check (wodClientBuild in js/game.js, multiplayer-client.js, server/index.js): after changing it, run
 // scripts/stamp-assets.js, which also writes the relay's copy (server/game-build.json).
 const WOD_CHANGELOG = [
+    {at:"2026-12-14T20:00:00Z",title:"Bricks and salt, an easier tutorial and missions",sections:[
+        {title:"Bricks and salt",items:[
+            "Lumber is now bricks, made from clay. Timber is now a clay deposit and the lumber camp on it a brickworks. Grass and forest cover every map, so the old names made it look as if you could build on any of it. Prices and amounts are the same.",
+            "Farmland is now a salt deposit and the farm on it a salt works. It still sends 240 manpower by convoy every 24 seconds, since salt kept an army's food from spoiling. The granary in a town is unchanged.",
+            "New art for both sites and their buildings in every era and battlefield pack: a flooded clay pit, mud bricks drying in rows, a smoking clamp, a bottle kiln and a works chimney; salt pans, boiling houses and a conveyor heaping white salt.",
+            "Their signs on the map, in the map key and over convoys are now a brick and a heap of salt, bricks have a new icon in the top bar, and convoys in the 3D pack carry stacked bricks.",
+            "The Guide now gives the right brick cost for a fort or a hospital: 400, not 200."
+        ]},
+        {title:"Feedback",items:[
+            "When you quit, a short box now asks what you liked and what we should fix. Write a few lines and choose Send and quit, or Quit without feedback. Tick Don't ask me again and the box stops showing.",
+            "On Steam it also shows when you close the game window. Your player name is sent with your message when you are online. A message written offline is sent the next time you start the game online."
+        ]},
+        {title:"Steam game",items:[
+            "Interface size in Settings under Accessibility now works in the Steam game. It never showed there before. It starts on Auto, which makes everything bigger on a large screen: 125% on a 2560 by 1440 screen and 200% on a 4K screen. Choose 100% to keep the old size.",
+            "On its first start, the Steam game now opens in the language you chose for it in Steam. Before, it used your system's language."
+        ]},
+        {title:"Tutorial",items:[
+            "The tutorial gives you enough bricks for both the factory and the mine it asks you to build. The mine step used to wait minutes for them.",
+            "When your troops reach a town that an enemy regiment still holds, the tutorial circles that regiment and tells you to attack it. A defender standing just out of reach could keep Redwater from ever falling. It also circles the streets still left to take.",
+            "For the last step, three fresh regiments join you at Redwater, and what is left of the enemy's counterattack falls back to Ironhold instead of retaking Redwater behind you. Ironhold starts with two defenders instead of three.",
+            "Look around moves on as soon as you turn the mouse wheel or drag the map.",
+            "The reading steps are shorter. Convoy roads, re-routes, ships and docks are left to the Guide, and the Buildings menu closes while you read.",
+            "The Map Key and Layers panels start folded in the tutorial, so they no longer cover your army. They come back as you had them afterward.",
+            "A new player goes straight to the main menu after choosing a name, instead of to the list of changes."
+        ]},
+        {title:"Missions",items:[
+            "First Landing is now an easy first mission. You land with all six marine companies and both gunboats instead of half of them, the island starts with two companies instead of three, and it raises far fewer fresh troops. Its reserve is two companies at 5:00 instead of five at 3:20, and your second wave of marines lands at 2:30 instead of after 400 enemy losses.",
+            "The First Landing briefing now says that marines swim across on their own, that the transport carries your armor, and that an admiralty in Port Vigil trains more marines.",
+            "Missions 2 to 10 are easier. Both sides now start with their whole armies instead of half of them, but the enemy has less gold and manpower, raises fewer fresh troops and sends smaller attacks. Your own reinforcements now come sooner, at a set time rather than after a number of enemy losses.",
+            "The Mountain Passes: you start with eight companies against five in the passes, and the first enemy offensive comes at 6:00 instead of 4:00.",
+            "Two-Front Gambit: each neighbor starts with four companies, their pushes come at 7:00 and 9:00 instead of 5:00 and 6:20, and your national reserve arrives at 5:00.",
+            "The Greywater Crossing: its three bridges now reach both banks, so troops that cross stay in supply instead of slowly wasting away. The middle bridge has no fort, and the breakthrough brigade arrives at 3:00.",
+            "The Shattered Realm: you start with nine companies, and the warlords have less gold and raise smaller warbands.",
+            "Ironshore: you have $30,000 instead of $24,000 and seven marines in the second wave. Six companies and one tank battalion hold the coast, and the counterattack brings one tank battalion instead of two.",
+            "Mission briefings open in their own window again when a mission starts, instead of passing by as a banner."
+        ]},
+        {title:"Shop battles and campaigns",items:[
+            "Trafalgar: the French and Spanish line has nine ships instead of eleven, three ships turn back to rejoin it instead of five, and Collingwood's rear has four ships instead of two.",
+            "Hattin: the crusaders have less gold and raise half their towns' manpower, and their last charge has two companies of knights instead of three.",
+            "Alesia: the Gauls have less gold and raise half their towns' manpower, the night attack is a company smaller and the attack on Mont Réa two, and Labienus brings four cohorts instead of three.",
+            "Stalingrad: the Sixth Army has less gold and raises half its towns' manpower, and its two later attacks are a company smaller.",
+            "Bastogne: two German regiments, the assault gun brigade and one strongpoint on the road are gone, the Germans have less gold, and their last attack has no armor.",
+            "Berlin 1945: the third stage gives you two more armored units and a company of infantry, and the fourth stage one more of each."
+        ]}
+    ]},
     {at:"2026-12-14T03:45:00Z",title:"Lakes in encirclements, routed troops and marine training",items:[
         "Ground on a lake inside enemy land is now encircled like ground inland, and the enemy takes it once no troops are left there. A lake still counts as a way out when some of its shore is unheld, or is yours and joined to one of your towns. The sea always does.",
         "Routed units no longer fire while they run, as their card says. The computer's routed units run on their own too: its medical service and fleets no longer give them orders until they rally.",

@@ -905,6 +905,13 @@
       "timeout": 600,
       "desc": "Interface size: hidden in a browser, with a note to use the browser's zoom; in the Steam game (bridge stood in for) both Settings show Auto and eight sizes, Auto is the default and zooms in on screens bigger than 1920x1080 (125% at 2560x1440, 200% at 4K), a choice zooms and is kept, a zoom from elsewhere goes back, sizes leaving the page under 960x600 are grayed out and a choice too big for the window zooms only as far as fits; the next start applies it again; screenshots at 125% on a Steam Deck."
     },
+    "verify-desktop-bridge": {
+      "tiers": [
+        "ui"
+      ],
+      "timeout": 300,
+      "desc": "The Steam page bridge: Interface size zoom (setZoom/getZoom, 80-200%) and Steam's game language for the first-run language, with a pretend Electron and Steam, then the real Electron from the Steam wrapper zooming the live page through Settings and Auto."
+    },
     "verify-replays": {
       "tiers": [
         "game"
@@ -1137,7 +1144,13 @@
       "tiers": [
         "mp"
       ],
-      "desc": "The admin's Play stats: the relay's daily totals on a test clock count a player once a day (Steam or web), a profile made today as a new player whose steps count once each (name, tutorial, first match and first finished match, the tutorial match not counted as one), coming back the next day and in the second week, matches by kind and result, quits by minutes played, missions and languages, at most 300 events a player a day; a day's player hashes go after a week and a new player's after two weeks with their counts kept, all of it survives a restart and no player ID is saved. The game's script (in a sandbox) sends nothing for a player who switched usage stats off before 17.8 took the switch out of Settings, holds events until it is signed in and sends a session with the language first, and tells a match's kind (skirmish, mission with a safe id, custom unnamed, campaign, tutorial, multiplayer) and result. On a local relay, a game that is not signed in is ignored, a player's events are counted at most thirty a minute, only the admin reads the totals, and they survive a restart."
+      "desc": "The admin's Play stats: the relay's daily totals on a test clock count a player once a day (Steam or web), a profile made today as a new player whose steps count once each (name, tutorial, first match and first finished match, the tutorial match not counted as one), coming back the next day and in the second week, matches by kind and result, quits by minutes played, missions, the tutorial step a player left at and how, at most 300 events a player a day; a day's player hashes go after a week and a new player's after two weeks with their counts kept, all of it survives a restart and no player ID is saved. The game's script (in a sandbox) sends nothing for a player who switched usage stats off before 17.8 took the switch out of Settings, holds events until it is signed in and sends a session with the language first, and tells a match's kind (skirmish, mission with a safe id, custom unnamed, campaign, tutorial, multiplayer) and result. On a local relay, a game that is not signed in is ignored, a player's events are counted at most thirty a minute, only the admin reads the totals, and they survive a restart."
+    },
+    "verify-feedback": {
+      "tiers": [
+        "mp"
+      ],
+      "desc": "Feedback when a player quits the game: the relay's store on a test clock trims the text, cuts it to 1,000 characters and takes out control characters and direction marks (line breaks kept), refuses an empty text, takes one message every 30 seconds on a connection, five a day from a player (or an address when not signed in) and twenty from an address, keeps a message sent again once and the newest 2,000, deletes one or clears all (or up to a time) and keeps them across a restart. Electron's close button (desktop/main.js in a sandbox) asks the game page once it says it handles it, closes anyway after two seconds without an answer, and never holds up the game's own Quit or Windows signing out. On a local relay, signed-in and anonymous games are answered, a second message within 30 seconds is refused, only the admin lists, deletes and clears, and messages survive a restart. In the game (960x600 and a phone with touch, Steam mocked): Quit shows the box, which fits, Esc goes back, Send and quit sends with the build, language, platform and minutes, an empty box just quits, Don't ask me again quits straight through next time, a message written offline is sent at the next start, and the window's close button shows it on Steam. The Admin tab's Feedback view lists newest first with markup shown as text and line breaks kept, its text is selectable, Copy and Copy all copy plain text (also without the clipboard API), Delete and Clear all empty the relay."
     },
     "verify-unique-names": {
       "tiers": [
@@ -1181,6 +1194,12 @@
       ],
       "timeout": 600,
       "desc": "Languages: with a test dictionary built from scripts/i18n-source.json the main menu, panels, a match HUD and map text are translated, values carried into {0} texts land in place, texts the game writes later and tooltips are translated, English never loads a dictionary and switching back restores every text; the menu language button and Settings list pick a language that is remembered after a reload; Arabic turns on right-to-left text; every shipped lang/<code>.json has only known texts and keeps each {0}, {1}."
+    },
+    "verify-tutorial": {
+      "tiers": [
+        "game"
+      ],
+      "desc": "The guided tutorial played through as its panel tells a new player: short reading steps, Look around done with one wheel turn even when the map can't zoom out further, a unit card step that fits a group, lumber for both the factory and the mine, the Map Key and Layers panels folded while it runs, the streets troops miss at a town circled, an enemy regiment still holding Redwater circled with an attack hint (the enemy's AI is off, so it never stepped up and the town never fell), Ironhold held by two, three fresh regiments at Redwater for the last step, and following the hints wins and records the tutorial as done. Play stats: the step a player is on is kept while it runs; Skip tutorial, quitting to the menu and a game closed mid-tutorial (sent at the next start when it couldn't go at once) send that step."
     },
     "verify-resource-sites": {
       "tiers": [

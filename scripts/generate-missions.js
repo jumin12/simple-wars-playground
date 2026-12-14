@@ -549,13 +549,26 @@ class MapBuilder {
     this.forts.push({ id: 'mfort_' + this.fortSeq, owner, q, r, x: h.x, y: h.y });
   }
 
-  bridge(q, r, angleRad, owner) {
+  /** A bridge 4.8 cells long. With opts.fit (straight east-west bridges only) it spans the whole run of water on its row
+   *  instead and reaches a little onto each bank: supply only crosses where the deck meets land (js/units.js
+   *  wodBridgeSupplyTouchesLand), so a deck shorter than the river carries troops but never supplies them (the three
+   *  Greywater bridges, found 2026-12-14). */
+  bridge(q, r, angleRad, owner, opts) {
     this.bridgeSeq++;
+    let x = q * SPACING, w = SPACING * 4.8;
+    if (opts && opts.fit && !angleRad) {
+      const wet = (cq) => { const h = this.at(cq, r); return h && h.type === 'water'; };
+      let west = q, east = q;
+      while (wet(west - 1) && q - west < 20) west--;
+      while (wet(east + 1) && east - q < 20) east++;
+      x = (west + east) / 2 * SPACING;
+      w = Math.max(w, (east - west + 1 + 0.6) * SPACING);
+    }
     this.bridges.push({
       id: 'mbridge_' + this.bridgeSeq,
       owner: owner || 0,
-      x: q * SPACING, y: r * SPACING,
-      w: SPACING * 4.8, h: SPACING * 1.22,
+      x, y: r * SPACING,
+      w, h: SPACING * 1.22,
       angle: angleRad || 0,
     });
   }
@@ -674,6 +687,11 @@ function ev(id, name, trigger, popup, reinforcements, pathOrders) {
 
 const MISSIONS = [];
 
+/* Balance (2026-12-14): every mission plays its full authored armies (fullStartingArmy), and in 02-10 the computer
+ * raises a quarter of its towns' manpower (enemyManpowerRate 0.25; 0.15 in 05, 08 and 09), starts with 60% of the
+ * gold and half the manpower it had, sends scripted waves half the size, and your own reserves arrive on a timer instead
+ * of after so many kills. Before this a plain scripted commander (headless/gen/mission-batch.cjs) lost or stalled in nine
+ * of the ten; the hardest were then eased one by one (comments at each). */
 /* =========================================================================
  * 01 — FIRST LANDING (easy beach invasion)
  * Player holds a small offshore islet; the enemy island lies east with a
@@ -708,23 +726,27 @@ MISSIONS.push(function m01() {
   b.unit('ship', 1, -19, 2, 'Gunboat Aegis');
   b.unit('ship', 1, -19, 5, 'Gunboat Trident');
   // Enemy garrison
-  b.unit('light', 2, 6, -5); b.unit('light', 2, 9, -4); b.unit('light', 2, 19, 3); b.unit('light', 2, 21, 6);
+  // (2026-12-14: one company in each town instead of four on the island; the first mission is the easy one)
+  b.unit('light', 2, 6, -5); b.unit('light', 2, 19, 3);
   return {
     file: 'mission_01_first_landing.json',
     entry: { name: '1 · First Landing', description: 'Beach invasion — land on the island and take both towns. (Easy)', aiCount: 1 },
     data: b.export({
       money: 20000, manpower: 12000,
-      aiMoney: { 1: 0, 2: 3500 }, aiManpower: { 1: 0, 2: 4000 },
+      aiMoney: { 1: 0, 2: 1000 }, aiManpower: { 1: 0, 2: 2000 },
+      // (2026-12-14, made easier: both sides keep every unit placed here instead of every other one, the island raises
+      // a quarter of its towns' manpower, the reserve is two companies at 5:00 instead of five at 3:20, and the second
+      // wave of marines comes at 2:30 instead of after 400 enemy losses)
       mission: {
-        version: 1, title: 'First Landing', victoryMode: 'domination',
+        version: 1, title: 'First Landing', victoryMode: 'domination', fullStartingArmy: true, enemyManpowerRate: 0.25,
         events: [
           ev('m1_brief', 'Briefing', { type: 'timer', seconds: 1 },
-            { title: 'Operation First Landing', body: 'Commander — ferry your marines across the strait and seize the beach. Capture Seabreak and Highmoor to take the island. Your gunboats can soften anything near the shore.', style: 'briefing', kicker: 'Mission 1' }),
-          ev('m1_reserves', 'Enemy reserves', { type: 'timer', seconds: 200 },
+            { title: 'Operation First Landing', body: 'Commander — ferry your marines across the strait and seize the beach. Capture Seabreak and Highmoor to take the island. Your gunboats can soften anything near the shore.\n\nMarines swim across on their own; the transport can carry your armor. To train more marines, build an admiralty in Port Vigil.', style: 'briefing', kicker: 'Mission 1' }),
+          ev('m1_reserves', 'Enemy reserves', { type: 'timer', seconds: 300 },
             { title: 'Enemy reserves inbound', body: 'Island command has called up its reserve battalion. Push hard before they dig in.', style: 'alert' },
-            [{ owner: 2, type: 'light', count: 5, anchor: 'faction_city', cityOwner: 2 }]),
-          ev('m1_2ndwave', 'Second wave', { type: 'troops_killed', count: 400 },
-            { title: 'Second wave ashore', body: 'High command is impressed — a second wave of marines is landing at your staging islet.', style: 'victory' },
+            [{ owner: 2, type: 'light', count: 2, anchor: 'faction_city', cityOwner: 2 }]),
+          ev('m1_2ndwave', 'Second wave', { type: 'timer', seconds: 150 },
+            { title: 'Second wave ashore', body: 'A second wave of marines is landing at your staging islet. Send them across to join the attack.', style: 'victory' },
             [{ owner: 1, type: 'marine', count: 4, anchor: 'player_city' }]),
         ],
       },
@@ -774,18 +796,18 @@ MISSIONS.push(function m02() {
     entry: { name: '2 · Brothers at War', description: 'Civil war — cross the river and crush the rebellion.', aiCount: 1 },
     data: b.export({
       money: 18000, manpower: 10000,
-      aiMoney: { 1: 0, 2: 6000 }, aiManpower: { 1: 0, 2: 5000 },
+      aiMoney: { 1: 0, 2: 3600 }, aiManpower: { 1: 0, 2: 2500 },
       mission: {
-        version: 1, title: 'Brothers at War', victoryMode: 'domination',
+        version: 1, title: 'Brothers at War', victoryMode: 'domination', fullStartingArmy: true, enemyManpowerRate: 0.25,
         events: [
           ev('m2_brief', 'Briefing', { type: 'timer', seconds: 1 },
             { title: 'Brothers at War', body: 'The northern provinces are in open revolt. Only two bridges span the Greywater — hold them, cross in force, and take Redhall and Northgate.', style: 'briefing', kicker: 'Mission 2' }),
-          ev('m2_defect', 'Defectors', { type: 'troops_killed', count: 500 },
+          ev('m2_defect', 'Defectors', { type: 'timer', seconds: 240 },
             { title: 'Defectors join the crown', body: 'Rebel morale is cracking — a defecting battalion marches under your banner.', style: 'victory' },
             [{ owner: 1, type: 'light', count: 3, anchor: 'player_city' }]),
           ev('m2_conscript', 'Rebel conscription', { type: 'timer', seconds: 300 },
             { title: 'Rebel conscription', body: 'The rebels are pressing farmhands into service. Expect fresh regiments in the north.', style: 'alert' },
-            [{ owner: 2, type: 'light', count: 6, anchor: 'faction_city', cityOwner: 2 }]),
+            [{ owner: 2, type: 'light', count: 4, anchor: 'faction_city', cityOwner: 2 }]),
         ],
       },
     }),
@@ -828,27 +850,28 @@ MISSIONS.push(function m03() {
   // Enemy forts guarding the passes (their side of each carved gate)
   b.fort(passN.q + 3, passN.r, 2);
   b.fort(passS.q + 3, passS.r, 2);
-  for (let i = 0; i < 6; i++) b.unit('light', 1, -16 - (i % 3) * 3, -6 + Math.floor(i / 3) * 8);
+  // (eight companies against five, not six against seven: the passes held in nearly every test; 2026-12-14)
+  for (let i = 0; i < 8; i++) b.unit('light', 1, -16 - (i % 3) * 3, -6 + Math.floor(i / 3) * 8);
   b.unit('heavy', 1, -19, 3, '1st Armor Bn.');
-  for (let i = 0; i < 7; i++) b.unit('light', 2, 15 + (i % 3) * 3, -8 + Math.floor(i / 3) * 7);
+  for (let i = 0; i < 5; i++) b.unit('light', 2, 15 + (i % 3) * 3, -8 + Math.floor(i / 3) * 7);
   b.unit('heavy', 2, 18, 4, 'Ostmark Panzer');
   return {
     file: 'mission_03_mountain_passes.json',
     entry: { name: '3 · The Mountain Passes', description: 'Nation vs nation — force the two fortified passes.', aiCount: 1 },
     data: b.export({
       money: 18000, manpower: 10000,
-      aiMoney: { 1: 0, 2: 8000 }, aiManpower: { 1: 0, 2: 6000 },
+      aiMoney: { 1: 0, 2: 4800 }, aiManpower: { 1: 0, 2: 3000 },
       mission: {
-        version: 1, title: 'The Mountain Passes', victoryMode: 'domination',
+        version: 1, title: 'The Mountain Passes', victoryMode: 'domination', fullStartingArmy: true, enemyManpowerRate: 0.25,
         events: [
           ev('m3_brief', 'Briefing', { type: 'timer', seconds: 1 },
             { title: 'The Mountain Passes', body: 'Only two passes cross the Iron Spine, and Ostmark has fortified both. Mass your army, pick a pass, and break through before their economy out-builds yours.', style: 'briefing', kicker: 'Mission 3' }),
-          ev('m3_wave1', 'Enemy offensive', { type: 'timer', seconds: 240 },
+          ev('m3_wave1', 'Enemy offensive', { type: 'timer', seconds: 360 },
             { title: 'Ostmark marches', body: 'Enemy columns are moving toward the northern pass.', style: 'alert' },
-            [{ owner: 2, type: 'light', count: 5, anchor: 'faction_city', cityOwner: 2 }]),
+            [{ owner: 2, type: 'light', count: 3, anchor: 'faction_city', cityOwner: 2 }]),
           ev('m3_wave2', 'Enemy armor', { type: 'timer', seconds: 480 },
             { title: 'Panzer reserve committed', body: 'Ostmark has committed its armored reserve.', style: 'alert' },
-            [{ owner: 2, type: 'heavy', count: 2, anchor: 'faction_city', cityOwner: 2 }]),
+            [{ owner: 2, type: 'heavy', count: 1, anchor: 'faction_city', cityOwner: 2 }]),
         ],
       },
     }),
@@ -899,16 +922,16 @@ MISSIONS.push(function m04() {
     entry: { name: '4 · Isle Campaign', description: 'Island hopping — take three enemy isles with marines and gunboats.', aiCount: 1 },
     data: b.export({
       money: 19000, manpower: 12000,
-      aiMoney: { 1: 0, 2: 9000 }, aiManpower: { 1: 0, 2: 6000 },
+      aiMoney: { 1: 0, 2: 5400 }, aiManpower: { 1: 0, 2: 3000 },
       mission: {
-        version: 1, title: 'Isle Campaign', victoryMode: 'domination',
+        version: 1, title: 'Isle Campaign', victoryMode: 'domination', fullStartingArmy: true, enemyManpowerRate: 0.25,
         events: [
           ev('m4_brief', 'Briefing', { type: 'timer', seconds: 1 },
             { title: 'Isle Campaign', body: 'Three enemy-held isles ring your anchorage. Marines can swim between shores, and your docks can train more ships. Hop from isle to isle, and watch for their raider.', style: 'briefing', kicker: 'Mission 4' }),
           ev('m4_navy', 'Enemy flotilla', { type: 'timer', seconds: 280 },
             { title: 'Enemy flotilla sighted', body: 'An enemy flotilla has slipped anchor to contest the sea lanes.', style: 'alert' },
-            [{ owner: 2, type: 'ship', count: 2, anchor: 'faction_city', cityOwner: 2 }]),
-          ev('m4_marines', 'Marine reserve', { type: 'troops_killed', count: 600 },
+            [{ owner: 2, type: 'ship', count: 1, anchor: 'faction_city', cityOwner: 2 }]),
+          ev('m4_marines', 'Marine reserve', { type: 'timer', seconds: 240 },
             { title: 'Marine reserve arrives', body: 'Fresh marine companies have arrived at Anchorhold.', style: 'victory' },
             [{ owner: 1, type: 'marine', count: 4, anchor: 'player_city' }]),
         ],
@@ -966,27 +989,29 @@ MISSIONS.push(function m05() {
   ]);
   for (let i = 0; i < 8; i++) b.unit('light', 1, -8 + (i % 4) * 5, 0 + Math.floor(i / 4) * 9);
   b.unit('heavy', 1, 0, 8, 'Home Guard Armor');
-  for (let i = 0; i < 5; i++) b.unit('light', 2, -34 + (i % 3) * 3, -6 + Math.floor(i / 3) * 8);
-  for (let i = 0; i < 5; i++) b.unit('light', 3, 34 - (i % 3) * 3, -8 + Math.floor(i / 3) * 8);
+  // (four companies on each border, not five, and the pushes come at 7:00 and 9:00, not 5:00 and 6:20: both fronts
+  // fell in most tests; 2026-12-14)
+  for (let i = 0; i < 4; i++) b.unit('light', 2, -34 + (i % 3) * 3, -6 + Math.floor(i / 3) * 8);
+  for (let i = 0; i < 4; i++) b.unit('light', 3, 34 - (i % 3) * 3, -8 + Math.floor(i / 3) * 8);
   return {
     file: 'mission_05_two_front_gambit.json',
     entry: { name: '5 · Two-Front Gambit', description: 'Two hostile nations, one on each border. Survive, then conquer both.', aiCount: 2 },
     data: b.export({
       money: 20000, manpower: 14000,
-      aiMoney: { 1: 0, 2: 8000, 3: 8000 }, aiManpower: { 1: 0, 2: 6000, 3: 6000 },
+      aiMoney: { 1: 0, 2: 4800, 3: 4800 }, aiManpower: { 1: 0, 2: 3000, 3: 3000 },
       mission: {
-        version: 1, title: 'Two-Front Gambit', victoryMode: 'domination',
+        version: 1, title: 'Two-Front Gambit', victoryMode: 'domination', fullStartingArmy: true, enemyManpowerRate: 0.15,
         events: [
           ev('m5_brief', 'Briefing', { type: 'timer', seconds: 1 },
             { title: 'Two-Front Gambit', body: 'Vestmark and Ostravia have both declared war. You cannot win two attritional fronts at once — cripple one neighbor fast, then swing your army to the other border.', style: 'briefing', kicker: 'Mission 5' }),
-          ev('m5_west', 'Western push', { type: 'timer', seconds: 300 },
+          ev('m5_west', 'Western push', { type: 'timer', seconds: 420 },
             { title: 'Vestmark mobilizes', body: 'Fresh Vestmark regiments are heading for your western towns.', style: 'alert' },
-            [{ owner: 2, type: 'light', count: 5, anchor: 'faction_city', cityOwner: 2 }]),
-          ev('m5_east', 'Eastern push', { type: 'timer', seconds: 380 },
+            [{ owner: 2, type: 'light', count: 3, anchor: 'faction_city', cityOwner: 2 }]),
+          ev('m5_east', 'Eastern push', { type: 'timer', seconds: 540 },
             { title: 'Ostravia mobilizes', body: 'Ostravia has answered with a mobilization of its own.', style: 'alert' },
-            [{ owner: 3, type: 'light', count: 5, anchor: 'faction_city', cityOwner: 3 }]),
-          ev('m5_reserve', 'National reserve', { type: 'time_survived', seconds: 480 },
-            { title: 'The nation stands', body: 'You have held both fronts. The national reserve is released to your command.', style: 'victory' },
+            [{ owner: 3, type: 'light', count: 3, anchor: 'faction_city', cityOwner: 3 }]),
+          ev('m5_reserve', 'National reserve', { type: 'timer', seconds: 300 },
+            { title: 'The nation stands', body: 'The national reserve is released to your command before either neighbor attacks.', style: 'victory' },
             [{ owner: 1, type: 'light', count: 4, anchor: 'player_city' }, { owner: 1, type: 'heavy', count: 1, anchor: 'player_city' }]),
         ],
       },
@@ -1024,37 +1049,39 @@ MISSIONS.push(function m06() {
   const bN = MapBuilder.nearestOn(river, 0, -20);
   const bC = MapBuilder.nearestOn(river, 0, 2);
   const bS = MapBuilder.nearestOn(river, 0, 24);
-  b.bridge(bN.q, bN.r, 0, 0);
-  b.bridge(bC.q, bC.r, 0, 0);
-  b.bridge(bS.q, bS.r, 0, 0);
+  b.bridge(bN.q, bN.r, 0, 0, { fit: true });
+  b.bridge(bC.q, bC.r, 0, 0, { fit: true });
+  b.bridge(bS.q, bS.r, 0, 0, { fit: true });
+  // (no fort at the middle bridge since 2026-12-14, a weak point to strike at as the briefing says)
   b.fort(bN.q + 6, bN.r, 2);
-  b.fort(bC.q + 6, bC.r, 2);
   b.fort(bS.q + 6, bS.r, 2);
   for (let i = 0; i < 8; i++) b.unit('light', 1, -22 + (i % 4) * 4, -10 + Math.floor(i / 4) * 16);
   b.unit('heavy', 1, -24, 0, '2nd Armor Bn.');
   b.unit('heavy', 1, -20, 4, '5th Armor Bn.');
-  for (let i = 0; i < 6; i++) b.unit('light', 2, 8, -22 + i * 9);
+  // (four companies on the river line, not six: with the bridges too short to carry supply, every crossing stalled in
+  // tests; 2026-12-14)
+  for (let i = 0; i < 4; i++) b.unit('light', 2, 8, -22 + i * 15);
   b.unit('heavy', 2, 12, 0, 'Festung Panzer');
   return {
     file: 'mission_06_greywater_crossing.json',
     entry: { name: '6 · The Greywater Crossing', description: 'Force a fortified river line over three defended bridges.', aiCount: 1 },
     data: b.export({
       money: 19000, manpower: 12000,
-      aiMoney: { 1: 0, 2: 12000 }, aiManpower: { 1: 0, 2: 8000 },
+      aiMoney: { 1: 0, 2: 7200 }, aiManpower: { 1: 0, 2: 4000 },
       mission: {
-        version: 1, title: 'The Greywater Crossing', victoryMode: 'domination',
+        version: 1, title: 'The Greywater Crossing', victoryMode: 'domination', fullStartingArmy: true, enemyManpowerRate: 0.25,
         events: [
           ev('m6_brief', 'Briefing', { type: 'timer', seconds: 1 },
-            { title: 'The Greywater Crossing', body: 'Three bridges cross the Greywater, each covered by a fort on the far bank. Feint at one, strike another — and never feed men piecemeal into a fortified crossing.', style: 'briefing', kicker: 'Mission 6' }),
+            { title: 'The Greywater Crossing', body: 'Three bridges cross the Greywater. Forts on the far bank cover the northern and southern bridges, but the middle one has none. Feint at a fortified bridge, cross in strength at the open one, and never feed men piecemeal into a crossing.', style: 'briefing', kicker: 'Mission 6' }),
           ev('m6_armor', 'Armored counterattack', { type: 'timer', seconds: 280 },
             { title: 'Enemy armor moving', body: 'Enemy armor has been spotted moving toward the bridges.', style: 'alert' },
-            [{ owner: 2, type: 'heavy', count: 2, anchor: 'faction_city', cityOwner: 2 }]),
-          ev('m6_supp', 'Fire support', { type: 'troops_killed', count: 900 },
-            { title: 'Breakthrough brigade', body: 'The breakthrough brigade is released to exploit your bridgehead.', style: 'victory' },
+            [{ owner: 2, type: 'heavy', count: 1, anchor: 'faction_city', cityOwner: 2 }]),
+          ev('m6_supp', 'Fire support', { type: 'timer', seconds: 180 },
+            { title: 'Breakthrough brigade', body: 'The breakthrough brigade is released to help you force a crossing.', style: 'victory' },
             [{ owner: 1, type: 'heavy', count: 2, anchor: 'player_city' }, { owner: 1, type: 'light', count: 2, anchor: 'player_city' }]),
           ev('m6_late', 'Enemy levy', { type: 'timer', seconds: 560 },
             { title: 'East bank levy', body: 'Hochburg has raised a citizen levy.', style: 'alert' },
-            [{ owner: 2, type: 'light', count: 6, anchor: 'faction_city', cityOwner: 2 }]),
+            [{ owner: 2, type: 'light', count: 4, anchor: 'faction_city', cityOwner: 2 }]),
         ],
       },
     }),
@@ -1112,22 +1139,22 @@ MISSIONS.push(function m07() {
     entry: { name: '7 · Winter Citadel', description: 'Break into a fortified mountain ring held by a rich garrison.', aiCount: 1 },
     data: b.export({
       money: 20000, manpower: 14000,
-      aiMoney: { 1: 0, 2: 15000 }, aiManpower: { 1: 0, 2: 10000 },
+      aiMoney: { 1: 0, 2: 9000 }, aiManpower: { 1: 0, 2: 5000 },
       mission: {
-        version: 1, title: 'Winter Citadel', victoryMode: 'domination',
+        version: 1, title: 'Winter Citadel', victoryMode: 'domination', fullStartingArmy: true, enemyManpowerRate: 0.25,
         events: [
           ev('m7_brief', 'Briefing', { type: 'timer', seconds: 1 },
             { title: 'Winter Citadel', body: 'Citadel Karsk sits inside a ring of peaks with three narrow gates, each covered by a fort. Take Outpost Verd first to starve their income, then storm a gate with everything at once.', style: 'briefing', kicker: 'Mission 7' }),
           ev('m7_sortie', 'Garrison sortie', { type: 'timer', seconds: 320 },
             { title: 'Sortie from the gates', body: 'The garrison is sallying out of the citadel!', style: 'alert' },
-            [{ owner: 2, type: 'light', count: 6, anchor: 'faction_city', cityOwner: 2 }],
+            [{ owner: 2, type: 'light', count: 4, anchor: 'faction_city', cityOwner: 2 }],
             [{ owner: 2, scope: 'reinforcements', x: -34 * SPACING, y: -6 * SPACING }]),
-          ev('m7_vets', 'Veteran relief', { type: 'troops_killed', count: 1100 },
+          ev('m7_vets', 'Veteran relief', { type: 'timer', seconds: 360 },
             { title: 'Veterans arrive', body: 'A veteran assault group has reached your field camp.', style: 'victory' },
             [{ owner: 1, type: 'heavy', count: 2, anchor: 'player_city' }, { owner: 1, type: 'light', count: 4, anchor: 'player_city' }]),
           ev('m7_late', 'Winter levy', { type: 'timer', seconds: 620 },
             { title: 'Citadel conscription', body: 'Karsk has armed its citizenry.', style: 'alert' },
-            [{ owner: 2, type: 'light', count: 6, anchor: 'faction_city', cityOwner: 2 }]),
+            [{ owner: 2, type: 'light', count: 4, anchor: 'faction_city', cityOwner: 2 }]),
         ],
       },
     }),
@@ -1184,7 +1211,7 @@ MISSIONS.push(function m08() {
     { q: -30, r: 12, owner: 3, reach: 22 },
     { q: 30, r: 14, owner: 4, reach: 22 },
   ]);
-  for (let i = 0; i < 7; i++) b.unit('light', 1, -28 + (i % 4) * 3, -18 + Math.floor(i / 4) * 4);
+  for (let i = 0; i < 9; i++) b.unit('light', 1, -28 + (i % 4) * 3, -18 + Math.floor(i / 4) * 4);
   b.unit('heavy', 1, -24, -13, 'Haven Guard');
   for (let i = 0; i < 5; i++) b.unit('light', 2, 24 + (i % 3) * 3, -16 + Math.floor(i / 3) * 3);
   for (let i = 0; i < 5; i++) b.unit('light', 3, -30 + (i % 3) * 3, 14 + Math.floor(i / 3) * 3);
@@ -1194,20 +1221,20 @@ MISSIONS.push(function m08() {
     entry: { name: '8 · The Shattered Realm', description: 'Four-way war of warlords. You start smallest — unify the realm.', aiCount: 3 },
     data: b.export({
       money: 18000, manpower: 12000,
-      aiMoney: { 1: 0, 2: 11000, 3: 11000, 4: 11000 }, aiManpower: { 1: 0, 2: 8000, 3: 8000, 4: 8000 },
+      aiMoney: { 1: 0, 2: 4400, 3: 4400, 4: 4400 }, aiManpower: { 1: 0, 2: 4000, 3: 4000, 4: 4000 },
       mission: {
-        version: 1, title: 'The Shattered Realm', victoryMode: 'domination',
+        version: 1, title: 'The Shattered Realm', victoryMode: 'domination', fullStartingArmy: true, enemyManpowerRate: 0.15,
         events: [
           ev('m8_brief', 'Briefing', { type: 'timer', seconds: 1 },
             { title: 'The Shattered Realm', body: 'The old kingdom is split between you and three warlords, each richer than you. Let them bleed each other in the middle — expand where they are weakest and unify the realm.', style: 'briefing', kicker: 'Mission 8' }),
           ev('m8_war', 'Warlords mobilize', { type: 'timer', seconds: 360 },
             { title: 'The warlords mobilize', body: 'All three warlords are raising fresh warbands.', style: 'alert' },
             [
-              { owner: 2, type: 'light', count: 4, anchor: 'faction_city', cityOwner: 2 },
-              { owner: 3, type: 'light', count: 4, anchor: 'faction_city', cityOwner: 3 },
-              { owner: 4, type: 'light', count: 4, anchor: 'faction_city', cityOwner: 4 },
+              { owner: 2, type: 'light', count: 2, anchor: 'faction_city', cityOwner: 2 },
+              { owner: 3, type: 'light', count: 2, anchor: 'faction_city', cityOwner: 3 },
+              { owner: 4, type: 'light', count: 2, anchor: 'faction_city', cityOwner: 4 },
             ]),
-          ev('m8_rally', 'Militia rally', { type: 'time_survived', seconds: 540 },
+          ev('m8_rally', 'Militia rally', { type: 'timer', seconds: 420 },
             { title: 'The people rally', body: 'Your just rule draws volunteers from across the realm.', style: 'victory' },
             [{ owner: 1, type: 'light', count: 5, anchor: 'player_city' }]),
         ],
@@ -1267,30 +1294,32 @@ MISSIONS.push(function m09() {
   b.unit('ship', 1, -27, 0, 'Destroyer Halberd');
   b.unit('ship', 1, -28, 12, 'Destroyer Corsair');
   // Beach defenders
-  for (let i = 0; i < 8; i++) b.unit('light', 2, 8 + (i % 2) * 2, -26 + i * 7);
-  b.unit('heavy', 2, 12, -14, 'Coastal Armor A');
-  b.unit('heavy', 2, 13, 16, 'Coastal Armor B');
+  // (six companies and one armored battalion on the coast, not eight and two, $30,000 for the landing, not $24,000,
+  // less gold for the defenders, one tank battalion in their counterattack and seven marines in your second wave: the
+  // beachheads never held in tests; 2026-12-14)
+  for (let i = 0; i < 6; i++) b.unit('light', 2, 8 + (i % 2) * 2, -26 + i * 10);
+  b.unit('heavy', 2, 12, -14, 'Coastal Armor');
   b.unit('ship', 2, -8, 2, 'Patrol Gunship');
   return {
     file: 'mission_09_ironshore.json',
     entry: { name: '9 · Ironshore', description: 'D-Day. Storm a fortified coast under fire and crack the mainland. (Hard)', aiCount: 1 },
     data: b.export({
-      money: 24000, manpower: 16000,
-      aiMoney: { 1: 0, 2: 18000 }, aiManpower: { 1: 0, 2: 12000 },
+      money: 30000, manpower: 16000,
+      aiMoney: { 1: 0, 2: 7200 }, aiManpower: { 1: 0, 2: 6000 },
       mission: {
-        version: 1, title: 'Ironshore', victoryMode: 'domination',
+        version: 1, title: 'Ironshore', victoryMode: 'domination', fullStartingArmy: true, enemyManpowerRate: 0.15,
         events: [
           ev('m9_brief', 'Briefing', { type: 'timer', seconds: 1 },
             { title: 'Operation Ironshore', body: 'The entire coast is fortified and their fleet patrols the strait. Sweep the sea first, pick the weakest stretch of beach, and land both waves together — half-measures die in the surf.', style: 'briefing', kicker: 'Mission 9' }),
           ev('m9_counter1', 'First counterattack', { type: 'timer', seconds: 180 },
             { title: 'Counterattack', body: 'Enemy infantry is converging on the landing beaches.', style: 'alert' },
-            [{ owner: 2, type: 'light', count: 6, anchor: 'faction_city', cityOwner: 2 }]),
+            [{ owner: 2, type: 'light', count: 4, anchor: 'faction_city', cityOwner: 2 }]),
           ev('m9_armor', 'Armored counterattack', { type: 'timer', seconds: 420 },
             { title: 'Panzers at the beach', body: 'An armored reserve is rolling toward the coast.', style: 'alert' },
-            [{ owner: 2, type: 'heavy', count: 3, anchor: 'faction_city', cityOwner: 2 }]),
-          ev('m9_wave2', 'Second wave', { type: 'troops_killed', count: 1500 },
+            [{ owner: 2, type: 'heavy', count: 1, anchor: 'faction_city', cityOwner: 2 }]),
+          ev('m9_wave2', 'Second wave', { type: 'timer', seconds: 300 },
             { title: 'Second wave ashore', body: 'Follow-on forces are landing at your staging islands.', style: 'victory' },
-            [{ owner: 1, type: 'marine', count: 5, anchor: 'player_city' }, { owner: 1, type: 'ship', count: 1, anchor: 'player_city' }]),
+            [{ owner: 1, type: 'marine', count: 7, anchor: 'player_city' }, { owner: 1, type: 'ship', count: 1, anchor: 'player_city' }]),
         ],
       },
     }),
@@ -1367,25 +1396,25 @@ MISSIONS.push(function m10() {
     entry: { name: '10 · World at War', description: 'Finale — three empires against your small republic. (Very hard)', aiCount: 3 },
     data: b.export({
       money: 22000, manpower: 15000,
-      aiMoney: { 1: 0, 2: 15000, 3: 18000, 4: 20000 }, aiManpower: { 1: 0, 2: 10000, 3: 12000, 4: 12000 },
+      aiMoney: { 1: 0, 2: 9000, 3: 10800, 4: 12000 }, aiManpower: { 1: 0, 2: 5000, 3: 6000, 4: 6000 },
       mission: {
-        version: 1, title: 'World at War', victoryMode: 'domination',
+        version: 1, title: 'World at War', victoryMode: 'domination', fullStartingArmy: true, enemyManpowerRate: 0.25,
         events: [
           ev('m10_brief', 'Briefing', { type: 'timer', seconds: 1 },
             { title: 'World at War', body: 'Three empires have carved up the world and yours is next. They will also fight each other — trade land for time, strike where their fronts are thin, and take every city on the map.', style: 'briefing', kicker: 'Final Mission' }),
           ev('m10_north', 'Northern offensive', { type: 'timer', seconds: 260 },
             { title: 'Nordheim marches south', body: 'Nordheim has launched an offensive toward your republic.', style: 'alert' },
-            [{ owner: 2, type: 'light', count: 5, anchor: 'faction_city', cityOwner: 2 }],
+            [{ owner: 2, type: 'light', count: 3, anchor: 'faction_city', cityOwner: 2 }],
             [{ owner: 2, scope: 'reinforcements', x: -40 * SPACING, y: -2 * SPACING }]),
           ev('m10_total', 'Total mobilization', { type: 'timer', seconds: 520 },
             { title: 'Total mobilization', body: 'All three empires are conscripting at full tilt.', style: 'alert' },
             [
-              { owner: 2, type: 'light', count: 4, anchor: 'faction_city', cityOwner: 2 },
-              { owner: 3, type: 'light', count: 4, anchor: 'faction_city', cityOwner: 3 },
-              { owner: 4, type: 'light', count: 4, anchor: 'faction_city', cityOwner: 4 },
+              { owner: 2, type: 'light', count: 3, anchor: 'faction_city', cityOwner: 2 },
+              { owner: 3, type: 'light', count: 3, anchor: 'faction_city', cityOwner: 3 },
+              { owner: 4, type: 'light', count: 3, anchor: 'faction_city', cityOwner: 4 },
               { owner: 3, type: 'heavy', count: 1, anchor: 'faction_city', cityOwner: 3 },
             ]),
-          ev('m10_allies', 'Allied volunteers', { type: 'troops_killed', count: 2200 },
+          ev('m10_allies', 'Allied volunteers', { type: 'timer', seconds: 420 },
             { title: 'Volunteers of the free world', body: 'Your defiance has inspired volunteers from every occupied land.', style: 'victory' },
             [{ owner: 1, type: 'light', count: 5, anchor: 'player_city' }, { owner: 1, type: 'heavy', count: 2, anchor: 'player_city' }]),
         ],
@@ -1426,12 +1455,46 @@ function checkLandConnectivity(data, file) {
   return unreachable.map((c) => c.name);
 }
 
+/** Bridges that carry no supply across. Troops still cross (movement links reach 5 cells), but supply only passes between
+ *  a deck and a land cell whose straight way to the deck crosses no water (js/units.js wodBridgeSupplyTouchesLand, ported
+ *  here), so troops over a bridge that stops short of a bank waste away; all three Greywater bridges did until
+ *  2026-12-14. A bridge needs such a land cell, within a cell of the deck, on each side of its middle. */
+function checkBridgeEnds(data) {
+  const byKey = new Map(data.hexList.map((h) => [h.q + ',' + h.r, h]));
+  const wet = (x, y) => { const h = byKey.get(Math.round(x / SPACING) + ',' + Math.round(y / SPACING)); return !h || h.type === 'water'; };
+  const short = [];
+  for (const br of data.bridges || []) {
+    const c = Math.cos(br.angle || 0), sn = Math.sin(br.angle || 0);
+    const inRect = (x, y) => { const dx = x - br.x, dy = y - br.y; return Math.abs(dx * c + dy * sn) <= br.w * 0.5 * 1.01 && Math.abs(-dx * sn + dy * c) <= br.h * 0.5 * 1.01; };
+    const sides = { start: false, end: false };
+    for (const h of data.hexList) {
+      if (h.type === 'water' || Math.hypot(h.x - br.x, h.y - br.y) > br.w / 2 + SPACING * 3) continue;
+      const dx = h.x - br.x, dy = h.y - br.y;
+      const lx = Math.max(-br.w / 2, Math.min(br.w / 2, dx * c + dy * sn)), ly = Math.max(-br.h / 2, Math.min(br.h / 2, -dx * sn + dy * c));
+      const x = br.x + lx * c - ly * sn, y = br.y + lx * sn + ly * c;
+      if (Math.hypot(x - h.x, y - h.y) > SPACING) continue; // (the game links a deck only to land beside it)
+      const steps = Math.max(1, Math.ceil(Math.hypot(x - h.x, y - h.y) / (SPACING / 1.35 * 0.15)));
+      let touches = true;
+      for (let i = 0; i <= steps && touches; i++) {
+        const px = h.x + (x - h.x) * i / steps, py = h.y + (y - h.y) * i / steps;
+        if (!inRect(px, py) && wet(px, py)) touches = false;
+      }
+      if (touches) sides[dx * c + dy * sn < 0 ? 'start' : 'end'] = true;
+    }
+    for (const side of ['start', 'end']) if (!sides[side]) short.push(br.id + ' (' + side + ')');
+  }
+  return short;
+}
+
 /* ---------------- write files + manifest ---------------- */
 function main() {
   if (!fs.existsSync(OUT_DIR)) fs.mkdirSync(OUT_DIR, { recursive: true });
   const manifest = [];
   for (const build of MISSIONS) {
     const m = require('./mission-rosters').modernizeMissionRoster(build());
+    // (the opening orders fire as the battle starts, so they open as the briefing window: at 1 second they came up as
+    // a passing banner once later reports became banners in 17.8; 2026-12-14)
+    for (const e of m.data.mission.events) if (/_brief$/.test(e.id) && e.trigger && e.trigger.type === 'timer' && e.trigger.seconds === 1) e.trigger.seconds = 0;
     // sanity: player owns >= 1 city; every AI owner referenced owns >= 1 city
     const owners = new Set(m.data.cities.map((c) => c.owner));
     if (!owners.has(1)) throw new Error(m.file + ': player owns no city');
@@ -1459,6 +1522,8 @@ function main() {
       const cut = checkLandConnectivity(m.data, m.file);
       if (cut.length) throw new Error(m.file + ': cities unreachable by land: ' + cut.join(', '));
     }
+    const shortBridges = checkBridgeEnds(m.data);
+    if (shortBridges.length) throw new Error(m.file + ': bridge stops short of the bank, so it carries no supply: ' + shortBridges.join(', '));
     fs.writeFileSync(path.join(OUT_DIR, m.file), JSON.stringify(m.data));
     manifest.push({
       id: m.file.replace(/\.json$/, ''),
@@ -1474,4 +1539,5 @@ function main() {
   console.log('manifest written with', manifest.length, 'missions');
 }
 
-main();
+if (require.main === module) main();
+module.exports = { checkBridgeEnds };

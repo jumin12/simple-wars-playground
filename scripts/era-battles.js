@@ -551,7 +551,9 @@ function hattin(MapBuilder,ev){
   history:'On 4 July 1187 Saladin trapped the army of the Kingdom of Jerusalem, exhausted by thirst, on the plateau below the Horns of Hattin. Count Raymond of Tripoli broke out with a few knights; the rest of the army was destroyed or captured, and Jerusalem fell that autumn.',
   note:'A dry plateau falling to the Sea of Galilee, with the twin peaks of the Horns of Hattin, the springs of Kafr Hattin below them and Tiberias on the shore.',
   sources:['https://en.wikipedia.org/wiki/Battle_of_Hattin'],
-  economy:{money:12000,manpower:2500,aiMoney:{2:24000},aiManpower:{2:1500}},
+  // (2026-12-14: the crusaders raise half their towns' manpower and have less gold, and their last charge is one knightly
+  // company smaller: Saladin's line broke in most tests)
+  economy:{money:12000,manpower:2500,aiMoney:{2:14000},aiManpower:{2:1500}},enemyManpowerRate:.5,
   events:[
    ev('hattin-march','March to the water',{type:'timer',seconds:15},{title:'March to the water',body:'The crusaders have spent the night on the plateau without water and are marching for the springs of Kafr Hattin. Shoot into the column, and hold the springs.',style:'alert'},[],[{owner:2,scope:'all',...at(5,-10)}]),
    ev('hattin-fire','The brush fires',{type:'timer',seconds:60},{title:'The brush fires',body:'Your men have set the dry scrub alight upwind of the crusaders, and smoke and thirst are breaking their foot. Fresh archers have come up from Lubiya.',style:'briefing'},
@@ -561,7 +563,7 @@ function hattin(MapBuilder,ev){
    ev('hattin-horns','The Horns of Hattin',{type:'timer',seconds:160},{title:'The Horns of Hattin',body:'The king has pitched his red tent on the Horns of Hattin, and his foot is gathering for another push to the springs.',style:'alert'},
     [{owner:2,type:'light',count:3,anchor:'coords',...at(-12,0)},{owner:2,type:'mountaineer',count:1,anchor:'coords',...at(-13,2)}],[{owner:2,scope:'reinforcements',...at(5,-10)}]),
    ev('hattin-last','The last charges',{type:'timer',seconds:230},{title:'The last charges',body:'The king\'s knights charge twice more toward your guard. Hold them, and the day is yours.',style:'alert'},
-    [{owner:2,type:'heavy',count:3,anchor:'coords',...at(-14,2),label:["King Guy's knights",'Templar knights','Hospitaller knights']}],[{owner:2,scope:'reinforcements',...at(5,-10)}])
+    [{owner:2,type:'heavy',count:2,anchor:'coords',...at(-14,2),label:["King Guy's knights",'Templar knights']}],[{owner:2,scope:'reinforcements',...at(5,-10)}])
   ]});
 }
 
@@ -754,13 +756,16 @@ function trafalgar(MapBuilder,ev){
  f.unit('light',1,27,23,'Gibraltar garrison');f.unit('marine',1,24,18,'Royal Marines');
  // the Combined Fleet of France and Spain, in a long ragged line
  // (its van, under Dumanoir, sails on north and only comes back later: the event below)
- ['Héros','Santísima Trinidad','Bucentaure','Redoutable','Santa Ana','Fougueux','Monarca','Pluton','Algésiras','Bahama','Príncipe de Asturias']
-  .forEach((n,i)=>{const r=-14+i*2.8;f.unit('ship',2,6+2.5*(r/16)**2,r,n);});
+ // (nine of them, the van coming back with two and Gravina with one, and Collingwood's rear four ships strong: with
+ // eleven here, three and two coming back and a rear of two, the British lost every test, the computer commanding them
+ // included; 2026-12-14)
+ ['Héros','Santísima Trinidad','Bucentaure','Redoutable','Santa Ana','Fougueux','Pluton','Algésiras','Príncipe de Asturias']
+  .forEach((n,i)=>{const r=-13+i*3.2;f.unit('ship',2,6+2.5*(r/16)**2,r,n);});
  f.line('light',3,23,-13,25,-15,2,'Cádiz garrison');f.unit('light',3,23,8,'Trafalgar battery');
  f.label('Atlantic Ocean',-14,-18,'water');f.label('Cape Trafalgar',26,9);f.label('Cádiz',25,-21);f.label('Approach to the strait',20,14,'water');f.label('Gibraltar',27,16);
  return finish(f,ev,{id:'trafalgar-1805',name:'Trafalgar: Break the Line',era:'napoleonic',date:'21 October 1805',difficulty:'Hard',
   objective:'Sink the Combined Fleet.',goal:{type:'fleet',towns:[]},
-  brief:'You command the British fleet in two columns west of Cape Trafalgar. The French and Spanish ships outnumber yours, but they are strung out in a long line. Drive both columns through it, break it into pieces and fight each piece ship against ship before the far end can turn back to help. Your crews are veterans; keep your ships together and let the broadsides do the work. Each ship stands for a ship of the line and its consorts.',
+  brief:'You command the British fleet in two columns west of Cape Trafalgar. The French and Spanish ships are strung out in a long line, and more of them are turning back to join it. Drive both columns through it, break it into pieces and fight each piece ship against ship before the far end can turn back to help. Your crews are veterans; keep your ships together and let the broadsides do the work. Each ship stands for a ship of the line and its consorts.',
   history:'On 21 October 1805 Nelson\'s fleet attacked the Franco-Spanish Combined Fleet off Cape Trafalgar in two columns, broke its line and captured or destroyed eighteen ships without losing one. Nelson was killed in the battle.',
   note:'The Atlantic west of Cape Trafalgar, with Cádiz to the north-east and Gibraltar to the south-east (shown much closer than it really is).',
   sources:['https://en.wikipedia.org/wiki/Battle_of_Trafalgar'],
@@ -769,11 +774,11 @@ function trafalgar(MapBuilder,ev){
   events:[
    ev('traf-signal','England expects',{type:'timer',seconds:12},{title:'England expects',body:'Signal from the flagship: England expects that every man will do his duty. The Combined Fleet is turning to meet you. Break its line in two places and fight it ship against ship.',style:'briefing'},[],[{owner:2,scope:'all',...at(-4,0)}]),
    ev('traf-rear',"Collingwood's rear",{type:'timer',seconds:70},{title:"Collingwood's rear",body:'The last ships of the lee column are coming up from the south-west.',style:'briefing'},
-    [{owner:1,type:'ship',count:2,anchor:'coords',...at(-28,14)}]),
+    [{owner:1,type:'ship',count:4,anchor:'coords',...at(-28,14)}]),
    ev('traf-dumanoir',"Dumanoir's van",{type:'timer',seconds:120},{title:"Dumanoir's van turns back",body:'Admiral Dumanoir has brought the van round at last and is coming back down the line to rescue the flagship.',style:'alert'},
-    [{owner:2,type:'ship',count:3,anchor:'coords',...at(12,-22)}],[{owner:2,scope:'reinforcements',...at(-2,-4)}]),
+    [{owner:2,type:'ship',count:2,anchor:'coords',...at(12,-22)}],[{owner:2,scope:'reinforcements',...at(-2,-4)}]),
    ev('traf-gravina',"Gravina's squadron",{type:'timer',seconds:170},{title:"Gravina's squadron",body:'Admiral Gravina\'s squadron of observation turns into the fight from the south.',style:'alert'},
-    [{owner:2,type:'ship',count:2,anchor:'coords',...at(14,14)}],[{owner:2,scope:'reinforcements',...at(0,4)}]),
+    [{owner:2,type:'ship',count:1,anchor:'coords',...at(14,14)}],[{owner:2,scope:'reinforcements',...at(0,4)}]),
    ev('traf-storm','The storm',{type:'timer',seconds:240},{title:'A storm is coming',body:'The swell is rising from the west. Finish the Combined Fleet before the storm breaks.',style:'briefing'})
   ]});
 }
@@ -880,19 +885,21 @@ function alesia(MapBuilder,ev){
   history:'In 52 BCE Caesar besieged Vercingetorix in Alesia behind a ring of siege works, then built a second ring facing outward when a great Gallic army came to relieve the town. After days of attacks from both sides, the decisive assault fell on the camp below Mont Réa; Caesar\'s cavalry rode round behind the attackers and routed them, and Vercingetorix surrendered the next day.',
   note:'The plateau of Mont Auxois between the Ose and the Oze, the plain of Les Laumes along the Brenne to the west, and the hills around them. Caesar\'s two rings of earthworks are shown as forts on a band of Roman ground.',
   sources:['https://en.wikipedia.org/wiki/Battle_of_Alesia'],
-  economy:{money:10000,manpower:2500,aiMoney:{2:8000,3:16000},aiManpower:{2:500,3:1500}},alliances:[[2,3]],aiCount:2,
+  // (2026-12-14: the Gauls raise half their towns' manpower and have less gold, the night attack is a company smaller and
+  // the attack on Mont Réa two, and Labienus brings a fourth cohort: Caesar's lines fell in most tests)
+  economy:{money:10000,manpower:2500,aiMoney:{2:4000,3:7000},aiManpower:{2:500,3:1500}},alliances:[[2,3]],aiCount:2,enemyManpowerRate:.5,
   events:[
    ev('alesia-relief','The relief army',{type:'timer',seconds:10},{title:'The relief army',body:'A vast Gallic army has gathered on the hills west of the plain to relieve Alesia, and its cavalry is riding out onto the plain of Les Laumes. Inside, Vercingetorix\'s men are watching. Hold both lines.',style:'alert'},[],[{owner:3,scope:'all',...at(-15,0)}]),
    ev('alesia-horse','The German horse',{type:'timer',seconds:40},{title:'The German horse',body:'Caesar sends more of his German horsemen out onto the plain against the Gallic cavalry.',style:'briefing'},
     [{owner:1,type:'motorized',count:2,anchor:'coords',...at(-12,4)}]),
    ev('alesia-sortie','Vercingetorix sorties',{type:'timer',seconds:80},{title:'Vercingetorix sorties',body:'The army inside is filling the trenches with hurdles and earth and attacking the inner line facing the plain.',style:'alert'},[],[{owner:2,scope:'all',...at(-14,-2)}]),
    ev('alesia-night','The night attack',{type:'timer',seconds:120},{title:'The night attack',body:'At midnight the relief army attacks the outer line across the plain with ladders and hooks, shouting to the men in the town. Antony and Trebonius are bringing troops from the quiet forts.',style:'alert'},
-    [{owner:3,type:'light',count:3,anchor:'coords',...at(-27,10)},{owner:3,type:'mountaineer',count:1,anchor:'coords',...at(-26,12)},
+    [{owner:3,type:'light',count:2,anchor:'coords',...at(-27,10)},{owner:3,type:'mountaineer',count:1,anchor:'coords',...at(-26,12)},
      {owner:1,type:'light',count:2,anchor:'coords',...at(-11,0),label:"Antony's cohorts"}],[{owner:3,scope:'reinforcements',...at(-13,4)}]),
    ev('alesia-rea','Mont Réa',{type:'timer',seconds:165},{title:'Vercassivellaunus at Mont Réa',body:'Vercassivellaunus has marched round in the night with picked men from every tribe and is attacking the camp on Mont Réa from the hill above it. Vercingetorix is attacking the same place from inside.',style:'alert'},
-    [{owner:3,type:'light',count:4,anchor:'coords',...at(-15,-22)},{owner:3,type:'mountaineer',count:1,anchor:'coords',...at(-12,-22)}],[{owner:3,scope:'reinforcements',...at(-10,-12)},{owner:2,scope:'all',...at(-10,-12)}]),
+    [{owner:3,type:'light',count:2,anchor:'coords',...at(-15,-22)},{owner:3,type:'mountaineer',count:1,anchor:'coords',...at(-12,-22)}],[{owner:3,scope:'reinforcements',...at(-10,-12)},{owner:2,scope:'all',...at(-10,-12)}]),
    ev('alesia-labienus','Labienus',{type:'timer',seconds:185},{title:'Labienus',body:'Caesar sends Labienus with six cohorts to hold Mont Réa.',style:'briefing'},
-    [{owner:1,type:'light',count:3,anchor:'coords',...at(-4,-13),label:'Labienus’s cohorts'}]),
+    [{owner:1,type:'light',count:4,anchor:'coords',...at(-4,-13),label:'Labienus’s cohorts'}]),
    ev('alesia-cloak','The red cloak',{type:'timer',seconds:230},{title:'The red cloak',body:'Caesar himself is coming, his red cloak visible across the field. Part of his cavalry has ridden out round the outer line to fall on the Gauls from behind.',style:'briefing'},
     [{owner:1,type:'motorized',count:3,anchor:'coords',...at(10,-20)}]),
    ev('alesia-last','The last effort',{type:'timer',seconds:265},{title:'The last effort',body:'Both Gallic armies make one last attack together, inside and out.',style:'alert'},

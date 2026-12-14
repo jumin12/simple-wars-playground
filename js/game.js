@@ -60,6 +60,12 @@ function wodShowChangelogPopup() {
     if(!pop) return;
     pop.classList.remove('hidden');
 }
+/** What closing the changelog starts (the menu music, the out-of-date notice), for a start-up that shows none. */
+function wodSkipChangelogPopup() {
+    window._wodDeferMusic = false;
+    wodStartMenuMusic();
+    if(typeof wodMaybeWarnOutdatedOnMenu === 'function') setTimeout(wodMaybeWarnOutdatedOnMenu, 250);
+}
 function wodDismissChangelogPopup() {
     let pop = document.getElementById('wodChangelogPopup');
     if(!pop || pop.classList.contains('hidden')) return;
@@ -69,7 +75,14 @@ function wodDismissChangelogPopup() {
     // (an out-of-date game is told so once the changelog is out of the way: js/multiplayer.js)
     if(typeof wodMaybeWarnOutdatedOnMenu === 'function') setTimeout(wodMaybeWarnOutdatedOnMenu, 250);
 }
+/** Quits the game (the main menu's Quit, the update notice's Quit to update, and on Steam the window's close button):
+ *  the feedback box comes first unless the player turned it off (js/feedback.js), and its buttons quit with
+ *  wodQuitApplicationNow. */
 function wodQuitApplication() {
+    if(typeof wodFeedbackBeforeQuit === 'function' && wodFeedbackBeforeQuit(wodQuitApplicationNow)) return;
+    wodQuitApplicationNow();
+}
+function wodQuitApplicationNow() {
     if(window.simpleWarsDesktop && typeof window.simpleWarsDesktop.quit === 'function') {
         window.simpleWarsDesktop.quit();
         return;
@@ -502,7 +515,7 @@ const WOD_VICTORY_MODE_HUD = {
 };
 const WOD_MP_MAX_PLAYERS = 4;
 const WOD_MAX_AI_OPPONENTS = 3;
-// The per-second rates are what comes in every second, after upkeep. Convoys (mines, lumber camps, farms and the money
+// The per-second rates are what comes in every second, after upkeep. Convoys (mines, brickworks, salt works and the money
 // convoys between towns) pay when they arrive: the top bar shows them apart, as trade over the last minute
 // (js/trade.js wodTradeLastMinute).
 function wodHudEconomyNetPerSec() {
@@ -527,7 +540,7 @@ function wodSyncHudCompactRates() {
     setUiText('ui-economy-net', formatDollarRate(econ));
     setUiText('ui-manpower-net', formatManpowerRate(mp));
     let lumber = wodHudLumberNetPerSec();
-    setUiText('ui-lumber-net', wodFormatLumberRate(lumber).replace(' lumber', ''));
+    setUiText('ui-lumber-net', wodFormatLumberRate(lumber).replace(' bricks', ''));
     for(let id of ['ui-economy-net', 'ui-manpower-net', 'ui-lumber-net']) {
         const cache=wodSyncHudCompactRates.nodes||=(new Map());
         let nodes=cache.get(id);if(!nodes||nodes.some(el=>!el.isConnected)){nodes=[...document.querySelectorAll('[data-ui-sync="' + id + '"],#' + id)];cache.set(id,nodes);}
@@ -642,17 +655,17 @@ function refreshWodCitiesPanel() {
         if(!city.hasFactory) {
             actions += '<button type="button" class="cities-build-btn" data-city-build="' + cid + '" data-mode="factory"' +
                 (canFactory ? '' : ' disabled') +
-                ' title="Build Factory ($' + WOD_PRICE_FACTORY + ', ' + WOD_BUILD_LUMBER.factory + ' lumber)">+ Factory $' + (WOD_PRICE_FACTORY / 1000) + 'k</button>';
+                ' title="Build Factory ($' + WOD_PRICE_FACTORY + ', ' + WOD_BUILD_LUMBER.factory + ' bricks)">+ Factory $' + (WOD_PRICE_FACTORY / 1000) + 'k</button>';
         }
         if(!city.hasFarm) {
             actions += '<button type="button" class="cities-build-btn" data-city-build="' + cid + '" data-mode="farm"' +
                 (canFarm ? '' : ' disabled') +
-                ' title="Build Granary ($' + WOD_PRICE_FARM + ', ' + WOD_BUILD_LUMBER.farm + ' lumber)">+ Granary $' + (WOD_PRICE_FARM / 1000) + 'k</button>';
+                ' title="Build Granary ($' + WOD_PRICE_FARM + ', ' + WOD_BUILD_LUMBER.farm + ' bricks)">+ Granary $' + (WOD_PRICE_FARM / 1000) + 'k</button>';
         }
         if(!city.hasHarbor) {
             actions += '<button type="button" class="cities-build-btn" data-city-build="' + cid + '" data-mode="harbor"' +
                 (canHarbor ? '' : ' disabled') +
-                ' title="Build Admiralty ($' + WOD_PRICE_HARBOR + ', ' + WOD_BUILD_LUMBER.harbor + ' lumber)">+ Admiralty $' + (WOD_PRICE_HARBOR / 1000) + 'k</button>';
+                ' title="Build Admiralty ($' + WOD_PRICE_HARBOR + ', ' + WOD_BUILD_LUMBER.harbor + ' bricks)">+ Admiralty $' + (WOD_PRICE_HARBOR / 1000) + 'k</button>';
         }
         let job = wodCityProductionJob(city);
         let actionsOrDone = job ? '<span class="cities-complete">' + wodProductionLabel(job.mode) + ' · ' + Math.ceil(job.remaining) + 's</span>' : (actions || '<span class="cities-complete">Complete</span>');
@@ -2594,8 +2607,9 @@ function wodRunInitialBootToMenu() {
                 if(UI.mainMenu) UI.mainMenu.classList.remove('hidden');
                 if(!bootErr) {
                     if(menuDemoSeeded) resumeMenuBackgroundBattle();
-                    // (a first launch asks for the player's name before the changelog: js/profile.js)
-                    if(typeof wodProfileFirstLaunch === 'function') wodProfileFirstLaunch(wodShowChangelogPopup);
+                    // (a first launch asks for the player's name before the changelog: js/profile.js; a brand-new
+                    // player then sees the menu and its tutorial, not the whole list of changes, since 2026-12-14)
+                    if(typeof wodProfileFirstLaunch === 'function') wodProfileFirstLaunch(wodShowChangelogPopup, wodSkipChangelogPopup);
                     else wodShowChangelogPopup();
                 }
             }

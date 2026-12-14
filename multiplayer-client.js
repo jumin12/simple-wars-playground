@@ -135,6 +135,8 @@
           api.mapBuy = Array.isArray(msg.features) && msg.features.includes('map_buy');
           // (and the admin's play stats: js/play-stats.js)
           api.playStats = Array.isArray(msg.features) && msg.features.includes('play_stats');
+          // (and players' feedback from the box shown when they quit: js/feedback.js)
+          api.feedback = Array.isArray(msg.features) && msg.features.includes('feedback');
           api.latestVersion = String(msg.latestVersion || '');
           {
             const mine = Date.parse(clientBuild()), need = Date.parse(msg.minBuild || '');
@@ -433,6 +435,8 @@
           else if (/^admin_/.test(String(msg.t || ''))) emit('Admin', msg);
           // The supporters in the credits (js/credits.js): credits_list, credits_status, credits_saved, credits_error.
           else if (/^credits_/.test(String(msg.t || ''))) emit('Credits', msg);
+          // The relay's answer to a player's feedback (js/feedback.js): feedback_ok or feedback_error, with its cid.
+          else if (msg.t === 'feedback_ok' || msg.t === 'feedback_error') emit('Feedback', msg);
           break;
       }
     };
@@ -649,6 +653,14 @@
     sendPlayEvent(ev) {
       if (!api.playStats || !api.registered) return false;
       send(Object.assign({}, ev || {}, { t: 'play_event' }));
+      return true;
+    },
+    /** A player's feedback from the box shown when they quit the game (js/feedback.js): text, cid, build, version,
+     *  lang, platform, minutes. The relay answers feedback_ok or feedback_error with the same cid. False when it can't
+     *  be sent (no connection, or a relay that does not take feedback). */
+    sendFeedback(entry) {
+      if (!api.feedback || !api.socketOpen || !ws || ws.readyState !== 1) return false;
+      send(Object.assign({}, entry || {}, { t: 'feedback' }));
       return true;
     },
     /** A map ping in the match (kind: look, attack, defend or danger). False when the relay can't route pings. */

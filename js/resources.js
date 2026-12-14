@@ -1,16 +1,18 @@
-// Resource sites, lumber and the convoys that carry them.
+// Resource sites, bricks and the convoys that carry them. (Bricks are called lumber in the code: lumberByOwner,
+// cargo 'lumber', the 'wood' site and its 'lumbercamp' building, the brickworks. The 'grain' site and its 'farmstead'
+// are the salt deposit and the salt works. Until 2026-12-14 players saw timber, lumber camps, farmland and farms.)
 // Part of the game script; loaded by index.html in a fixed order (see the list there).
 //
-// Every faction starts with three empty resource sites in its own land: an ore deposit, a stand of timber and a
-// field of farmland. A site does nothing until its owner builds on it: a mine on ore, a lumber camp on timber, a
-// farm on farmland. A working site sends a convoy to the nearest of its owner's towns every WOD_SITE_CONVOY_SECONDS:
-// money from a mine, lumber from a lumber camp, manpower from a farm. What a convoy carries is paid when it reaches
+// Every faction starts with three empty resource sites in its own land: an ore deposit, a clay deposit and a salt
+// deposit. A site does nothing until its owner builds on it: a mine on ore, a brickworks on clay, a salt works on
+// salt. A working site sends a convoy to the nearest of its owner's towns every WOD_SITE_CONVOY_SECONDS:
+// money from a mine, bricks from a brickworks, manpower from a salt works. What a convoy carries is paid when it reaches
 // the town. On the way an armed enemy that comes close takes it, cargo and all.
 // A site whose tile the enemy takes loses its building (like a fort), but the deposit stays: whoever holds the tile
 // can build on it again.
-// Lumber is the third resource. Every building costs lumber as well as money; lumber comes from lumber camps and a
-// small amount comes in every second while a faction holds a town, so a faction that lost its camp can always build
-// another one.
+// Bricks are the third resource. Every building costs bricks as well as money; bricks come from brickworks and a
+// small amount comes in every second while a faction holds a town, so a faction that lost its brickworks can always
+// build another one.
 // A working site sends its convoys along its side's trade links (js/trade.js) to the nearest town they reach: a road
 // by land, planned once through the owner's own land straight through front lines rather than around them, and on
 // islands a sea lane between docks. Every convoy keeps to the line it set off on, whoever holds the land along it by
@@ -21,8 +23,8 @@ const WOD_SITE_KINDS = ['ore', 'wood', 'grain'];
 /** What each site is, what is built on it, and what its convoys carry. */
 const WOD_SITE_DEFS = {
     ore:   { mode: 'mine',       cargo: 'money',    amount: 240, deposit: 'Ore deposit', building: 'Mine' },
-    wood:  { mode: 'lumbercamp', cargo: 'lumber',   amount: 120, deposit: 'Timber',      building: 'Lumber camp' },
-    grain: { mode: 'farmstead',  cargo: 'manpower', amount: 240, deposit: 'Farmland',    building: 'Farm' }
+    wood:  { mode: 'lumbercamp', cargo: 'lumber',   amount: 120, deposit: 'Clay deposit', building: 'Brickworks' },
+    grain: { mode: 'farmstead',  cargo: 'manpower', amount: 240, deposit: 'Salt deposit', building: 'Salt works' }
 };
 const WOD_SITE_MODE_KIND = { mine: 'ore', lumbercamp: 'wood', farmstead: 'grain' };
 /** A working site sends a convoy this often. */
@@ -35,7 +37,7 @@ const WOD_TOWN_CONVOY_SECONDS = 24;
  *  arrived, so towns far apart traded less; now a small one every WOD_TOWN_CONVOY_SECONDS, like a mine.) */
 const WOD_TRADE_CONVOY_VALUE = 55;
 const WOD_LUMBER_START = 600;
-/** Lumber per second while a faction holds any town (so a lost lumber camp can always be rebuilt). */
+/** Bricks per second while a faction holds any town (so a lost brickworks can always be rebuilt). */
 const WOD_COMMAND_LUMBER = 1;
 const WOD_PRICE_MINE = 2500;
 const WOD_PRICE_LUMBERCAMP = 1500;
@@ -77,12 +79,12 @@ function wodLumberShortText(mode, owner, cells) {
     const need = wodBuildLumberCost(mode, cells), have = Math.floor(wodPlayerLumber(owner));
     if(have >= need) return '';
     const name = (typeof wodProductionLabel === 'function' ? wodProductionLabel(mode) : mode).toLowerCase();
-    return 'Not enough lumber for ' + (mode === 'bridge' ? 'this bridge' : 'a ' + name) + ': needs ' + formatFullCount(need) + ' (you have ' + formatFullCount(have) + ').';
+    return 'Not enough bricks for ' + (mode === 'bridge' ? 'this bridge' : 'a ' + name) + ': needs ' + formatFullCount(need) + ' (you have ' + formatFullCount(have) + ').';
 }
-function wodFormatLumber(n) { return formatFullCount(n) + ' lumber'; }
+function wodFormatLumber(n) { return formatFullCount(n) + ' bricks'; }
 function wodFormatLumberRate(value) {
     const n = Number(value) || 0;
-    return n >= 0 ? '+' + n.toFixed(1) + ' lumber/s' : '-' + Math.abs(n).toFixed(1) + ' lumber/s';
+    return n >= 0 ? '+' + n.toFixed(1) + ' bricks/s' : '-' + Math.abs(n).toFixed(1) + ' bricks/s';
 }
 /** Lumber coming in each second from holding towns (not counting convoys). */
 function wodOwnerCommandLumber(owner) {
@@ -318,7 +320,7 @@ function wodResetResourceSitesForMatch() {
 function wodSitePlacementError(site, owner, mode, opts = {}) {
     if(!site) return 'Choose one of the resource sites on your land.';
     const def = wodSiteDef(site.kind);
-    if(mode && def.mode !== mode) return 'A ' + wodProductionLabel(mode).toLowerCase() + ' needs ' + (mode === 'mine' ? 'an ore deposit' : mode === 'lumbercamp' ? 'timber' : 'farmland') + '.';
+    if(mode && def.mode !== mode) return 'A ' + wodProductionLabel(mode).toLowerCase() + ' needs ' + (mode === 'mine' ? 'an ore deposit' : mode === 'lumbercamp' ? 'a clay deposit' : 'a salt deposit') + '.';
     const h = wodHexAt(site.q, site.r);
     if(!h || h.owner !== owner) return 'This site is not on your land.';
     if(site.built > 0 && wodSiteActive(site)) return 'This site already has a ' + def.building.toLowerCase() + '.';
@@ -489,7 +491,7 @@ function wodMakeConvoy(owner, x, y, sea, cargo, amount, fromKey) {
     });
 }
 function wodConvoyName(cargo, sea, owner) {
-    if(cargo === 'lumber') return 'Lumber convoy ' + wodNextConvoyNumber(owner);
+    if(cargo === 'lumber') return 'Brick convoy ' + wodNextConvoyNumber(owner);
     if(cargo === 'manpower') return 'Recruit convoy ' + wodNextConvoyNumber(owner);
     return generateUnitName('convoy', !!sea, owner);
 }
@@ -502,7 +504,7 @@ function wodNextConvoyNumber(owner) {
 function wodConvoyCargo(unit) { return unit?.convoyCargo || 'money'; }
 function wodConvoyCargoText(unit) {
     const n = unit?.tradeValue || 150, cargo = wodConvoyCargo(unit);
-    if(cargo === 'lumber') return formatFullCount(n) + ' lumber';
+    if(cargo === 'lumber') return formatFullCount(n) + ' bricks';
     if(cargo === 'manpower') return formatFullCount(n) + ' manpower';
     return '$' + formatFullCount(n);
 }
@@ -554,13 +556,13 @@ function wodStepFixedConvoy(unit, dt) {
 
 // ---------- "+N" over a town when a convoy arrives ----------
 const WOD_RESOURCE_POP_SECONDS = 2.4;
-const WOD_RESOURCE_POP_COLORS = { money: '#f7d154', lumber: '#d39a5b', manpower: '#8fd18b' };
+const WOD_RESOURCE_POP_COLORS = { money: '#f7d154', lumber: '#e0805a', manpower: '#8fd18b' };
 function wodAddResourcePop(at, owner, cargo, value) {
     if(!at || !Number.isFinite(at.x)) return;
     const lo = wodLocalPlayerOwner();
     if(owner !== lo && !gameData._spectator?.active) return;
     const pops = gameData._resourcePops || (gameData._resourcePops = []);
-    const text = cargo === 'lumber' ? '+' + formatFullCount(value) + ' lumber' : cargo === 'manpower' ? '+' + formatFullCount(value) + ' MP' : '+$' + formatFullCount(value);
+    const text = cargo === 'lumber' ? '+' + formatFullCount(value) + ' bricks' : cargo === 'manpower' ? '+' + formatFullCount(value) + ' MP' : '+$' + formatFullCount(value);
     // several deliveries to one town at once are stacked, not drawn over each other
     const stack = pops.filter(p => Math.hypot(p.x - at.x, p.y - at.y) < 4 && p.t < .9).length;
     pops.push({ x: at.x, y: at.y, text, color: WOD_RESOURCE_POP_COLORS[cargo] || '#fff', t: 0, stack });
@@ -635,18 +637,18 @@ function wodConvoysOnRoadLine(owner, cargo) {
 }
 function wodBuildLumberBreakdownHtml(owner) {
     const command = wodOwnerCommandLumber(owner);
-    let html = '<div class="wod-hud-tip-title">Lumber</div>' + wodHudTipHead('Every second');
+    let html = '<div class="wod-hud-tip-title">Bricks</div>' + wodHudTipHead('Every second');
     if(command > 0) html += wodHudTipRow('Holding a town', wodFormatLumberRate(command), '', 'Comes in while you hold any town.');
     html += wodHudTipRow('Per second', wodFormatLumberRate(wodHudLumberNetPerSec()), 'wod-hud-tip-row--total');
     html += wodHudTipTradeHtml(owner, 'lumber');
     html += wodHudTipRow('In stock', formatFullCount(wodPlayerLumber(owner)), 'wod-hud-tip-row--total');
-    html += '<div class="wod-hud-tip-note">Every building costs lumber as well as money.</div>';
+    html += '<div class="wod-hud-tip-note">Every building costs bricks as well as money.</div>';
     return html;
 }
 
 // ---------- drawing ----------
-/** Each resource has its own colour on the map, in the key and in the "+N" over a town: gold money, brown lumber, green manpower. */
-const WOD_SITE_COLORS = { ore: '#f2c94c', wood: '#d39a5b', grain: '#8fd18b' };
+/** Each resource has its own colour on the map, in the key and in the "+N" over a town: gold money, brick red bricks, green manpower. */
+const WOD_SITE_COLORS = { ore: '#f2c94c', wood: '#e0805a', grain: '#8fd18b' };
 /** Site art in the map pack in use. kind: a deposit ('ore', 'wood', 'grain') or a building ('mine', 'lumbercamp', 'farmstead'). */
 function wodDrawSiteArt(ctx, kind, x, y, color, scale, era) {
     era = era || wodGetRenderPeriod();
@@ -667,7 +669,7 @@ function wodDrawSiteGround(ctx, site, working) {
     ctx.stroke();
     ctx.restore();
 }
-/** A small round sign by the site: a coin for ore, a log end for timber, an ear of wheat for farmland. It grows as the
+/** A small round sign by the site: a coin for ore, a brick for clay, a heap of salt for salt. It grows as the
  *  map is zoomed out so sites stay easy to spot. */
 function wodDrawSiteBadge(ctx, site) {
     const hr = gameData.hexRadius || 20, z = Math.max(.05, gameData.camera?.zoom || 1);
@@ -681,14 +683,20 @@ function wodDrawSiteBadge(ctx, site) {
     if(site.kind === 'ore') {
         ctx.font = '900 8px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('$', 0, .5);
     } else if(site.kind === 'wood') {
-        ctx.beginPath(); ctx.arc(0, 0, 3.4, 0, Math.PI * 2); ctx.stroke();
-        ctx.beginPath(); ctx.arc(0, 0, 1.6, 0, Math.PI * 2); ctx.stroke();
+        ctx.fillStyle = '#a9472c'; ctx.fillRect(-3.8, -2.1, 7.6, 4.2); ctx.strokeRect(-3.8, -2.1, 7.6, 4.2);
+        ctx.strokeStyle = '#f3c2a6'; ctx.beginPath(); ctx.moveTo(-3.0999999999999996, -1.4000000000000001); ctx.lineTo(3.0999999999999996, -1.4000000000000001); ctx.stroke();
+        ctx.fillStyle = 'rgba(12,16,22,.85)'; for(const hx of [-1.9, 0, 1.9]) { ctx.beginPath(); ctx.arc(hx, 0.42000000000000004, 0.5880000000000001, 0, Math.PI * 2); ctx.fill(); }
     } else {
-        ctx.beginPath(); ctx.moveTo(0, 4); ctx.lineTo(0, -1.5); ctx.stroke();
-        for(const [dx, dy] of [[-1.3, 1.2], [1.3, 1.2], [-1.3, -1.2], [1.3, -1.2]]) { ctx.beginPath(); ctx.ellipse(dx, dy, .9, 1.5, dx * .25, 0, Math.PI * 2); ctx.fill(); }
-        ctx.beginPath(); ctx.ellipse(0, -3.3, .9, 1.5, 0, 0, Math.PI * 2); ctx.fill();
+        wodSaltHeapPath(ctx, 0, 3, 4, 6.4); ctx.fillStyle = '#fbfaf5'; ctx.fill(); ctx.stroke();
     }
     ctx.restore();
+}
+/** A rounded heap of salt standing on y=by (the site and convoy signs). */
+function wodSaltHeapPath(ctx, cx, by, hw, h) {
+    ctx.beginPath(); ctx.moveTo(cx - hw, by);
+    ctx.bezierCurveTo(cx - hw * .7, by - h * .5, cx - hw * .4, by - h, cx, by - h);
+    ctx.bezierCurveTo(cx + hw * .4, by - h, cx + hw * .7, by - h * .5, cx + hw, by);
+    ctx.closePath();
 }
 /** One site: its ring, then the building (where you can see it) or the bare deposit, then its sign.
  *  opts.ghost draws only the building (the falling-down picture when a site is taken). */
@@ -705,7 +713,7 @@ function wodDrawResourceSite(ctx, site, opts = {}) {
     else wodDrawSiteArt(ctx, site.kind, site.x, site.y, null, 1, era);
     wodDrawSiteBadge(ctx, site);
 }
-/** While a mine, lumber camp or farm is being placed: the sites it can go on pulse. */
+/** While a mine, brickworks or salt works is being placed: the sites it can go on pulse. */
 function wodDrawSitePlacementHighlight(ctx) {
     const mode = gameData.buildMode;
     if(!wodIsSiteMode(mode)) return;
@@ -766,7 +774,7 @@ function wodMpApplyResourceSites(list) {
     }
     gameData.resourceSites = next;
 }
-/** The cargo sign over a convoy (ctx at the convoy): a gold coin for money, a log end for lumber, a recruit for manpower. */
+/** The cargo sign over a convoy (ctx at the convoy): a gold coin for money, a brick for bricks, a recruit for manpower. */
 function wodDrawConvoyCargoBadge(ctx, unit, ur) {
     const cargo = wodConvoyCargo(unit), z = Math.max(.05, gameData.camera?.zoom || 1);
     const k = Math.min(2.4, Math.max(1, .75 / z)) * Math.max(.8, (ur || 10) / 12);
@@ -778,8 +786,9 @@ function wodDrawConvoyCargoBadge(ctx, unit, ur) {
     ctx.fillStyle = col; ctx.beginPath(); ctx.arc(0, 0, 4.4, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = ctx.strokeStyle = 'rgba(12,16,22,.88)'; ctx.lineWidth = 1;
     if(cargo === 'lumber') {
-        ctx.beginPath(); ctx.arc(0, 0, 2.7, 0, Math.PI * 2); ctx.stroke();
-        ctx.beginPath(); ctx.arc(0, 0, 1.2, 0, Math.PI * 2); ctx.stroke();
+        ctx.fillStyle = '#a9472c'; ctx.fillRect(-3, -1.7, 6, 3.4); ctx.strokeRect(-3, -1.7, 6, 3.4);
+        ctx.strokeStyle = '#f3c2a6'; ctx.beginPath(); ctx.moveTo(-2.3, -1); ctx.lineTo(2.3, -1); ctx.stroke();
+        ctx.fillStyle = 'rgba(12,16,22,.85)'; for(const hx of [-1.5, 0, 1.5]) { ctx.beginPath(); ctx.arc(hx, 0.34, 0.47600000000000003, 0, Math.PI * 2); ctx.fill(); }
     } else if(cargo === 'manpower') {
         ctx.beginPath(); ctx.arc(0, -1.5, 1.35, 0, Math.PI * 2); ctx.fill();
         ctx.beginPath(); ctx.moveTo(-2.4, 2.9); ctx.quadraticCurveTo(0, -1.1, 2.4, 2.9); ctx.closePath(); ctx.fill();
@@ -796,9 +805,9 @@ function wodOwnerSiteCount(owner, mode) {
 }
 
 // ---------- map key ----------
-const WOD_SITE_KEY_TEXT = { ore: 'Ore deposit: build a mine for money', wood: 'Timber: build a lumber camp for lumber', grain: 'Farmland: build a farm for manpower' };
+const WOD_SITE_KEY_TEXT = { ore: 'Ore deposit: build a mine for money', wood: 'Clay deposit: build a brickworks for bricks', grain: 'Salt deposit: build a salt works for manpower' };
 const _wodSiteKeySwatches = new Map();
-/** The site's sign (coin, log end, ear of wheat) for the map key: the same sign that stands by every site on the map. */
+/** The site's sign (coin, brick, heap of salt) for the map key: the same sign that stands by every site on the map. */
 function wodSiteKeySwatchUrl(kind) {
     const key = kind;
     if(_wodSiteKeySwatches.has(key)) return _wodSiteKeySwatches.get(key);

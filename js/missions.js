@@ -678,7 +678,7 @@ function wodMissionTriggerMet(evt, rt) {
     if(t.type === 'convoys_captured') return wodMissionConvoysTaken(wodLocalPlayerOwner()) - (rt.convoysBaseline | 0) >= (parseInt(t.count, 10) || 1);
     return false;
 }
-/** Mines, lumber camps and farms of this side that are built and working. */
+/** Mines, brickworks and salt works of this side that are built and working. */
 function wodMissionSitesWorking(owner) {
     return (gameData.resourceSites || []).filter(s => s.built === owner && wodSiteActive(s)).length;
 }

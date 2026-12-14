@@ -36,15 +36,16 @@ function loadToolkit() {
   return {
     MapBuilder: sandbox.__WOD_MapBuilder || sandbox.globalThis.__WOD_MapBuilder,
     ev: sandbox.__WOD_ev || sandbox.globalThis.__WOD_ev,
+    checkBridgeEnds: sandbox.module.exports.checkBridgeEnds,
   };
 }
 
-const { MapBuilder, ev } = loadToolkit();
+const { MapBuilder, ev, checkBridgeEnds } = loadToolkit();
 const {polishStoreMission}=require('./store-mission-design');
 const {buildHistoricalCampaigns}=require('./historical-campaigns');
 const {buildEraBattles}=require('./era-battles');
 const {buildModernBattles}=require('./modern-battles');
-if (!MapBuilder || !ev) throw new Error('Could not load MapBuilder/ev from generate-missions.js');
+if (!MapBuilder || !ev || !checkBridgeEnds) throw new Error('Could not load MapBuilder/ev/checkBridgeEnds from generate-missions.js');
 
 function validateMission(m) {
   const data = m.data;
@@ -52,6 +53,9 @@ function validateMission(m) {
     throw new Error(m.file + ': missing mission events');
   }
   const byKey = new Map(data.hexList.map(h=>[h.q+','+h.r,h]));
+  // (a bridge that stops short of a bank carries troops but no supply: generate-missions.js checkBridgeEnds)
+  const shortBridges = checkBridgeEnds(data);
+  if (shortBridges.length) throw Error(m.file + ': bridge stops short of the bank, so it carries no supply: ' + shortBridges.join(', '));
   if(!['modern','ancient','medieval','napoleonic'].includes(data.gamePeriod))throw Error(m.file+': missing era');
   if(data.cities.length<2||data.cities.some(c=>c.hasFactory||c.hasHarbor||c.hasFarm))throw Error(m.file+': invalid starting towns');
   for(const a of data.cities)for(const b of data.cities)if(a!==b&&Math.max(Math.abs(a.q-b.q),Math.abs(a.r-b.r))<8)throw Error(m.file+': overlapping towns');

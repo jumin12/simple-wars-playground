@@ -279,9 +279,10 @@
   m.ext('y',[[-8,3.4],[6,3.4],[8.5,5],[6.6,6.8],[-8,6.8]],-3.7,3.7,col,{side:mix(col,K.black,.08)});
   m.cyl(-.8,0,6.8,3.9,3.2,2.4,8,col,{top:mix(team,K.white,.1)});m.tube('x',2.2,15,0,8,.55,.5,6,'#3a3e34');
  }
- // What a convoy from a lumber camp or a farm carries: logs, or recruits riding on the bed. (Money convoys keep their goods.)
+ // What a convoy from a brickworks or a salt works carries: stacked bricks, or recruits riding on the bed. (Money convoys keep their goods.)
+ const SITE_BRICK='#a9472c',SITE_BRICK_TOP='#c0603f';
  const cartLoad=(m,x,y,z,len,wid,cargo,team)=>{
-  if(cargo==='lumber'){for(const [dy,dz] of [[-wid*.24,0],[wid*.24,0],[0,1.5]])m.tube('x',x-len/2,x+len/2,y+dy,z+.9+dz,.85,.85,7,K.wood,{cap:'#d9b07a'});return true;}
+  if(cargo==='lumber'){for(const [dx,dz,k] of [[-len*.24,0,1],[len*.24,0,1],[0,1.2,.8]])m.box(x+dx,y,z+.2+dz,len*.42*k,wid*.7,1.2,SITE_BRICK,{top:SITE_BRICK_TOP});return true;}
   if(cargo==='manpower'){const n=len>8?3:2;for(let i=0;i<n;i++)for(const d of [-1,1])figure(m,x-len/2+len*(i+.5)/n,y+d*wid*.22,z,{coat:mix(team,K.white,.3),legs:'#5b5346',team,s:.62});return true;}
   return false;
  };
@@ -364,15 +365,25 @@
  };
  // Resource sites (js/resources.js): the deposit is the same in every era, the building on it changes with the era.
  const SITE_ROCK='#8d8778',SITE_ORE='#d9b24a',SITE_LEAF='#4f7a3a',SITE_LOGEND='#d9b07a';
+ // (clay, fired and sun-dried bricks, salt and brine for the brickworks and the salt works, since 2026-12-14)
+ const SITE_CLAY='#b8673f',SITE_CLAY2='#9f5636',SITE_MUD='#c99a6a',SITE_SALT='#f3f0e8',SITE_BRINE='#a9cdd3';
  const crop=(m,x,y,w,d,c,rows=4)=>{m.box(x,y,0,w,d,1.2,c,{layer:0});for(let i=0;i<rows;i++)m.box(x,y-d/2+d*(i+.5)/rows,1.2,w*.92,.35,.45,mix(c,'#6c7a3a',.35),{layer:0});};
  const pine=(m,x,y,h=9,r=3)=>{m.cyl(x,y,0,.5,.4,h*.3,5,K.dwood);m.cyl(x,y,h*.25,r,0,h*.75,8,SITE_LEAF);};
  const nuggets=(m,pts)=>{for(const [x,y,z,r] of pts)m.ball(x,y,z,r,SITE_ORE,{n:6,ez:.7,jit:.3,seed:x*7+y});};
+ /** A stack of bricks with its courses marked. */
+ const brickStack=(m,x,y,z,w,d,h,c=SITE_BRICK)=>{m.box(x,y,z,w,d,h,c,{top:mix(c,K.white,.16)});for(let k=1;k*1.1<h-.2;k++)m.box(x,y,z+k*1.1,w+.1,d+.1,.12,mix(c,K.black,.3));};
+ const saltHeap=(m,x,y,z,r,h)=>m.cyl(x,y,z,r,0,h,12,SITE_SALT);
+ /** A shallow pan of brine in a low rim. */
+ const brinePan=(m,x,y,z,w,d)=>{m.box(x,y,z,w,d,.55,'#b9b09e');m.box(x,y,z+.1,w-1,d-1,.55,SITE_BRINE,{top:'#c4dfe3'});};
  const logPile=(m,x,y,len,n=3)=>{for(let k=0;k<n;k++)for(let i=0;i<n-k;i++)m.tube('x',x-len/2,x+len/2,y-(n-k-1)*1.05+i*2.1,1.4+1+k*1.8,1,1,7,K.wood,{cap:SITE_LOGEND});};
  Object.assign(STRUCT,{
   ore(m){m.ball(-2,0,0,5.5,SITE_ROCK,{n:8,ez:.8,jit:.35,seed:11});m.ball(5,3,0,3.2,'#9a958a',{n:7,ez:.75,jit:.3,seed:12});m.ball(-7.5,4,0,2.6,'#a09a8c',{n:7,ez:.7,jit:.3,seed:13});
    nuggets(m,[[-3,3.5,3,1.1],[1,-1,5,1],[5.5,4.5,2.6,.9],[-7,5,1.8,.8]]);},
-  wood(m){pine(m,-6,-2,11,3.4);pine(m,1,-4,13,3.8);pine(m,6.5,1,10,3.2);m.cyl(-1,5,0,1.3,1.2,1.2,8,K.wood,{top:SITE_LOGEND});m.tube('x',2,7,6,.9,.8,.8,7,K.wood,{cap:SITE_LOGEND});},
-  grain(m){crop(m,0,0,18,13,'#d9c06a',5);for(const [x,y] of [[-5,-2],[0,1],[5,-1]])m.cyl(x,y,1.2,1.1,0,2.4,6,'#c9a94e');},
+  // A clay deposit: a reddish bank with a pit full of water, and a spade stuck in it.
+  wood(m){m.ball(-3,-1,0,6.2,SITE_CLAY,{n:9,ez:.5,jit:.3,seed:21});m.ball(5.5,2.5,0,3.6,SITE_CLAY2,{n:8,ez:.45,jit:.3,seed:22});m.ball(-8.5,4,0,2.2,SITE_CLAY2,{n:7,ez:.5,jit:.3,seed:23});
+   m.decal(oval(4.5,-4.5,3.6,2.2,10),.04,[83,140,168]);m.box(-6.5,5.5,1.2,.45,.45,5,K.wood);m.box(-6.5,5.5,0,1.6,.3,1.5,'#5d6468');},
+  // A salt deposit: a pale crust of salt on dried brine, with white heaps.
+  grain(m){m.box(0,0,0,19,14,.35,'#c9dfe2',{layer:0});m.box(0,0,.35,16,11,.06,'#e9f0ef',{layer:0});saltHeap(m,-5,-2,.4,3.2,3.6);saltHeap(m,2,2.2,.4,3.8,4.6);saltHeap(m,6.8,-3,.4,2.2,2.6);},
   mine(m,era,team){
    if(era==='ancient'){plinth(m,24,18,'#8f8a72','#a09a80');m.ball(-1,-1,1.4,7.5,SITE_ROCK,{n:9,ez:.8,jit:.25,seed:3});m.box(-1,6,1.4,5,1.4,5,'#2b2723');
     for(const x of [-3.8,1.8])m.box(x,6.6,1.4,.9,.9,5.6,K.wood);m.box(-1,6.6,7,6.6,.9,.9,K.wood);nuggets(m,[[7,5,1.4,1.6],[8.5,3,1.4,1.2],[-8,5,1.4,1.1]]);flag(m,-6,-5,5,team,7,4);return;}
@@ -384,22 +395,29 @@
    plinth(m,24,18,'#8f918c','#a2a49e');m.box(-2.6,0,1.4,.9,.9,13,'#5d6468',{sx:1.8});m.box(2.6,0,1.4,.9,.9,13,'#5d6468',{sx:-1.8});for(const z of [5,9.5])m.box(0,0,z,4.4-(z-5)*.4,.5,.5,'#5d6468');
    m.tube('y',-.3,.3,0,15,2.4,2.4,10,'#5d6468',{cap:'#7d8d96'});m.box(-8,2,1.4,6,6,5,'#b9bcb8',{top:'#8d9496'});m.box(7.5,3,1.4,5,5,4,'#6f6f6a');nuggets(m,[[7.5,3,5.4,1.6]]);flag(m,-8,2,6.4,team,5,4);
   },
+  // A brickworks: sun-dried mud bricks (ancient), a smoking clamp of stacked bricks (medieval), a bottle kiln
+  // (napoleonic), a works hall with a tall chimney and pallets of bricks (modern).
   lumbercamp(m,era,team){
-   if(era==='ancient'){plinth(m,24,18,'#7d8a52','#8c9a5c');house(m,-6,-2,6,5,4.2,'#c9b48a',K.thatch,true,.6);pine(m,8,-5,12,3.4);logPile(m,3,4,9);m.cyl(-4,5,1.4,1,1,1.2,7,K.wood,{top:SITE_LOGEND});flag(m,-6,-2,6.5,team,5,3.5);return;}
-   if(era==='medieval'){plinth(m,24,18,'#7d8a52','#8c9a5c');house(m,-6,-2,7,5,4.6,'#e8dcbc',K.thatch,true,.75);for(const x of [1,8])for(const y of [3,5.6])m.box(x,y,1.4,.4,.4,3.4,K.dwood);
-    m.tube('x',-.5,10,4.3,5.6,1.2,1.1,8,K.wood,{cap:SITE_LOGEND});m.box(7,-4,1.4,6,3,1.4,'#c9a06a',{top:'#d9b07a'});flag(m,-10,-5,1.4,team,7,4);return;}
-   if(era==='napoleonic'){plinth(m,24,18,'#7d8a52','#8c9a5c');m.decal(oval(1,7.5,10,1.8,10),1.45,[83,140,168]);house(m,-4,-1,10,7,5.5,'#9a774f','#6b6f74',true,.45);wheel(m,2.4,3.6,0,3.6,K.wood,1,10);
-    for(let k=0;k<3;k++)m.box(8,3,1.4+k*1.1,6-k,4,1.1,'#d9b07a',{top:'#e2c08f'});flag(m,-9,-4,1.4,team,8,4);return;}
-   plinth(m,24,18,'#8f918c','#a2a49e');m.box(-5,-1,1.4,11,8,6,'#9aa4a6',{top:'#7d8a8c'});m.box(-5,3.1,1.4,4,.2,4.4,'#3a3e40');logPile(m,4.5,4,8);
-   m.box(9,-4,1.4,.8,.8,13,'#d0a23a');m.box(6,-4,14,7,.6,.6,'#d0a23a');m.box(3.2,-4,10.5,.2,.2,3.5,'#3a3a38');flag(m,-9,-4,7.4,team,5,4);
+   if(era==='ancient'){plinth(m,24,18,'#b9a77f','#c9b78e');house(m,-6,-2,7,5,4,SITE_MUD,'#b08a5c',true,.2);for(const y of [3,5.6])for(let x=-1.5;x<=9;x+=2.6)m.box(x,y,1.4,1.9,1,.5,SITE_MUD,{top:'#d8ad80'});
+    brickStack(m,8,-4,1.4,5,3.4,2.4,'#b5764a');m.ball(-8.5,5,1.4,2.3,SITE_CLAY,{n:7,ez:.5,jit:.3,seed:24});flag(m,-6,-2,5,team,5,3.5);return;}
+   if(era==='medieval'){plinth(m,24,18,'#7d8a52','#8c9a5c');house(m,-7,-2,7,5,4.6,'#e8dcbc',K.thatch,true,.75);brickStack(m,4,1,1.4,9,7,4);m.box(4,1,5.3,8,6,.5,'#3a3a38');
+    for(const [x,y,z,r] of [[3,0,7.4,1.5],[5,1.5,9,1.2],[6.5,0,10.6,.9]])m.ball(x,y,z,r,'#c6ccc9',{n:6,ez:1,jit:.2,seed:x*5});brickStack(m,9.5,-5.5,1.4,3.6,2.6,2.2);flag(m,-11,-5,1.4,team,7,4);return;}
+   if(era==='napoleonic'){plinth(m,24,18,'#7d8a52','#8c9a5c');m.cyl(3,-1,1.4,4.6,3.2,6,14,SITE_BRICK);m.cyl(3,-1,7.4,3.2,1.5,4,12,SITE_BRICK);m.cyl(3,-1,11.4,1.5,1.5,1.6,10,SITE_BRICK,{top:'#3a3a38'});
+    m.box(3,3.3,1.4,1.8,.5,2.2,'#2b2723');house(m,-7.5,-2,6,6,4,'#9a774f','#6b6f74',true,.45);brickStack(m,9.5,4.5,1.4,4,3,2.2);brickStack(m,10,-5,1.4,3,2.6,1.6);flag(m,-11,-5.5,1.4,team,8,4);return;}
+   plinth(m,24,18,'#8f918c','#a2a49e');m.box(-5,-1,1.4,11,8,6,'#b9a89a',{top:'#8d8f8c'});m.box(-5,3.1,1.4,4,.2,4.4,'#3a3e40');m.cyl(3.5,-5,1.4,1.4,1.05,16,10,SITE_BRICK,{top:'#3a3a38'});
+    for(const [x,y] of [[6.5,4],[10.5,4],[8.5,-.5]]){m.box(x,y,1.4,3.4,3,.45,K.wood);brickStack(m,x,y,1.85,3,2.6,2.2);}flag(m,-9,-4,7.4,team,5,4);
   },
+  // A salt works: brine pans drying in the sun (ancient), a boiling house (medieval), a stone boiling house with
+  // its chimney (napoleonic), a conveyor heaping salt by an evaporation pond (modern). Heaps of white salt at each.
   farmstead(m,era,team){
-   if(era==='ancient'){crop(m,4,0,14,14,'#d9c06a');house(m,-7,-1,8,6,3.6,'#efe4cc',K.terra,true,.32);m.cyl(-8.5,5,1,.9,.3,2.6,6,'#c07a4e');flag(m,-11,-4,0,team,8,4);return;}
-   if(era==='medieval'){crop(m,5,0,13,14,'#cdb55c');house(m,-6,-1,9,6,4,'#e8dcbc',K.thatch,true,.8);for(const [x,y] of [[2,-4],[6,-4],[10,-4],[4,1],[8,1]])m.cyl(x,y,1.2,1,0,2.4,6,'#d4b462');flag(m,-10,-4,0,team,8,4);return;}
-   if(era==='napoleonic'){crop(m,5,1,13,13,'#c9b25a');house(m,-7,0,8,7,6,'#d6c9ad',K.slate,true,.55);for(let x=-1.2;x<=11.5;x+=3.2)m.box(x,-5.8,1.2,.4,.4,1.8,K.dwood);m.box(5.2,-5.8,2.4,13,.3,.3,K.dwood);
-    m.box(-7,6.5,0,3.4,2,1.6,K.wood);for(const x of [-8.2,-5.8])wheel(m,x,7.6,0,1,K.dwood,.3,8);flag(m,-11,-3,0,team,9,4);return;}
-   crop(m,5,0,13,14,'#c2b356');house(m,-7,-3,8,6,5,'#e6e2da','#6b6f74',true,.5);for(const [x,y] of [[-9,5],[-5,5]]){m.cyl(x,y,0,1.8,1.8,5,10,'#c9ccc8');m.cyl(x,y,5,1.9,0,1.6,10,'#aab0b0');}
-   const tc=mix(team,K.white,.05);m.box(6,2,1.2,4,2.6,2.4,tc,{top:mix(tc,K.black,.15)});m.box(4.6,2,3.6,1.6,2.2,1.6,'#8fb3c0');wheel(m,4.6,3.5,1.2,1.4,'#2b2d29',.7,8);wheel(m,4.6,.5,1.2,1.4,'#2b2d29',.7,8);wheel(m,7.6,3.4,1.2,.9,'#2b2d29',.5,8);wheel(m,7.6,.6,1.2,.9,'#2b2d29',.5,8);flag(m,-11,-6,0,team,8,4);
+   if(era==='ancient'){plinth(m,24,18,'#cdb994','#dccaa5');brinePan(m,3.5,-3,1.4,7,5);brinePan(m,3.5,3,1.4,7,5);saltHeap(m,10,-3,1.4,2.3,2.8);saltHeap(m,10,3,1.4,2,2.3);
+    house(m,-7,-1,7,6,3.6,'#efe4cc',K.terra,true,.32);flag(m,-11,-4,1.4,team,8,4);return;}
+   if(era==='medieval'){plinth(m,24,18,'#7d8a52','#8c9a5c');house(m,-6,-1,9,6,4,'#e8dcbc',K.thatch,true,.8);m.box(-3,1,1.4,1.2,1.2,8.6,'#8a8070',{top:'#3a3a38'});
+    brinePan(m,5.5,-3.5,1.4,7,4.5);saltHeap(m,4.5,4,1.4,2.6,3);saltHeap(m,9.5,3.5,1.4,2,2.4);flag(m,-10,-4,1.4,team,8,4);return;}
+   if(era==='napoleonic'){plinth(m,24,18,'#b8ab8f','#c7bb9f');house(m,-7,0,8,7,6,'#d6c9ad',K.slate,true,.55);m.box(-2.6,-2.6,1.4,1.4,1.4,10.5,'#9a8f78',{top:'#3a3a38'});
+    brinePan(m,5.5,-3.8,1.4,8,4.4);brinePan(m,5.5,1.4,1.4,8,4.4);saltHeap(m,7,6,1.4,2.2,2.6);saltHeap(m,10.5,5.6,1.4,1.8,2.1);flag(m,-11,-3,1.4,team,9,4);return;}
+   plinth(m,24,18,'#8f918c','#a2a49e');m.box(-8,-3.5,1.4,7,6,4.4,'#e6e2da',{top:'#9aa0a0'});brinePan(m,-6.5,5,1.4,8,4);saltHeap(m,5.5,1,1.4,6.2,7);
+    for(let i=0;i<6;i++)m.box(-4+i*1.5,-4.2,2.6+i*1.05,1.6,1,.35,'#5d6468');for(const [x,h] of [[-2.5,2.6],[1.5,6.4]])m.box(x,-4.2,1.4,.35,.35,h,'#5d6468');flag(m,-11.5,-6.5,1.4,team,8,4);
   }
  });
  function structure(ctx,kind,x,y,color,scale=1,era='modern'){

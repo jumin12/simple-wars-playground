@@ -5,10 +5,12 @@
 // names on the Credits screen (the Supporter Pack lets a player put one there), and taking one out. Play stats: how many
 // play, how new players get on, what they play and how matches end (from games that share anonymous usage stats).
 // Daily quests: the last eight days' leaderboards, who won each day's gold and whether it reached them.
+// Feedback: what players wrote in the box their game shows when they quit it (server/feedback.js), to copy and delete.
+// The panel's text can be selected and copied (css/admin.css), unlike the rest of the game.
 // Part of the game script; loaded by index.html in a fixed order (see the list there).
 
 const WOD_ADMIN_PAGE = 100;
-const WodAdmin = { view: 'clans', query: { players: '', clans: '' }, more: { players: WOD_ADMIN_PAGE, clans: WOD_ADMIN_PAGE }, total: { players: 0, clans: 0 }, playerSort: 'recent', quests: null, questAll: {}, players: null, clans: null, clan: null, log: null, shop: null, shopKind: 'all', shopSort: 'bought', credits: null, stats: null, status: '', statusKind: '', renaming: null };
+const WodAdmin = { view: 'clans', query: { players: '', clans: '' }, more: { players: WOD_ADMIN_PAGE, clans: WOD_ADMIN_PAGE }, total: { players: 0, clans: 0 }, playerSort: 'recent', quests: null, questAll: {}, players: null, clans: null, clan: null, log: null, shop: null, shopKind: 'all', shopSort: 'bought', credits: null, stats: null, feedback: null, feedbackLimit: 200, status: '', statusKind: '', renaming: null };
 function wodAdminEsc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
 function wodAdminIs() { return typeof WodMultiplayer !== 'undefined' && !!WodMultiplayer.api && !!WodMultiplayer.api.admin && !!WodMultiplayer.api.registered; }
 function wodAdminSend(msg) {
@@ -45,6 +47,7 @@ function wodAdminRefresh() {
     } else if(A.view === 'shop') { wodAdminSend({ t: 'admin_shop' }); if(typeof wodLoadShopMapCatalog === 'function') void wodLoadShopMapCatalog().then(() => { if(A.view === 'shop') wodAdminRender(); }); }
     else if(A.view === 'credits') wodAdminSend({ t: 'admin_credits' });
     else if(A.view === 'stats') wodAdminSend({ t: 'admin_play_stats' });
+    else if(A.view === 'feedback') wodAdminSend({ t: 'admin_feedback', limit: A.feedbackLimit });
     else wodAdminSend({ t: 'admin_log' });
 }
 function wodAdminSetStatus(msg, kind) { WodAdmin.status = msg || ''; WodAdmin.statusKind = kind || ''; }
@@ -59,6 +62,7 @@ function wodAdminOnMessage(m) {
         case 'admin_shop': A.shop = m; break;
         case 'admin_credits': A.credits = m.entries || []; break;
         case 'admin_play_stats': A.stats = m; break;
+        case 'admin_feedback': A.feedback = m; break;
         case 'admin_done':
             wodAdminSetStatus(m.msg, 'ok');
             A.renaming = null;
@@ -285,6 +289,23 @@ function wodAdminMissionName(id) {
     const m = typeof wodShopMissionStages === 'function' ? wodShopMissionStages().find(x => x.id === id) : null;
     return m ? (m.packName && m.packName !== m.name ? m.packName + ': ' : '') + (m.name || id) : id;
 }
+/** Where players left the tutorial (last 30 days): each step in the tutorial's order, how they left it, and the share
+ *  of those who started it. */
+function wodAdminTutorialLeftHtml(r) {
+    const left = r.tutorialLeft || {}, ids = Object.keys(left), num = wodAdminNum;
+    if(!ids.length) return '';
+    let steps = [];
+    try { steps = typeof wodTutorialSteps === 'function' ? wodTutorialSteps() : []; } catch(_) {}
+    const order = steps.map(x => x.id), title = id => { const st = steps.find(x => x.id === id); return st ? (order.indexOf(id) + 1) + '. ' + st.title : id; };
+    ids.sort((a, b) => (order.indexOf(a) < 0 ? 99 : order.indexOf(a)) - (order.indexOf(b) < 0 ? 99 : order.indexOf(b)) || a.localeCompare(b));
+    const total = id => ['skip', 'menu', 'closed', 'lost'].reduce((n, k) => n + (left[id][k] | 0), 0);
+    const started = (r.days || []).reduce((n, d) => n + (d.tutorialStart | 0), 0), all = ids.reduce((n, id) => n + total(id), 0);
+    return '<h4 class="adm-sub-h">Where players leave the tutorial (last 30 days)</h4><p class="adm-row-meta">' + num(started) + ' tutorials started, ' + num(all) +
+        ' left unfinished. Counted from 18.0 on. Quit to menu means left from the Esc menu; a game closed mid-tutorial is counted as it closes, or at its next start.</p>' +
+        '<table class="adm-table"><thead><tr><th>Step</th><th>Skip tutorial</th><th>Quit to menu</th><th>Closed the game</th><th>Lost</th><th>Left here</th><th>Of those who started</th></tr></thead><tbody>' +
+        ids.map(id => { const v = left[id]; return '<tr><td>' + wodAdminEsc(title(id)) + '</td><td>' + num(v.skip) + '</td><td>' + num(v.menu) + '</td><td>' + num(v.closed) + '</td><td>' + num(v.lost) +
+            '</td><td><strong>' + num(total(id)) + '</strong></td><td>' + wodAdminPct(total(id), started) + '</td></tr>'; }).join('') + '</tbody></table>';
+}
 function wodAdminStatsHtml() {
     const r = WodAdmin.stats;
     if(!r) return '<p class="adm-empty">Loading…</p>';
@@ -319,6 +340,7 @@ function wodAdminStatsHtml() {
     const quitAt = w.quitAt || {}, quits = (r.quitBuckets || []).reduce((a, b) => a + (quitAt[b] | 0), 0);
     if(quits) html += '<h4 class="adm-sub-h">When players quit a match (last 7 days)</h4><table class="adm-table adm-table--narrow"><thead><tr><th>Minutes played</th><th>Quits</th><th>Share</th></tr></thead><tbody>' +
         r.quitBuckets.map(b => '<tr><td>' + wodAdminEsc(b.replace('-', '–')) + '</td><td>' + num(quitAt[b]) + '</td><td>' + wodAdminPct(quitAt[b], quits) + '</td></tr>').join('') + '</tbody></table>';
+    html += wodAdminTutorialLeftHtml(r);
     const missions = r.missions || [];
     if(missions.length) html += '<h4 class="adm-sub-h">Missions (last 30 days)</h4><table class="adm-table"><thead><tr><th>Mission</th><th>Started</th><th>Won</th><th>Lost</th><th>Quit</th><th>Win rate</th></tr></thead><tbody>' +
         missions.map(m => '<tr><td>' + wodAdminEsc(wodAdminMissionName(m.id)) + '</td><td><strong>' + num(m.started) + '</strong></td><td>' + num(m.win) + '</td><td>' + num(m.loss) + '</td><td>' + num(m.quit) + '</td><td>' + wodAdminPct(m.win, m.win + m.loss + m.quit) + '</td></tr>').join('') + '</tbody></table>';
@@ -341,18 +363,66 @@ function wodAdminCreditsHtml() {
         '<div class="adm-row-meta">in the credits since ' + wodAdminDate(e.at) + '</div>' +
         '<div class="adm-row-actions"><button type="button" class="wod-editor-btn clan-danger" data-adm-credit-remove="' + wodAdminEsc(e.playerId) + '" data-adm-name="' + wodAdminEsc(e.name) + '">Take out of the credits</button></div></li>').join('') + '</ul>';
 }
+// ---------------------------------------------------------------- the Feedback view
+// What players wrote in the box their game shows when they quit it (server/feedback.js), newest first. The text is the
+// player's own: shown as plain text with its line breaks, never as markup, and never translated (data-no-i18n).
+const WOD_ADMIN_FEEDBACK_PAGE = 200;
+function wodAdminFeedbackWhen(at) { return at ? new Date(at).toLocaleString(undefined, { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : ''; }
+function wodAdminFeedbackWho(e) { return e.playerId ? (e.name || '(no name)') + ' (' + e.playerId + ')' : 'anonymous'; }
+// (the game's version and build, where it ran, its language and how long it had been open)
+function wodAdminFeedbackFacts(e) {
+    const l = e.lang && typeof WOD_LANGS !== 'undefined' ? WOD_LANGS.find(x => x[0] === e.lang) : null, built = Date.parse(e.build || '');
+    return [e.version ? 'version ' + e.version : '', Number.isFinite(built) ? 'build ' + new Date(built).toISOString().slice(0, 16).replace('T', ' ') : '',
+        e.platform === 'steam' ? 'Steam' : e.platform === 'browser' ? 'browser' : 'unknown platform', l ? l[1] + ' (' + e.lang + ')' : e.lang || '',
+        (e.minutes >= 1 ? wodAdminHours(e.minutes * 60000) : 'under a minute') + ' in the game'].filter(Boolean);
+}
+/** One message as plain text (Copy, Copy all): its date and player, the facts, then the text. */
+function wodAdminFeedbackPlain(e) { return wodAdminFeedbackWhen(e.at) + ' · ' + wodAdminFeedbackWho(e) + '\n' + wodAdminFeedbackFacts(e).join(' · ') + '\n\n' + e.text; }
+function wodAdminFeedbackHtml() {
+    const r = WodAdmin.feedback;
+    if(!r) return '<p class="adm-empty">Loading…</p>';
+    const list = r.entries || [], total = Math.max(list.length, r.total | 0), n = v => v.toLocaleString('en-US'), some = list.length < total;
+    const head = '<p class="adm-row-meta">What players wrote in the box their game shows when they quit it, newest first. A signed-in game sends the player\'s name; the relay keeps the newest 2,000.</p>';
+    if(!list.length) return head + '<p class="adm-empty">No feedback yet.</p>';
+    return head + '<div class="adm-fb-bar"><p class="adm-count">' + (some ? 'Showing ' + n(list.length) + ' of ' + n(total) + ' messages' : n(total) + (total === 1 ? ' message' : ' messages')) + '</p>' +
+        '<div class="adm-row-actions"><button type="button" class="wod-editor-btn" data-adm-fb-copy-all>' + (some ? 'Copy the ' + n(list.length) + ' shown' : 'Copy all') + '</button>' +
+        '<button type="button" class="wod-editor-btn clan-danger" data-adm-fb-clear>Clear all</button></div></div>' +
+        '<ul class="adm-list adm-fb">' + list.map(e => '<li class="adm-row" data-adm-fb-id="' + wodAdminEsc(e.id) + '">' +
+            '<div class="adm-row-main">' + (e.playerId ? '<span class="adm-name" data-no-i18n>' + wodAdminEsc(e.name || '(no name)') + '</span><button type="button" class="adm-id" data-adm-copy="' + wodAdminEsc(e.playerId) + '" title="Copy the player ID">' + wodAdminEsc(e.playerId) + '</button>'
+                : '<span class="adm-name adm-fb-anon">anonymous</span>') + '<span class="adm-row-meta">' + wodAdminEsc(wodAdminFeedbackWhen(e.at)) + '</span></div>' +
+            '<div class="adm-row-meta">' + wodAdminEsc(wodAdminFeedbackFacts(e).join(' · ')) + '</div>' +
+            '<p class="adm-fb-text" data-no-i18n>' + wodAdminEsc(e.text) + '</p>' +
+            '<div class="adm-row-actions"><button type="button" class="wod-editor-btn" data-adm-fb-copy="' + wodAdminEsc(e.id) + '">Copy</button>' +
+            '<button type="button" class="wod-editor-btn clan-danger" data-adm-fb-delete="' + wodAdminEsc(e.id) + '">Delete</button></div></li>').join('') + '</ul>' +
+        (some ? '<button type="button" class="wod-editor-btn adm-more" data-adm-fb-more>Show ' + n(Math.min(total - list.length, WOD_ADMIN_FEEDBACK_PAGE)) + ' more</button>' : '');
+}
+/** Puts text on the clipboard: the clipboard API, else a hidden text box and the copy command (a page or a browser that
+ *  does not allow the API). False when neither worked. */
+async function wodAdminCopyText(text) {
+    try { if(navigator.clipboard && typeof navigator.clipboard.writeText === 'function') { await navigator.clipboard.writeText(text); return true; } } catch(_) {}
+    let ok = false;
+    const box = document.createElement('textarea');
+    box.value = text;
+    box.setAttribute('readonly', '');
+    box.setAttribute('aria-hidden', 'true');
+    box.style.cssText = 'position:fixed;left:-9999px;top:0;width:2px;height:2px;opacity:0;';
+    document.body.appendChild(box);
+    try { box.focus({ preventScroll: true }); box.select(); box.setSelectionRange(0, text.length); ok = document.execCommand('copy'); } catch(_) {}
+    box.remove();
+    return ok;
+}
 
 function wodAdminRender() {
     const pane = document.getElementById('mpPaneAdmin');
     if(!pane) return;
     if(!wodAdminIs()) { pane.innerHTML = ''; return; }
-    const A = WodAdmin, views = [['clans', 'Clans'], ['players', 'Players'], ['quests', 'Daily quests'], ['stats', 'Play stats'], ['shop', 'Shop'], ['credits', 'Credits'], ['log', 'Log']];
+    const A = WodAdmin, views = [['clans', 'Clans'], ['players', 'Players'], ['quests', 'Daily quests'], ['stats', 'Play stats'], ['feedback', 'Feedback'], ['shop', 'Shop'], ['credits', 'Credits'], ['log', 'Log']];
     let html = '<div class="adm"><header class="adm-head"><h3 class="adm-title">Admin</h3><p class="adm-lead">Only admins see this tab. Changes apply at once, players and clan members are told, and every change is logged.</p></header>' +
         '<div class="adm-views" role="tablist" aria-label="Admin sections">' + views.map(([id, label]) => '<button type="button" class="adm-view' + (A.view === id ? ' active' : '') + '" role="tab" aria-selected="' + (A.view === id) + '" data-adm-view="' + id + '">' + label + '</button>').join('') + '</div>';
     if(A.status) html += '<p class="adm-status adm-status--' + A.statusKind + '" role="status">' + wodAdminEsc(A.status) + '</p>';
     if(A.view === 'players' || A.view === 'clans') html += '<form class="adm-search" data-adm-search><input type="search" class="adm-input" maxlength="40" value="' + wodAdminEsc(A.query[A.view]) + '" placeholder="' +
         (A.view === 'players' ? 'Name or player ID (empty: everyone)' : 'Clan name or ID (empty: every clan)') + '" aria-label="Search"><button type="submit" class="wod-editor-btn">Search</button></form>';
-    html += A.view === 'players' ? wodAdminPlayersHtml() : A.view === 'clans' ? wodAdminClansHtml() : A.view === 'shop' ? wodAdminShopHtml() : A.view === 'stats' ? wodAdminStatsHtml() : A.view === 'quests' ? wodAdminQuestsHtml() : A.view === 'credits' ? wodAdminCreditsHtml() : wodAdminLogHtml();
+    html += A.view === 'players' ? wodAdminPlayersHtml() : A.view === 'clans' ? wodAdminClansHtml() : A.view === 'shop' ? wodAdminShopHtml() : A.view === 'stats' ? wodAdminStatsHtml() : A.view === 'feedback' ? wodAdminFeedbackHtml() : A.view === 'quests' ? wodAdminQuestsHtml() : A.view === 'credits' ? wodAdminCreditsHtml() : wodAdminLogHtml();
     pane.innerHTML = html + '</div>';
     const rename = pane.querySelector('[data-adm-rename-form] input');
     if(rename) { rename.oninput = () => { if(WodAdmin.renaming) WodAdmin.renaming.value = rename.value; }; if(document.activeElement === document.body) rename.focus(); }
@@ -370,7 +440,24 @@ async function wodAdminOnClick(ev) {
     if(!el) return;
     const A = WodAdmin, d = el.dataset;
     if(d.admView) { A.view = d.admView; A.renaming = null; wodAdminSetStatus(''); wodAdminRender(); wodAdminRefresh(); return; }
-    if(d.admCopy) { try { await navigator.clipboard.writeText(d.admCopy); wodAdminSetStatus('Copied ' + d.admCopy + '.', 'ok'); } catch(_) { wodAdminSetStatus(d.admCopy, 'ok'); } wodAdminRender(); return; }
+    if(d.admCopy) { wodAdminSetStatus((await wodAdminCopyText(d.admCopy)) ? 'Copied ' + d.admCopy + '.' : d.admCopy, 'ok'); wodAdminRender(); return; }
+    // (feedback: copy one message or all those shown as plain text, delete one, clear all, show more)
+    if(d.admFbCopy || 'admFbCopyAll' in d) {
+        const list = (A.feedback && A.feedback.entries) || [], items = 'admFbCopyAll' in d ? list : list.filter(e => e.id === d.admFbCopy);
+        if(!items.length) return;
+        const ok = await wodAdminCopyText(items.map(wodAdminFeedbackPlain).join('\n\n' + '-'.repeat(40) + '\n\n'));
+        wodAdminSetStatus(ok ? (items.length === 1 ? 'Copied the message.' : 'Copied ' + items.length.toLocaleString('en-US') + ' messages.') : 'Could not copy: select the text and press Ctrl+C.', ok ? 'ok' : 'error');
+        wodAdminRender();
+        return;
+    }
+    if(d.admFbDelete) { wodAdminSend({ t: 'admin_feedback_delete', id: d.admFbDelete }); return; }
+    if('admFbClear' in d) {
+        const list = (A.feedback && A.feedback.entries) || [], total = Math.max(list.length, (A.feedback && A.feedback.total) | 0);
+        if(await wodAdminConfirm('Delete all feedback?', (total === 1 ? 'The message is' : 'All ' + total.toLocaleString('en-US') + ' messages are') + ' deleted for good. Copy them first to keep them. A message that came in after this list was loaded is kept.', 'Delete all'))
+            wodAdminSend({ t: 'admin_feedback_clear', until: list.length ? list[0].at : Date.now() });
+        return;
+    }
+    if('admFbMore' in d) { A.feedbackLimit = ((A.feedback && A.feedback.entries) || []).length + WOD_ADMIN_FEEDBACK_PAGE; el.disabled = true; el.textContent = 'Loading…'; wodAdminRefresh(); return; }
     if(d.admMore) { A.more[d.admMore] = (A[d.admMore] || []).length + WOD_ADMIN_PAGE; el.disabled = true; el.textContent = 'Loading…'; wodAdminRefresh(); return; }
     if(d.admPlayerSort) { A.playerSort = d.admPlayerSort; A.more.players = WOD_ADMIN_PAGE; wodAdminRender(); wodAdminRefresh(); return; }
     if(d.admDayAll) { A.questAll[d.admDayAll] = !A.questAll[d.admDayAll]; wodAdminRender(); return; }

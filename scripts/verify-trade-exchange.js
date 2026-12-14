@@ -58,8 +58,8 @@ const OUT = path.join(path.resolve(__dirname, '..'), 'output/trade-exchange'); f
     } finally { await browser.close(); await close(); }
     console.log(JSON.stringify(res, null, 1));
     assert.ok(res.open, 'T opens Trade');
-    assert.deepEqual(res.rows.map(r => r.get), ['250 lumber', '$500', '500 manpower'], 'one row for each resource you get');
-    assert.deepEqual(res.rows.map(r => r.pay.map(p => p.text)), [['$1,800', '1,800 manpower'], ['900 lumber', '1,800 manpower'], ['$1,800', '900 lumber']], 'what each costs');
+    assert.deepEqual(res.rows.map(r => r.get), ['250 bricks', '$500', '500 manpower'], 'one row for each resource you get');
+    assert.deepEqual(res.rows.map(r => r.pay.map(p => p.text)), [['$1,800', '1,800 manpower'], ['900 bricks', '1,800 manpower'], ['$1,800', '900 bricks']], 'what each costs');
     assert.deepEqual(res.rows.map(r => r.pay.map(p => p.disabled)), [[false, false], [true, false], [false, true]], 'swaps you can\'t pay for are disabled (800 lumber, 3,000 manpower)');
     assert.deepEqual(res.before, { money: 6000, lumber: 800, manpower: 3000 });
     assert.deepEqual(res.lumberForMoney, { money: 4200, lumber: 1050, manpower: 3000 }, '$1,800 buys 250 lumber');

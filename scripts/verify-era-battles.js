@@ -21,9 +21,9 @@ const serverCatalog = JSON.parse(fs.readFileSync(path.join(ROOT, 'server/mission
 const BATTLES = {
     ancient: [{ id: 'gaugamela-331', objective: 'capture' }, { id: 'thermopylae-480', objective: 'hold', named: 'Spartan hoplites I' },
         { id: 'salamis-480', objective: 'fleet', named: "Themistocles' flagship" }, { id: 'cannae-216', objective: 'hold', named: 'Libyan infantry I' },
-        { id: 'marathon-490', objective: 'capture', named: 'Plataean hoplites I' }, { id: 'alesia-52', objective: 'hold', named: "Reginus' legion" }],
+        { id: 'marathon-490', objective: 'capture', named: 'Plataean hoplites I' }, { id: 'alesia-52', objective: 'hold', named: "Reginus' legion", levy: .5 }],
     medieval: [{ id: 'hastings-1066', objective: 'capture' }, { id: 'agincourt-1415', objective: 'hold', named: 'English longbowmen I' },
-        { id: 'stirling-bridge-1297', objective: 'capture', named: "Wallace's spearmen I" }, { id: 'hattin-1187', objective: 'hold', named: 'Ayyubid archers I' },
+        { id: 'stirling-bridge-1297', objective: 'capture', named: "Wallace's spearmen I" }, { id: 'hattin-1187', objective: 'hold', named: 'Ayyubid archers I', levy: .5 },
         { id: 'orleans-1429', objective: 'capture', named: 'Joan of Arc' }, { id: 'grunwald-1410', objective: 'capture', named: 'Polish banners I' }],
     napoleonic: [{ id: 'austerlitz-1805', objective: 'capture' }, { id: 'waterloo-1815', objective: 'hold', named: 'British line I' },
         { id: 'borodino-1812', objective: 'capture', named: 'Voltigeurs I' }, { id: 'trafalgar-1805', objective: 'fleet', named: 'HMS Victory' },
@@ -35,13 +35,13 @@ const MODERN = [
     { id: 'kursk-citadel', objective: 'hold', named: 'Kursk garrison', levy: null },
     { id: 'midway-1942', objective: 'fleet', named: 'Enterprise task group', levy: null },
     { id: 'el-alamein-1942', objective: 'capture', named: '9th Australian Division', levy: .25 },
-    { id: 'stalingrad-1942', objective: 'hold', named: '284th Rifle Division', levy: null },
+    { id: 'stalingrad-1942', objective: 'hold', named: '284th Rifle Division', levy: .5 },
     { id: 'bastogne-1944', objective: 'capture', named: '501st Parachute Infantry', levy: .25 },
     { id: 'guadalcanal-1942', objective: 'hold', named: '1st Raider Battalion', levy: null },
     { id: 'monte-cassino-1944', objective: 'capture', named: '12th Podolian Lancers', levy: .25 }
 ];
 const CASES = [
-    ...Object.entries(BATTLES).flatMap(([era, list]) => list.map(b => ({ id: b.id, era, objective: b.objective, named: b.named || null, levy: b.objective === 'capture' ? .25 : null, art: true }))),
+    ...Object.entries(BATTLES).flatMap(([era, list]) => list.map(b => ({ id: b.id, era, objective: b.objective, named: b.named || null, levy: b.levy !== undefined ? b.levy : b.objective === 'capture' ? .25 : null, art: true }))),
     ...MODERN.map(m => ({ ...m, era: 'modern', art: false }))
 ];
 

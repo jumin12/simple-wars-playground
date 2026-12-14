@@ -1,7 +1,7 @@
 // Trade: docks on the coast, the links each side keeps between its places, and the routes convoys take along them.
 // Part of the game script; loaded by index.html in a fixed order (see the list there).
 //
-// A side's towns, working mines, lumber camps and farms, and docks are the places of its trade network. A link joins two
+// A side's towns, working mines, brickworks and salt works, and docks are the places of its trade network. A link joins two
 // of them: a road by land, planned once through the owner's land (js/resources.js wodPlanConvoyRoad), or a sea lane
 // between two docks. Cargo from a site goes to the nearest town it can reach over the links, and small money convoys run
 // both ways between towns that are joined, one from each town every WOD_TOWN_CONVOY_SECONDS. A convoy may pass through docks on its way (that is where it takes to the water or
@@ -327,10 +327,10 @@ function wodTradeLinkBetween(owner, a, b) {
 /** Why `owner` may not link places a and b (node keys), or null. */
 function wodTradeLinkError(owner, a, b) {
     const na = wodTradeNode(a), nb = wodTradeNode(b);
-    if(!na || !nb) return 'Choose two of your towns, mines, lumber camps, farms or docks.';
+    if(!na || !nb) return 'Choose two of your towns, mines, brickworks, salt works or docks.';
     if(a === b) return 'Choose two different places.';
     if(wodTradeNodeOwner(na) !== owner || wodTradeNodeOwner(nb) !== owner) return 'Both places must be yours.';
-    if(na.kind === 's' && nb.kind === 's') return 'Link a mine, lumber camp or farm to a town or a dock.';
+    if(na.kind === 's' && nb.kind === 's') return 'Link a mine, brickworks or salt works to a town or a dock.';
     if(wodTradeLinkBetween(owner, a, b)) return 'These two places are already linked.';
     if(na.kind === 'd' && nb.kind === 'd') {
         if(!wodDocksShareWater(na.obj, nb.obj)) return 'These docks are on different waters.';
@@ -867,12 +867,12 @@ const WOD_TRADE_EXCHANGE = {
 // minutes after one ends, never the same one twice running. The host decides; guests get it with the trade figures.
 // The computer's swaps use the same prices (wodAiTradeExchange).
 const WOD_MARKET_EVENTS = [
-    { id: 'lumber-short', res: 'lumber', worth: 2, title: 'Timber shortage',
-        news: 'For the next 3 minutes lumber costs twice as much in Exchange, and lumber you pay with buys twice as much.',
-        now: 'Lumber costs twice as much in Exchange, and lumber you pay with buys twice as much.' },
-    { id: 'lumber-glut', res: 'lumber', worth: 0.5, title: 'Timber glut',
-        news: 'For the next 3 minutes lumber costs half as much in Exchange, and lumber you pay with buys half as much.',
-        now: 'Lumber costs half as much in Exchange, and lumber you pay with buys half as much.' },
+    { id: 'lumber-short', res: 'lumber', worth: 2, title: 'Brick shortage',
+        news: 'For the next 3 minutes bricks cost twice as much in Exchange, and bricks you pay with buy twice as much.',
+        now: 'Bricks cost twice as much in Exchange, and bricks you pay with buy twice as much.' },
+    { id: 'lumber-glut', res: 'lumber', worth: 0.5, title: 'Brick glut',
+        news: 'For the next 3 minutes bricks cost half as much in Exchange, and bricks you pay with buy half as much.',
+        now: 'Bricks cost half as much in Exchange, and bricks you pay with buy half as much.' },
     { id: 'manpower-short', res: 'manpower', worth: 2, title: 'Recruits are scarce',
         news: 'For the next 3 minutes manpower costs twice as much in Exchange, and manpower you pay with buys twice as much.',
         now: 'Manpower costs twice as much in Exchange, and manpower you pay with buys twice as much.' },
@@ -929,7 +929,7 @@ function wodTradeResourceHas(owner, res) {
     return res === 'lumber' ? wodPlayerLumber(owner) : res === 'manpower' ? wodPlayerMpPool(owner) : wodPlayerTreasury(owner);
 }
 function wodTradeResourceText(res, n) {
-    return res === 'lumber' ? formatFullCount(n) + ' lumber' : res === 'manpower' ? formatFullCount(n) + ' manpower' : '$' + formatFullCount(n);
+    return res === 'lumber' ? formatFullCount(n) + ' bricks' : res === 'manpower' ? formatFullCount(n) + ' manpower' : '$' + formatFullCount(n);
 }
 function wodTradeCreditResource(owner, res, n) {
     if(res === 'lumber') { wodAddPlayerLumber(owner, n); return; }
@@ -1317,12 +1317,12 @@ function beginTradeLinkPick() {
     toggleWodTradePanel(false);
     gameData.tradePick = { first: null };
     if(gameData.buildMode !== 'tradelink') enterBuildPlacementMode('tradelink');
-    showNotification('Click one of your towns, mines, lumber camps, farms or docks, then the place to link it with.', 'info');
+    showNotification('Click one of your towns, mines, brickworks, salt works or docks, then the place to link it with.', 'info');
 }
 function wodHandleTradeLinkClick(worldPos) {
     const owner = wodLocalPlayerOwner(), node = wodTradeNodeAt(worldPos, owner);
     const pick = gameData.tradePick || (gameData.tradePick = { first: null });
-    if(!node) { showNotification('Click one of your towns, mines, lumber camps, farms or docks.'); return true; }
+    if(!node) { showNotification('Click one of your towns, mines, brickworks, salt works or docks.'); return true; }
     if(!pick.first || pick.first === node.key) {
         pick.first = pick.first === node.key ? null : node.key;
         if(pick.first) showNotification('Now click the place to link with ' + wodTradeNodeName(node) + '.', 'info');
@@ -1479,12 +1479,12 @@ function toggleWodTradePanel(forceOpen) {
 function wodTradeAmountsText(r) {
     const parts = [];
     if(r.money) parts.push('$' + formatFullCount(Math.round(r.money)));
-    if(r.lumber) parts.push(formatFullCount(Math.round(r.lumber)) + ' lumber');
+    if(r.lumber) parts.push(formatFullCount(Math.round(r.lumber)) + ' bricks');
     if(r.manpower) parts.push(formatFullCount(Math.round(r.manpower)) + ' MP');
     return parts.length ? parts.join(' · ') : 'Nothing yet';
 }
 function wodTradeCargoText(cargo) {
-    return cargo === 'lumber' ? 'Lumber' : cargo === 'manpower' ? 'Manpower' : 'Money';
+    return cargo === 'lumber' ? 'Bricks' : cargo === 'manpower' ? 'Manpower' : 'Money';
 }
 /** The rows of the Routes table: each working site's way to its town, and each pair of joined towns. */
 function wodTradeRouteRows(owner) {
@@ -1530,18 +1530,18 @@ function refreshWodTradePanel() {
     const minute = wodTradeLastMinute(owner);
     let html = '<div class="trade-kpis">' +
         '<div class="trade-kpi trade-kpi--money"><span class="trade-kpi-label">Money in the last minute</span><span class="trade-kpi-value">$' + formatFullCount(Math.round(minute.money)) + '</span></div>' +
-        '<div class="trade-kpi"><span class="trade-kpi-label">Lumber in the last minute</span><span class="trade-kpi-value">' + formatFullCount(Math.round(minute.lumber)) + '</span></div>' +
+        '<div class="trade-kpi"><span class="trade-kpi-label">Bricks in the last minute</span><span class="trade-kpi-value">' + formatFullCount(Math.round(minute.lumber)) + '</span></div>' +
         '<div class="trade-kpi"><span class="trade-kpi-label">Manpower in the last minute</span><span class="trade-kpi-value">' + formatFullCount(Math.round(minute.manpower)) + '</span></div>' +
         '<div class="trade-kpi"><span class="trade-kpi-label">Convoys on the road</span><span class="trade-kpi-value">' + convoys.length + '</span></div>' +
         '<div class="trade-kpi' + (sum.lost ? ' is-bad' : '') + '"><span class="trade-kpi-label">Convoys lost in 5 min</span><span class="trade-kpi-value">' + sum.lost + '</span></div>' +
         '</div>';
     html += '<div class="trade-tools">' +
         '<button type="button" class="cities-build-btn" data-trade-act="link">Add a link</button>' +
-        '<button type="button" class="cities-build-btn" data-trade-act="dock">Build a dock ($' + formatFullCount(WOD_PRICE_DOCK) + ', ' + WOD_BUILD_LUMBER.dock + ' lumber)</button>' +
+        '<button type="button" class="cities-build-btn" data-trade-act="dock">Build a dock ($' + formatFullCount(WOD_PRICE_DOCK) + ', ' + WOD_BUILD_LUMBER.dock + ' bricks)</button>' +
         '</div>';
     // exchange
     if(!gameData._spectator) {
-        html += '<h3 class="trade-h">Exchange</h3><p class="trade-exchange-note">Swap money, lumber and manpower at a poor rate: you give about three and a half times the worth of what you get. Use it when you run short of one.</p>' +
+        html += '<h3 class="trade-h">Exchange</h3><p class="trade-exchange-note">Swap money, bricks and manpower at a poor rate: you give about three and a half times the worth of what you get. Use it when you run short of one.</p>' +
             '<div class="trade-table-wrap"><table class="cities-chart trade-table trade-exchange"><thead><tr><th>You get</th><th colspan="2">Pay with</th></tr></thead><tbody>';
         const market = wodMarketNow();
         if(market) {
@@ -1565,7 +1565,7 @@ function refreshWodTradePanel() {
     // routes
     const routes = wodTradeRouteRows(owner);
     html += '<h3 class="trade-h">Routes</h3>';
-    if(!routes.length) html += '<div class="cities-empty">No routes yet. Build a mine, lumber camp or farm, or take a second town.</div>';
+    if(!routes.length) html += '<div class="cities-empty">No routes yet. Build a mine, brickworks or salt works, or take a second town.</div>';
     else {
         html += '<div class="trade-table-wrap"><table class="cities-chart trade-table"><thead><tr><th>From</th><th>To</th><th>Way</th><th>Carries</th><th>Delivered in 5 min</th><th>Lost in 5 min</th></tr></thead><tbody>';
         for(const r of routes) {

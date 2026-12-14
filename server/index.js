@@ -18,6 +18,7 @@ const { createAdmin, parseAdminIds } = require('./admin');
 const { createMapLibrary } = require('./map-library');
 const { createShopStats } = require('./shop-stats');
 const { createPlayStats } = require('./play-stats');
+const { createFeedback } = require('./feedback');
 const storeCatalog = require('./store-catalog');
 const { createCredits } = require('./credits');
 const { createQuestHistory } = require('./quest-history');
@@ -153,6 +154,12 @@ const shopStats = createShopStats({
 // Play stats for the admin tab (server/play-stats.js): daily totals of what games with "Share anonymous usage stats" on
 // say they do (js/play-stats.js).
 const playStats = createPlayStats({
+  dataDir: DATA_DIR,
+  pool: process.env.DATABASE_URL ? new (require('pg').Pool)({ connectionString: process.env.DATABASE_URL, max: 1, connectionTimeoutMillis: 10000, statement_timeout: 30000 }) : null,
+});
+// What players write in the box their game shows when they quit it, for the admin tab's Feedback view
+// (server/feedback.js; js/feedback.js in the game).
+const feedback = createFeedback({
   dataDir: DATA_DIR,
   pool: process.env.DATABASE_URL ? new (require('pg').Pool)({ connectionString: process.env.DATABASE_URL, max: 1, connectionTimeoutMillis: 10000, statement_timeout: 30000 }) : null,
 });
@@ -306,7 +313,7 @@ async function adminShopReport() {
 const admin = createAdmin({
   adminIds: parseAdminIds(process.env.WOD_ADMIN_PLAYER_IDS ?? DEFAULT_ADMIN_PLAYER_IDS, sanitizePlayerId),
   profiles, clans, sanitizePlayerId, knownPlayerNames, validateDisplayNameForPlayer, displayNameKey, playerNameFlagged,
-  shopReport: adminShopReport, credits, questHistory,
+  shopReport: adminShopReport, credits, questHistory, feedback,
   playStatsReport: () => ({ t: 'admin_play_stats', ...playStats.report() }),
   isOnline: (pid) => onlineByPlayerId.has(pid),
   // (a renamed player who is online takes the new name at once: their game is told it as if they had just registered)
@@ -1855,6 +1862,8 @@ wss.on('connection', (ws, req) => {
   }
   const client = {
     ws,
+    // (its address from the hosting proxy, '' on a local run: the feedback limits count by it)
+    ip,
     room: null,
     slot: 0,
     isHost: false,
@@ -1876,7 +1885,7 @@ wss.on('connection', (ws, req) => {
         latestVersion: GAME_BUILD.version,
         minBuild: VERSION_GATE ? MIN_CLIENT_BUILD : '',
         // (what this relay can do that an older one can't: a game offers private chat only to a relay that keeps it private)
-        features: ['chat_private', 'watch', 'map_ping', 'quests', 'map_library', 'map_buy', 'profiles', 'play_stats'],
+        features: ['chat_private', 'watch', 'map_ping', 'quests', 'map_library', 'map_buy', 'profiles', 'play_stats', 'feedback'],
       }),
     );
   } catch (_) {}
@@ -2823,8 +2832,19 @@ wss.on('connection', (ws, req) => {
       if (mode === 'multiplayer' && (client.cwWarId || client.playClanWar)) mode = 'clan_war';
       if (msg.e === 'match_end') client.playClanWar = false;
       const p = profiles.peekProfile(pid);
-      playStats.event({ playerId: pid, e: String(msg.e || ''), mode, mission: msg.mission, result: msg.result, minutes: msg.minutes, lang: msg.lang,
+      playStats.event({ playerId: pid, e: String(msg.e || ''), mode, mission: msg.mission, result: msg.result, minutes: msg.minutes, lang: msg.lang, step: msg.step, how: msg.how,
         steam: !!profiles.steamIdForPlayer(pid), createdAt: p ? p.createdAt : 0 });
+      return;
+    }
+
+    // Feedback (server/feedback.js): what a player wrote in the box their game shows when they quit it (js/feedback.js).
+    // Any connection may send it; a signed-in game's message carries the player's ID and name. At most one every 30
+    // seconds on a connection, five a day from one player (or one address when not signed in) and twenty from one
+    // address. The game waits for the answer (feedback_ok or feedback_error, with its cid) before it closes.
+    if (t === 'feedback') {
+      const pid = client.playerId || '', cid = String(msg.cid || '').slice(0, 40);
+      const r = feedback.add(msg, { playerId: pid, name: pid ? profileNameOf(pid) || client.displayName : '', ip: client.ip || '', conn: client, build: client.build, version: client.version });
+      cwSend(client, r.ok ? { t: 'feedback_ok', cid } : { t: 'feedback_error', cid, reason: r.reason });
       return;
     }
 
@@ -3116,14 +3136,14 @@ setInterval(() => {
 loadLeaderboardFromDisk();
 loadFriendRemovalsFromDisk();
 loadFriendRequestsFromDisk();
-profiles.initialize().then(()=>clans.init()).then(()=>mapLibrary.init()).then(()=>shopStats.init()).then(()=>playStats.init()).then(()=>credits.init()).then(()=>questHistory.init()).then(()=>{
+profiles.initialize().then(()=>clans.init()).then(()=>mapLibrary.init()).then(()=>shopStats.init()).then(()=>playStats.init()).then(()=>feedback.init()).then(()=>credits.init()).then(()=>questHistory.init()).then(()=>{
   hydrateLeaderboardFromProfiles();scheduleLeaderboardSave();
   // (the daily quest leaderboard's prize: the day that ended while the relay was off, then each midnight within a minute)
   settleQuestPrizes();setInterval(settleQuestPrizes,60000).unref();
   setInterval(creditAllPlay,60000).unref();
   server.listen(PORT,()=>console.log(`simple-wars-mp listening on ${PORT} (max ${MAX_PLAYERS} players / room)`));
 }).catch(()=>{console.error('[profiles] durable storage unavailable; refusing to start with empty profiles');process.exitCode=1;});
-let closing=false;async function shutdown(){if(closing)return;closing=true;try{creditAllPlay();}catch(_){}try{settleQuestPrizes();await questHistory.flush();}catch(_){}try{await clans.flush();}catch(_){}try{mapLibrary.flush();}catch(_){}try{await shopStats.flush();}catch(_){}try{await playStats.flush();}catch(_){}try{credits.flush();}catch(_){}server.close();for(const ws of wss.clients)ws.close();try{await profiles.close();await commerceHttp.close();}finally{process.exit(0);}}
+let closing=false;async function shutdown(){if(closing)return;closing=true;try{creditAllPlay();}catch(_){}try{settleQuestPrizes();await questHistory.flush();}catch(_){}try{await clans.flush();}catch(_){}try{mapLibrary.flush();}catch(_){}try{await shopStats.flush();}catch(_){}try{await playStats.flush();}catch(_){}try{await feedback.flush();}catch(_){}try{credits.flush();}catch(_){}server.close();for(const ws of wss.clients)ws.close();try{await profiles.close();await commerceHttp.close();}finally{process.exit(0);}}
 process.on('SIGTERM',shutdown);process.on('SIGINT',shutdown);
 // (one bad message or timer must not take every match down with it: logged, and the relay carries on)
 process.on('uncaughtException',(e)=>console.error('[relay] uncaught exception:',e&&e.stack||e));

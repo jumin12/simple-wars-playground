@@ -25,7 +25,10 @@ const SKIP_SCRIPTS = new Set(['js/admin.js', 'js/dev.js', 'ancient-civ-svg-bundl
 // (short number forms the game shows, too short for the rules in keyOf, and a numbered unit: js/i18n.js reads
 // "10th Infantry" as "{0}th {1}" with the unit's own name in {1})
 const EXTRA_KEYS = ['{0}th {1}', '+${0}/s', '-${0}/s', '−${0}/s', '${0}/s', '+{0}/s', '~{0}/s', '~{0}-{1}/s', '{0}g', '{0} s', '{0}s', '{0}k',
-    '{0} / {1}k', '{0} / {1} XP', '{0}x', '{0}v{1}', '+${0}/min', '+{0}/min'];
+    '{0} / {1}k', '{0} / {1} XP', '{0}x', '{0}v{1}', '+${0}/min', '+{0}/min',
+    // (the mission list's trigger summary, js/missions.js wodMissionTriggerSummary: since 2026-12-14 every mission shows
+    // just this one)
+    'timer'];
 
 // ---------------------------------------------------------------- reading JavaScript
 const KEYWORDS_BEFORE_REGEX = new Set(['return', 'typeof', 'instanceof', 'in', 'of', 'new', 'delete', 'void', 'throw', 'case', 'do', 'else', 'yield', 'await']);

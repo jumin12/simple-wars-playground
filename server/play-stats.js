@@ -14,7 +14,7 @@ const KEEP_SEEN_DAYS = 8;              // a day's player hashes kept (for the we
 const COHORT_DAYS = 14;                // a new player's first day and steps kept
 const MAX_EVENTS_PER_PLAYER_DAY = 300; // events counted from one player in a day
 const MAX_MISSIONS_PER_DAY = 300;      // different missions counted in a day
-const EVENTS = new Set(['session', 'named', 'tutorial_start', 'tutorial_done', 'tutorial_skip', 'match_start', 'match_end']);
+const EVENTS = new Set(['session', 'named', 'tutorial_start', 'tutorial_done', 'tutorial_skip', 'tutorial_quit', 'match_start', 'match_end']);
 const MODES = ['skirmish', 'campaign', 'mission', 'custom', 'tutorial', 'multiplayer', 'clan_war'];
 const RESULTS = new Set(['win', 'loss', 'surrender', 'quit']);
 // a new player's steps, once each
@@ -22,6 +22,10 @@ const STEP = { named: 1, tutorial_start: 2, tutorial_done: 4, tutorial_skip: 8, 
 const STEP_FIELD = { named: 'named', tutorial_start: 'tutorialStart', tutorial_done: 'tutorialDone', tutorial_skip: 'tutorialSkip', first_match: 'firstMatch', first_finish: 'firstFinish' };
 // how long a match had lasted when the player quit (minutes)
 const QUIT_BUCKETS = [[1, '0-1'], [3, '1-3'], [5, '3-5'], [10, '5-10'], [20, '10-20'], [Infinity, '20+']];
+// where players leave the tutorial (since 2026-12-14): the step (an id from js/tutorial.js) and how they left it
+const TUTORIAL_HOWS = ['skip', 'menu', 'closed', 'lost'];
+const TUTORIAL_STEP_RE = /^[a-z][a-z0-9_-]{0,23}$/;
+const MAX_TUTORIAL_STEPS_PER_DAY = 40;
 const LANG_RE = /^[a-z]{2}(-[A-Za-z0-9]{2,3})?$/;
 const MISSION_RE = /^[a-z0-9][a-z0-9_-]{0,63}$/;
 
@@ -30,8 +34,9 @@ const dayKey = i => new Date(i * DAY_MS).toISOString().slice(0, 10);
 const keyIndex = k => dayIndex(Date.parse(k + 'T00:00:00Z'));
 function emptyFunnel() { return { joined: 0, named: 0, tutorialStart: 0, tutorialDone: 0, tutorialSkip: 0, firstMatch: 0, firstFinish: 0, back1: 0, back7: 0 }; }
 function emptyDay() {
-    return { active: 0, newPlayers: 0, steam: 0, web: 0, sessions: 0, tutorial: { start: 0, done: 0, skip: 0 }, modes: {}, missions: {}, quitAt: {}, funnel: emptyFunnel(), seen: {}, langs: {} };
+    return { active: 0, newPlayers: 0, steam: 0, web: 0, sessions: 0, tutorial: { start: 0, done: 0, skip: 0 }, tutorialLeft: {}, modes: {}, missions: {}, quitAt: {}, funnel: emptyFunnel(), seen: {}, langs: {} };
 }
+const emptyLeft = () => ({ skip: 0, menu: 0, closed: 0, lost: 0 });
 const emptyMode = () => ({ started: 0, win: 0, loss: 0, surrender: 0, quit: 0, minutes: 0 });
 const emptyMission = () => ({ started: 0, win: 0, loss: 0, quit: 0 });
 const nonNeg = n => Math.max(0, Math.floor(Number(n) || 0));
@@ -46,6 +51,7 @@ function createPlayStats({ dataDir, pool, now = Date.now, log = console.warn }) 
         if(!d || typeof d !== 'object') return out;
         for(const k of ['active', 'newPlayers', 'steam', 'web', 'sessions']) out[k] = nonNeg(d[k]);
         for(const k of ['start', 'done', 'skip']) out.tutorial[k] = nonNeg(d.tutorial && d.tutorial[k]);
+        for(const [id, v] of Object.entries(d.tutorialLeft || {}).slice(0, MAX_TUTORIAL_STEPS_PER_DAY)) if(TUTORIAL_STEP_RE.test(id)) { const r = out.tutorialLeft[id] = emptyLeft(); for(const k of TUTORIAL_HOWS) r[k] = nonNeg(v && v[k]); }
         for(const k of Object.keys(out.funnel)) out.funnel[k] = nonNeg(d.funnel && d.funnel[k]);
         for(const [m, v] of Object.entries(d.modes || {})) if(MODES.includes(m)) { const r = out.modes[m] = emptyMode(); for(const k of Object.keys(r)) r[k] = nonNeg(v && v[k]); }
         for(const [id, v] of Object.entries(d.missions || {})) if(MISSION_RE.test(id)) { const r = out.missions[id] = emptyMission(); for(const k of Object.keys(r)) r[k] = nonNeg(v && v[k]); }
@@ -119,10 +125,11 @@ function createPlayStats({ dataDir, pool, now = Date.now, log = console.warn }) 
         dayRec(c.d).funnel[STEP_FIELD[name]]++;
     }
 
-    /** One play event from a registered player. e: session (lang), named, tutorial_start / _done / _skip, match_start
-     *  (mode, mission), match_end (mode, mission, result, minutes). steam: the player has a Steam account; createdAt:
-     *  when their profile was made (a profile made today is a new player). False when it was not counted. */
-    function event({ playerId, e, mode, mission, result, minutes, lang, steam, createdAt }) {
+    /** One play event from a registered player. e: session (lang), named, tutorial_start / _done / _skip, tutorial_quit
+     *  (step, how: skip, menu, closed or lost), match_start (mode, mission), match_end (mode, mission, result, minutes).
+     *  steam: the player has a Steam account; createdAt: when their profile was made (a profile made today is a new
+     *  player). False when it was not counted. */
+    function event({ playerId, e, mode, mission, result, minutes, lang, steam, createdAt, step: tutStep, how }) {
         if(!playerId || !EVENTS.has(e)) return false;
         prune();
         const t = now(), today = dayIndex(t), d = dayRec(today), h = hashOf(String(playerId));
@@ -152,6 +159,11 @@ function createPlayStats({ dataDir, pool, now = Date.now, log = console.warn }) 
         else if(e === 'tutorial_start') { d.tutorial.start++; step(c, 'tutorial_start'); }
         else if(e === 'tutorial_done') { d.tutorial.done++; step(c, 'tutorial_done'); }
         else if(e === 'tutorial_skip') { d.tutorial.skip++; step(c, 'tutorial_skip'); }
+        else if(e === 'tutorial_quit') {
+            const id = TUTORIAL_STEP_RE.test(String(tutStep || '')) ? String(tutStep) : 'other';
+            const row = d.tutorialLeft[id] || (Object.keys(d.tutorialLeft).length < MAX_TUTORIAL_STEPS_PER_DAY ? (d.tutorialLeft[id] = emptyLeft()) : null);
+            if(row) row[TUTORIAL_HOWS.includes(how) ? how : 'menu']++;
+        }
         else {
             const m = MODES.includes(mode) ? mode : 'skirmish';
             const row = d.modes[m] || (d.modes[m] = emptyMode());
@@ -203,6 +215,12 @@ function createPlayStats({ dataDir, pool, now = Date.now, log = console.warn }) 
             const d = state.days[dayKey(today - i)];
             if(d) for(const [id, v] of Object.entries(d.missions)) { const w = missions[id] || (missions[id] = emptyMission()); for(const f of Object.keys(w)) w[f] += v[f]; }
         }
+        // (where players left the tutorial over the last 30 days: the game puts the steps in order)
+        const tutorialLeft = {};
+        for(let i = 0; i < 30; i++) {
+            const d = state.days[dayKey(today - i)];
+            if(d) for(const [id, v] of Object.entries(d.tutorialLeft)) { const w = tutorialLeft[id] || (tutorialLeft[id] = emptyLeft()); for(const f of TUTORIAL_HOWS) w[f] += v[f]; }
+        }
         const missionList = Object.entries(missions).map(([id, v]) => ({ id, ...v })).sort((a, b) => b.started - a.started || a.id.localeCompare(b.id)).slice(0, 60);
         // (the new players of the last 30 days, by the day they joined: their steps stay counted after their hashes go)
         const funnel = [];
@@ -210,7 +228,7 @@ function createPlayStats({ dataDir, pool, now = Date.now, log = console.warn }) 
             const d = state.days[dayKey(today - i)];
             funnel.push({ day: dayKey(today - i), age: i, ...(d ? d.funnel : emptyFunnel()) });
         }
-        return { since: state.since, today: dayKey(today), days: rows, week, missions: missionList, funnel, modes: MODES, quitBuckets: QUIT_BUCKETS.map(b => b[1]) };
+        return { since: state.since, today: dayKey(today), days: rows, week, missions: missionList, funnel, modes: MODES, quitBuckets: QUIT_BUCKETS.map(b => b[1]), tutorialLeft, tutorialHows: TUTORIAL_HOWS };
     }
     async function flush() { if(saveTimer) { clearTimeout(saveTimer); saveTimer = null; } await writeNow(); }
     return { init, event, report, flush, _state: () => state };

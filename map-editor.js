@@ -1167,7 +1167,7 @@
     if (econLabel) econLabel.textContent = type === "convoys_captured" ? "Convoys" : "Buildings";
     if (hint) {
       if (type === "troops_killed") hint.textContent = "Fires when the player has eliminated this many enemy troops since the match began.";
-      else if (type === "sites_built") hint.textContent = "Fires when the player has this many mines, lumber camps and farms built and working.";
+      else if (type === "sites_built") hint.textContent = "Fires when the player has this many mines, brickworks and salt works built and working.";
       else if (type === "convoys_captured") hint.textContent = "Fires when the player has captured this many enemy convoys since the match began.";
       else if (type === "time_survived") hint.textContent = "Fires after this many in-game seconds only if the player still has units or cities.";
       else hint.textContent = "Fires once this many in-game seconds have passed, whether or not the player is still alive.";
@@ -2382,11 +2382,11 @@
             <button type="button" class="editor-btn" data-tool="harbor" title="A town with an admiralty gets a dock on its coast when the battle starts, where there is room for one">Add admiralty</button>
             <button type="button" class="editor-btn" data-tool="fort">Place fort</button><button type="button" class="editor-btn" data-tool="hospital">Place hospital</button>
             <div class="editor-tool-inline">
-              <button type="button" class="editor-btn" data-tool="deposit" title="Place none and every side gets an ore deposit, timber and farmland of its own when the match starts.">Place deposit</button>
+              <button type="button" class="editor-btn" data-tool="deposit" title="Place none and every side gets an ore deposit, a clay deposit and a salt deposit of its own when the match starts.">Place deposit</button>
               <select id="editorDepositKind" class="editor-territory-owner-select" aria-label="Deposit to place">
                 <option value="ore">Ore deposit (mine)</option>
-                <option value="wood">Timber (lumber camp)</option>
-                <option value="grain">Farmland (farm)</option>
+                <option value="wood">Clay deposit (brickworks)</option>
+                <option value="grain">Salt deposit (salt works)</option>
                 <option value="remove">Remove deposit</option>
               </select>
             </div>
@@ -2447,7 +2447,7 @@
         </section>
         <section class="editor-card">
           <h3>Faction start (saved map)</h3>
-          <p class="editor-hint" style="margin-top:0">Starting $, manpower and lumber for each slot when playing this exported map.</p>
+          <p class="editor-hint" style="margin-top:0">Starting $, manpower and bricks for each slot when playing this exported map.</p>
           <div class="editor-row"><label>Faction slot</label>
             <select id="editorEconomyFaction" class="editor-economy-faction-select" aria-label="Faction economy slot"></select>
           </div>
@@ -2460,7 +2460,7 @@
           <div class="editor-row"><label title="Faction 1 = human manpower pool">Manpower</label>
             <input type="number" id="editorEconomyMp" min="0" step="500" />
           </div>
-          <div class="editor-row"><label title="Lumber pays for buildings, with money">Lumber</label>
+          <div class="editor-row"><label title="Bricks pay for buildings, with money">Bricks</label>
             <input type="number" id="editorEconomyLumber" min="0" step="50" />
           </div>
           <p id="editorEconomySlotHint" class="editor-economy-hint">Faction 1 is the human player; each AI faction uses its own slot's values.</p>
@@ -2533,11 +2533,11 @@
             <div class="editor-row editor-mission-body-row"><label>Body</label><textarea id="editorMissionPopupBody" rows="4" maxlength="1200" placeholder="Message shown to the player…"></textarea></div>
             <label class="editor-gen-tgl"><input type="checkbox" id="editorMissionOnce" checked /> Fire once per match</label>
             <h4 class="editor-mission-subhead">Supplies</h4>
-            <p class="editor-hint editor-mission-map-hint">When this event fires, give one side money, manpower or lumber. Leave them at 0 to give nothing.</p>
+            <p class="editor-hint editor-mission-map-hint">When this event fires, give one side money, manpower or bricks. Leave them at 0 to give nothing.</p>
             <div class="editor-row"><label>Faction</label><select id="editorMissionGrantOwner" aria-label="Faction that gets the supplies"></select></div>
             <div class="editor-row"><label>$</label><input type="number" id="editorMissionGrantMoney" min="0" step="250" value="0" /></div>
             <div class="editor-row"><label>Manpower</label><input type="number" id="editorMissionGrantMp" min="0" step="250" value="0" /></div>
-            <div class="editor-row"><label>Lumber</label><input type="number" id="editorMissionGrantLumber" min="0" step="50" value="0" /></div>
+            <div class="editor-row"><label>Bricks</label><input type="number" id="editorMissionGrantLumber" min="0" step="50" value="0" /></div>
             <h4 class="editor-mission-subhead">Enemy reinforcements</h4>
             <p class="editor-hint editor-mission-map-hint">For <strong>Map coords</strong> spawns, drag <strong>Drag spawn</strong> onto the map or use <strong>Pick on map</strong>.</p>
             <div id="editorMissionReinfList"></div>

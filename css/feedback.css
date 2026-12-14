@@ -1,0 +1,131 @@
+/* The feedback box shown when a player quits the game (js/feedback.js). Built like the confirm box (#wodConfirmDlg in
+   css/game.css: .mp-host-dlg, .panel, .menu-btn, .wod-editor-btn), above every other layer so it also shows over a
+   loading screen. Fits 960x600 and phones; buttons are at least 44px tall for touch. */
+#wodFeedbackDlg.mp-host-dlg {
+    z-index: 100020;
+    padding: max(12px, env(safe-area-inset-top, 0px)) max(12px, env(safe-area-inset-right, 0px))
+        max(12px, env(safe-area-inset-bottom, 0px)) max(12px, env(safe-area-inset-left, 0px));
+    background: rgba(4, 8, 14, 0.72);
+    align-items: center;
+    justify-content: center;
+}
+#wodFeedbackDlg .panel {
+    width: 100%;
+    max-width: min(520px, 100%);
+    max-height: 100%;
+    margin: 0 auto;
+    padding: 22px 24px 20px;
+    box-sizing: border-box;
+    text-align: left;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    outline: none;
+}
+#wodFeedbackDlg .panel h3 {
+    margin: 0;
+    color: #ecf0f1;
+    font-size: 1.3rem;
+    text-align: center;
+}
+/* (the id beats .panel p in css/game.css: 18px text with a 30px gap under it) */
+#wodFeedbackDlg .wod-feedback-lead {
+    margin: 0;
+    color: #bdc3c7;
+    font-size: 0.98rem;
+    line-height: 1.45;
+    text-align: center;
+}
+.wod-feedback-text {
+    display: block;
+    width: 100%;
+    box-sizing: border-box;
+    height: 132px;
+    min-height: 72px;
+    max-height: 40vh;
+    resize: vertical;
+    padding: 10px 12px;
+    border-radius: 8px;
+    border: 1px solid rgba(155, 174, 188, 0.55);
+    background: rgba(5, 10, 16, 0.78);
+    color: #ecf4fa;
+    font: inherit;
+    font-size: 16px;
+    line-height: 1.4;
+    -webkit-user-select: text;
+    user-select: text;
+}
+.wod-feedback-text::placeholder { color: rgba(189, 195, 199, 0.6); }
+.wod-feedback-text:focus {
+    outline: none;
+    border-color: rgba(231, 227, 173, 0.85);
+    box-shadow: 0 0 0 2px rgba(212, 175, 55, 0.25);
+}
+.wod-feedback-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 14px;
+    flex-wrap: wrap;
+}
+.wod-feedback-noask {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 36px;
+    cursor: pointer;
+    color: #dfe6ec;
+    font-size: 0.92rem;
+}
+.wod-feedback-noask input {
+    width: 18px;
+    height: 18px;
+    margin: 0;
+    cursor: pointer;
+    accent-color: #2ecc71;
+}
+.wod-feedback-count {
+    margin-left: auto;
+    color: #93a8b9;
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+}
+.wod-feedback-count--full { color: #f5b041; }
+#wodFeedbackDlg .wod-feedback-note {
+    margin: 0;
+    color: #93a8b9;
+    font-size: 13px;
+    line-height: 1.4;
+}
+#wodFeedbackDlg .wod-feedback-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    margin-top: 4px;
+}
+#wodFeedbackDlg .wod-feedback-actions .menu-btn {
+    grid-column: 1 / -1;
+    width: auto;
+    max-width: none;
+    margin: 0;
+    padding: 12px 16px;
+    font-size: 1rem;
+}
+#wodFeedbackDlg .wod-feedback-actions .wod-editor-btn {
+    min-height: 44px;
+    margin: 0;
+    padding: 10px 12px;
+    font-size: 13px;
+}
+#wodFeedbackDlg button:disabled { cursor: wait; }
+#wodFeedbackDlg .panel:focus-visible { box-shadow: var(--wod-shadow-panel), 0 0 0 2px rgba(212, 175, 55, 0.45); }
+#wodFeedbackDlg button:focus-visible,
+.wod-feedback-noask input:focus-visible { outline: 2px solid rgba(241, 196, 15, 0.85); outline-offset: 2px; }
+@media (max-width: 420px) {
+    #wodFeedbackDlg .panel { padding: 18px 16px 16px; }
+    #wodFeedbackDlg .wod-feedback-actions { grid-template-columns: 1fr; }
+}
+@media (max-height: 560px) {
+    #wodFeedbackDlg .panel { padding: 14px 18px 14px; gap: 8px; }
+    .wod-feedback-text { height: 92px; }
+}
