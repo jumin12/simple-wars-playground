@@ -64,6 +64,10 @@ async function verifyPackagedDesktop() {
       });
       setTimeout(() => socket.send(JSON.stringify({ t: 'welcome', online: 1, lobbies: [] })), 30);
     });
+    // (a window that was never shown stops drawing frames after a reload when the page is zoomed, and Interface size's
+    // Auto zooms a big screen: the test keeps 100% so the hidden window's menu still loads; a player's window is shown)
+    await page.waitForFunction(() => typeof saveUiSettings === 'function' && typeof gameData === 'object' && gameData && gameData.uiSettings, null, { timeout: 60000 });
+    await page.evaluate(() => { gameData.uiSettings.uiScale = 100; saveUiSettings(); window.simpleWarsDesktop.setZoom(1); });
     await page.reload({ waitUntil: 'domcontentloaded', timeout: 60000 });
     await page.waitForFunction(() => window.WodMultiplayer && typeof showPanel === 'function');
     assert.equal(await page.evaluate(() => !!window.simpleWarsDesktop), true, 'real sandboxed preload bridge');
