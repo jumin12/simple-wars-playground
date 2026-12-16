@@ -607,13 +607,19 @@ async function wodSymBordersThenCities(cols, rows, mapShape, attempt) {
     gameData._wodProcgenBorderFirstApplied = false;
     if(!S) return false;
     if(!(gameData.mp && gameData.mp.enabled)) wodSyncAiCountForMapGen();
-    const owners = [...wodOwnersListActiveForProcgen()].sort((a, b) => a - b);
+    let owners = [...wodOwnersListActiveForProcgen()].sort((a, b) => a - b);
     const fail = reason => { gameData._startingBorderQuality = { ok: false, reason }; return false; };
     if(owners.length !== S.players) return fail('sym-players');
     const n = S.players, G = S.G;
+    // a team game (the lobby's teams, or skirmish Teams: js/core.js wodMapGenTeamOrder): teammates take neighbouring
+    // sides. Four players: sides 0-1 and 2-3 are neighbours on both kinds of map (a quarter turn apart, or the two
+    // halves of one continent), so the turn below is even.
+    const teamOrder = typeof wodMapGenTeamOrder === 'function' ? wodMapGenTeamOrder(owners) : null;
+    if(teamOrder) owners = teamOrder;
     // seats onto sides: turned by the map seed and the attempt, so no seat has a fixed side
     const rnd = wodMulberry32((((gameData._mapGenSeed >>> 0) || 1) ^ Math.imul((attempt | 0) + 1, 0x85ebca6b)) >>> 0);
-    const turn = Math.floor(rnd() * n);
+    let turn = Math.floor(rnd() * n);
+    if(teamOrder && n === 4) turn -= turn % 2;
     S.ownerOfIdx = owners.map((_, i) => owners[(i + turn) % n]);
     S.idxOfOwner = new Map(S.ownerOfIdx.map((o, i) => [o, i]));
     gameData.cities = [];

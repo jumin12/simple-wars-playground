@@ -351,7 +351,10 @@ canvas.addEventListener('mousemove', (e) => {
     } else if(gameState === 'PLAYING' && gameData.buildMode === 'bridge' && gameData.bridgePlacement) {
         wodBridgeDragMove(getMouseWorldPos(e));
     }
+    // (where the pointer is: while you choose a town, the town under it says what a click there would do)
+    wodPickPointer = { x: e.clientX, y: e.clientY };
 });
+canvas.addEventListener('mouseleave', () => { wodPickPointer = null; });
 canvas.addEventListener('mouseup', (e) => {
     if(gameState !== 'PLAYING') return;
     if(performance.now() < wodSuppressCanvasMouseUntil) {
@@ -400,9 +403,13 @@ canvas.addEventListener('mouseup', (e) => {
         if(Math.abs(cx - dragStart.x) < 5 && Math.abs(cy - dragStart.y) < 5) {
             let worldPos = getMouseWorldPos(e);
             if(gameData.buildMode) {
-                wodHandleProductionPlacementClick(worldPos);
+                // (Shift keeps the pick open, to train or line up more units: js/production.js)
+                wodHandleProductionPlacementClick(worldPos, { keep: e.shiftKey });
                 return;
             }
+            // (the pause sign beside a building that waits for the money cancels it: js/production.js)
+            const plan = !e.altKey && !e.shiftKey && wodPlanAt(worldPos, wodLocalPlayerOwner(), true);
+            if(plan) { wodCancelPlan(plan); return; }
             if(e.altKey){const inspect=pickInspectableUnitAt(worldPos);if(inspect)wodReplaceMapSelection(inspect);return;}
             if(e.shiftKey) {
                 const friendly=pickInspectableUnitAt(worldPos);
@@ -719,13 +726,9 @@ window.addEventListener('keydown', e => {
     let group = typeof wodKeyGroupFor === 'function' ? wodKeyGroupFor(e) : /^(?:Digit|Numpad)([0-9])$/.exec(e.code)?.[1];
     if(gameState === 'PLAYING' && group && !typingGroup && !e.altKey && !e.metaKey && (!UI.escMenu || UI.escMenu.classList.contains('hidden'))) {
         e.preventDefault();
-        if(e.ctrlKey) {
-            let members = gameData.selection.filter(u => u.owner === wodLocalPlayerOwner() && u.hp > 0 && gameData.entities.includes(u) && u.type !== 'convoy');
-            for(let u of members) ensureUnitId(u);
-            if(!gameData.controlGroups) gameData.controlGroups = {};
-            gameData.controlGroups[group] = members.map(u => u.uid);
-            wodRefreshCommandHud(true);
-        } else wodSelectControlGroup(group);
+        // (Ctrl replaces the group, Shift adds to it: js/input.js wodSaveControlGroup; a held key only selects once)
+        if(e.ctrlKey || e.shiftKey) { if(!e.repeat) wodSaveControlGroup(group, !e.ctrlKey); }
+        else if(!e.repeat) wodSelectControlGroup(group);
         return;
     }
     // Triple-backtick (```) anytime opens/closes the in-game dev menu.

@@ -616,84 +616,193 @@ function wodOwnedCitiesForLocalPlayer() {
     });
     return list;
 }
-function refreshWodCitiesPanel() {
+// ---------- The Cities tab ----------
+// One row per town: its money and manpower, its buildings (factory, granary, admiralty, the docks beside it and the
+// mines, brickworks and salt works whose convoys come to it), what it is training or building now, what waits in its
+// line and what it keeps training, and a button per missing building with its money and brick price (greyed out with
+// the reason when it can't be built). Under each town a strip of the units it can train (ships at its dock), each with
+// its price: a click orders one, Shift-click five (user, 2026-12-15). An order the town can't pay for yet waits in its
+// line (js/production.js wodOrderWaitsForPay); its price shows in amber. A strip above sums up all towns. While the tab is open it redraws every second
+// (js/render.js), so countdowns and incomes stay current; until 2026-12-15 it was drawn only when opened or clicked.
+const WOD_CITY_BUILDINGS = [['factory', 'hasFactory'], ['farm', 'hasFarm'], ['harbor', 'hasHarbor']];
+const WOD_CITIES_TIP_QUEUE = 'This town is busy, so this joins its line.';
+const WOD_CITIES_TIP_BUILD = 'Build it in this town.';
+const WOD_CITIES_TIP_SIEGE = 'Enemy troops next to this town stop its training and building.';
+const WOD_CITIES_TIP_PORT = 'This town has a dock beside it.';
+const WOD_CITIES_TIP_TRAIN = 'Train it here. Shift-click orders 5 at once.';
+const WOD_CITIES_TIP_TRAIN_LINE = 'This town is busy, so this joins its line. Shift-click orders 5 at once.';
+const WOD_CITIES_TIP_SHIP = 'Train it at this town’s dock. Shift-click orders 5 at once.';
+const WOD_CITIES_TIP_SHIP_LINE = 'Its dock is busy, so this joins the dock’s line. Shift-click orders 5 at once.';
+let wodCitiesPanelRefreshMs = 0;
+function wodCityBuildPrice(mode) { return mode === 'factory' ? WOD_PRICE_FACTORY : mode === 'farm' ? WOD_PRICE_FARM : WOD_PRICE_HARBOR; }
+/** Built mines, brickworks and salt works of `owner` whose convoys go to `city` (their shortest road ends there). */
+function wodCitySites(city, owner) {
+    const out = [], key = typeof wodTradeKeyOfCity === 'function' ? wodTradeKeyOfCity(city) : null;
+    if(!key) return out;
+    for(const s of gameData.resourceSites || []) {
+        if(s.built !== owner || !wodSiteActive(s)) continue;
+        const route = typeof wodTradeSiteRoute === 'function' ? wodTradeSiteRoute(s) : null;
+        if(route && route.to === key) out.push(s);
+    }
+    return out;
+}
+/** "Infantry ×2, Armor": a list of orders, the same kinds counted together. */
+function wodCityOrderListText(modes) {
+    const counts = new Map();
+    for(const m of modes) counts.set(m, (counts.get(m) || 0) + 1);
+    return [...counts].map(([m, n]) => wodProductionLabel(m) + (n > 1 ? ' ×' + n : '')).join(', ');
+}
+/** What a town (and the docks beside it) is making now, what waits in its line and what it keeps training. */
+function wodCityOrdersHtml(city, owner) {
+    const places = [city, ...(typeof wodTownDocks === 'function' ? wodTownDocks(city, owner) : [])], out = [];
+    for(const p of places) {
+        const job = wodCityProductionJob(p);
+        if(job) out.push('<span class="cities-order cities-order--now">' + wodEscapeHtmlLite(wodProductionLabel(job.mode)) + ' · ' + Math.max(0, Math.ceil(job.remaining)) + 's</span>');
+    }
+    const waiting = places.flatMap(p => wodTrainQueueAt(p, owner).map(o => o.mode));
+    if(waiting.length) out.push('<span class="cities-order">Next: ' + wodEscapeHtmlLite(wodCityOrderListText(waiting)) + '</span>');
+    for(const p of places) {
+        const keep = wodRepeatAt(p, owner);
+        if(keep) out.push('<span class="cities-order cities-order--keep">Keep training: ' + wodEscapeHtmlLite(wodProductionLabel(keep.mode)) + '</span>');
+    }
+    return out.join('') || '<span class="cities-order cities-order--none">Nothing ordered</span>';
+}
+function wodCityRowParts(city, lo, selectedId) {
+    const esc = wodEscapeHtmlLite, cid = esc(city.id), docks = typeof wodTownDocks === 'function' ? wodTownDocks(city, lo) : [];
+    const siege = isCitySiegeBlockedForProduction(city), sites = wodCitySites(city, lo), cash = getCityIncome(city), mp = getCityManpowerIncome(city);
+    const tags = (siege ? '<span class="cities-tag cities-tag--siege" title="' + esc(WOD_CITIES_TIP_SIEGE) + '">Under siege</span>' : '') +
+        (docks.length ? '<span class="cities-tag cities-tag--port" title="' + esc(WOD_CITIES_TIP_PORT) + '">Port</span>' : '');
+    const name = '<button type="button" class="cities-name-btn" data-city-focus="' + cid + '">' + esc(city.name || 'Town') + '</button>' + (tags ? '<span class="cities-tags">' + tags + '</span>' : '');
+    const cashTxt = '<span class="cities-yield">+$' + cash.toLocaleString('en-US', { maximumFractionDigits: 1 }) + '/s</span>';
+    const mpTxt = '<span class="cities-yield cities-yield-mp">+' + mp.toLocaleString('en-US', { maximumFractionDigits: 1 }) + ' MP/s</span>';
+    let bldg = '';
+    for(const [mode, flag] of WOD_CITY_BUILDINGS) {
+        const label = esc(wodProductionLabel(mode));
+        bldg += '<span class="cities-bldg ' + (city[flag] ? 'is-built' : 'is-missing') + '" data-bldg="' + mode + '">' + label + '</span>';
+    }
+    if(docks.length) bldg += '<span class="cities-bldg is-built" data-bldg="dock">' + esc(wodProductionLabel('dock')) + (docks.length > 1 ? ' ×' + docks.length : '') + '</span>';
+    const siteCounts = new Map();
+    for(const s of sites) { const b = wodSiteDef(s.kind).building; siteCounts.set(b, (siteCounts.get(b) || 0) + 1); }
+    for(const [b, n] of siteCounts) bldg += '<span class="cities-bldg is-built is-site" data-bldg="site">' + esc(b) + (n > 1 ? ' ×' + n : '') + '</span>';
+    let actions = '';
+    const busy = wodTrainShouldQueue(city, lo);
+    for(const [mode, flag] of WOD_CITY_BUILDINGS) {
+        if(city[flag] || wodQueuePending(city, mode, lo)) continue;
+        const can = wodPlaceTakesOrder(city, mode, lo), label = wodProductionLabel(mode), wait = can && !busy && wodOrderWaitsForPay(city, mode, lo);
+        const tip = can ? (busy ? WOD_CITIES_TIP_QUEUE : wait ? wodOrderWaitText(mode) : WOD_CITIES_TIP_BUILD) : wodExplainBuildBlockReason(mode, lo, city);
+        actions += '<button type="button" class="cities-build-btn' + (wait ? ' is-wait' : '') + '" data-city-build="' + cid + '" data-mode="' + mode + '"' + (can ? '' : ' disabled') + ' title="' + esc(tip) + '">' +
+            '<span class="cities-build-name">+ ' + esc(label) + '</span><span class="cities-build-cost">$' + wodCityBuildPrice(mode).toLocaleString('en-US') + ' · ' + WOD_BUILD_LUMBER[mode] + ' bricks</span></button>';
+    }
+    if(!actions) actions = '<span class="cities-complete">All built</span>';
+    return { cid, sel: city.id === selectedId ? ' cities-row--selected' : '', name, cashTxt, mpTxt, bldg, orders: wodCityOrdersHtml(city, lo), actions,
+        train: wodCityTrainHtml(city, lo, docks), cash, mp, docks: docks.length, sites: sites.length };
+}
+/** The dock a town's ship order goes to: one free to start it now, else the one with the shortest line. */
+function wodCityShipDock(city, mode, owner) {
+    const docks = typeof wodTownDocks === 'function' ? wodTownDocks(city, owner) : [];
+    if(!docks.length) return null;
+    const free = wodTownDockFor(city, mode, owner);
+    if(free) return free;
+    let best = null, fewest = Infinity;
+    for(const d of docks) {
+        const n = (wodCityProductionJob(d) ? 1 : 0) + wodTrainQueueAt(d, owner).length;
+        if(n < fewest) { fewest = n; best = d; }
+    }
+    return best;
+}
+/** The Train strip of a town: a button for each unit it can train, ships when it has a dock and you an admiralty. */
+function wodCityTrainHtml(city, lo, docks) {
+    const esc = wodEscapeHtmlLite;
+    let out = '';
+    for(const mode of WOD_REPEAT_TYPES) {
+        const ship = wodIsDockMode(mode);
+        if(ship ? !docks.length || !wodOwnerHasAdmiralty(lo) : wodQueueFitError(city, mode, lo)) continue;
+        const place = ship ? wodCityShipDock(city, mode, lo) : city;
+        if(!place) continue;
+        const busy = wodTrainShouldQueue(place, lo), can = wodPlaceTakesOrder(place, mode, lo), wait = can && !busy && wodOrderWaitsForPay(place, mode, lo);
+        const tip = !can ? (wodTrainQueueError(place, mode, lo) || (place.isDock ? wodDockBlockReason(place, mode, lo) : wodExplainBuildBlockReason(mode, lo, place))) :
+            wait ? wodOrderWaitText(mode) : busy ? (ship ? WOD_CITIES_TIP_SHIP_LINE : WOD_CITIES_TIP_TRAIN_LINE) : (ship ? WOD_CITIES_TIP_SHIP : WOD_CITIES_TIP_TRAIN);
+        const cost = getUnitCost(mode), label = mode === 'transport' ? wodTransportLabel() : wodProductionLabel(mode);
+        out += '<button type="button" class="cities-build-btn cities-train-btn' + (wait ? ' is-wait' : '') + '" data-city-train="' + esc(city.id) + '" data-mode="' + mode + '"' + (can ? '' : ' disabled') + ' title="' + esc(tip) + '">' +
+            '<span class="cities-build-name">' + esc(label) + '</span><span class="cities-build-cost">$' + formatFullCount(cost.money) + ' · ' + formatFullCount(cost.manpower) + ' MP</span></button>';
+    }
+    return out || '<span class="cities-complete">No units can train here</span>';
+}
+/** Puts `html` into one cell of the tab unless it already holds it: a cell left alone keeps its tooltip open (until
+ *  2026-12-15 the whole tab was rewritten every second, so a tooltip vanished as soon as it showed). */
+function wodCitiesSetCell(el, html) {
+    if(el._wodSrc === html) return;
+    el._wodSrc = html;
+    el.innerHTML = html;
+    if(el.querySelector('button[data-city-build]')) wodInitRecruitInfoButtons(el);
+}
+function refreshWodCitiesPanel(live) {
     let wrap = document.getElementById('citiesChartWrap');
     if(!wrap) return;
-    let cities = wodOwnedCitiesForLocalPlayer();
+    // (a redraw between pressing and letting go of a button would lose the click)
+    if(live && wrap._wodPointerDown) return;
+    const cities = wodOwnedCitiesForLocalPlayer();
     if(!cities.length) {
-        wrap.innerHTML = '<div class="cities-empty">No owned cities yet.</div>';
+        if(wrap._wodShape !== '') { wrap._wodShape = ''; wrap.innerHTML = '<div class="cities-empty">No owned cities yet.</div>'; }
         return;
     }
-    let lo = wodLocalPlayerOwner();
+    const lo = wodLocalPlayerOwner(), esc = wodEscapeHtmlLite;
     let selectedId = null;
-    for(let s of gameData.selection || []) {
-        if(s && s.id && s.owner === lo) { selectedId = s.id; break; }
+    for(let s of gameData.selection || []) if(s && s.id && s.owner === lo) { selectedId = s.id; break; }
+    const cells = new Map();
+    let cash = 0, mp = 0, docks = 0;
+    for(const city of cities) {
+        const p = wodCityRowParts(city, lo, selectedId);
+        cash += p.cash; mp += p.mp; docks += p.docks;
+        cells.set(city.id, { name: p.name, cash: p.cashTxt, mp: p.mpTxt, bldg: p.bldg, orders: p.orders, actions: p.actions, train: p.train, sel: p.sel });
     }
-    let rows = '';
-    let cards = '';
-    for(let city of cities) {
-        let cash = getCityIncome(city);
-        let mp = getCityManpowerIncome(city);
-        let canFactory = cityEligibleForBuildPlacementForOwner(city, 'factory', lo);
-        let canFarm = cityEligibleForBuildPlacementForOwner(city, 'farm', lo);
-        let canHarbor = cityEligibleForBuildPlacementForOwner(city, 'harbor', lo);
-        let name = wodEscapeHtmlLite(city.name || 'Town');
-        let cid = wodEscapeHtmlLite(city.id);
-        let sel = city.id === selectedId ? ' cities-row--selected' : '';
-        let cashTxt = '+$' + cash.toLocaleString('en-US', { maximumFractionDigits: 1 }) + '/s';
-        let mpTxt = '+' + mp.toLocaleString('en-US', { maximumFractionDigits: 1 }) + ' MP/s';
-        let factorySlot = city.hasFactory
-            ? '<span class="cities-bldg is-built" title="Factory">Factory</span>'
-            : '<span class="cities-bldg is-missing" title="No factory">Factory</span>';
-        let farmSlot = city.hasFarm
-            ? '<span class="cities-bldg is-built" title="Granary">Granary</span>'
-            : '<span class="cities-bldg is-missing" title="No granary">Granary</span>';
-        let harborSlot = city.hasHarbor
-            ? '<span class="cities-bldg is-built" title="Admiralty">Admiralty</span>'
-            : '<span class="cities-bldg is-missing" title="No admiralty">Admiralty</span>';
-        let actions = '';
-        if(!city.hasFactory) {
-            actions += '<button type="button" class="cities-build-btn" data-city-build="' + cid + '" data-mode="factory"' +
-                (canFactory ? '' : ' disabled') +
-                ' title="Build Factory ($' + WOD_PRICE_FACTORY + ', ' + WOD_BUILD_LUMBER.factory + ' bricks)">+ Factory $' + (WOD_PRICE_FACTORY / 1000) + 'k</button>';
+    // The rows and cards themselves are drawn again only when the towns or the selected one change; the cells are
+    // filled in below.
+    const shape = cities.map(c => c.id).join('|') + '#' + (selectedId || '');
+    const active = document.activeElement && wrap.contains(document.activeElement) ? document.activeElement : null;
+    const focusSel = active ? (active.dataset.cityBuild ? '[data-city-build="' + active.dataset.cityBuild + '"][data-mode="' + active.dataset.mode + '"]' :
+        active.dataset.cityTrain ? '[data-city-train="' + active.dataset.cityTrain + '"][data-mode="' + active.dataset.mode + '"]' :
+        active.dataset.cityFocus ? '[data-city-focus="' + active.dataset.cityFocus + '"]' : '') : '';
+    if(wrap._wodShape !== shape) {
+        let rows = '', cards = '';
+        for(const city of cities) {
+            const cid = esc(city.id), sel = cells.get(city.id).sel;
+            const train = '<div class="cities-train"><span class="cities-train-label">Train</span><div class="cities-train-btns" data-cell="train"></div></div>';
+            rows += '<tbody class="cities-town' + (sel ? ' cities-town--selected' : '') + '"><tr class="cities-row' + sel + '" data-city-id="' + cid + '">' +
+                '<td class="cities-cell-name" data-cell="name"></td><td data-cell="cash"></td><td data-cell="mp"></td>' +
+                '<td><div class="cities-bldg-slots" data-cell="bldg"></div></td><td><div class="cities-orders" data-cell="orders"></div></td>' +
+                '<td><div class="cities-actions" data-cell="actions"></div></td></tr>' +
+                '<tr class="cities-train-row" data-city-id="' + cid + '"><td colspan="6">' + train + '</td></tr></tbody>';
+            cards += '<article class="cities-card' + sel + '" data-city-id="' + cid + '">' +
+                '<div class="cities-card-head"><div class="cities-cell-name" data-cell="name"></div><div class="cities-card-yields"><span data-cell="cash"></span><span data-cell="mp"></span></div></div>' +
+                '<div class="cities-bldg-slots" data-cell="bldg"></div><div class="cities-orders" data-cell="orders"></div>' + train +
+                '<div class="cities-actions" data-cell="actions"></div></article>';
         }
-        if(!city.hasFarm) {
-            actions += '<button type="button" class="cities-build-btn" data-city-build="' + cid + '" data-mode="farm"' +
-                (canFarm ? '' : ' disabled') +
-                ' title="Build Granary ($' + WOD_PRICE_FARM + ', ' + WOD_BUILD_LUMBER.farm + ' bricks)">+ Granary $' + (WOD_PRICE_FARM / 1000) + 'k</button>';
-        }
-        if(!city.hasHarbor) {
-            actions += '<button type="button" class="cities-build-btn" data-city-build="' + cid + '" data-mode="harbor"' +
-                (canHarbor ? '' : ' disabled') +
-                ' title="Build Admiralty ($' + WOD_PRICE_HARBOR + ', ' + WOD_BUILD_LUMBER.harbor + ' bricks)">+ Admiralty $' + (WOD_PRICE_HARBOR / 1000) + 'k</button>';
-        }
-        let job = wodCityProductionJob(city);
-        let actionsOrDone = job ? '<span class="cities-complete">' + wodProductionLabel(job.mode) + ' · ' + Math.ceil(job.remaining) + 's</span>' : (actions || '<span class="cities-complete">Complete</span>');
-        rows += '<tr class="cities-row' + sel + '" data-city-id="' + cid + '">' +
-            '<td><button type="button" class="cities-name-btn" data-city-focus="' + cid + '">' + name + '</button></td>' +
-            '<td><span class="cities-yield">' + cashTxt + '</span></td>' +
-            '<td><span class="cities-yield cities-yield-mp">' + mpTxt + '</span></td>' +
-            '<td><div class="cities-bldg-slots">' + factorySlot + farmSlot + harborSlot + '</div></td>' +
-            '<td><div class="cities-actions">' + actionsOrDone + '</div></td>' +
-            '</tr>';
-        cards += '<article class="cities-card' + sel + '" data-city-id="' + cid + '">' +
-            '<div class="cities-card-head">' +
-                '<button type="button" class="cities-name-btn" data-city-focus="' + cid + '">' + name + '</button>' +
-                '<div class="cities-card-yields">' +
-                    '<span class="cities-yield">' + cashTxt + '</span>' +
-                    '<span class="cities-yield cities-yield-mp">' + mpTxt + '</span>' +
-                '</div>' +
-            '</div>' +
-            '<div class="cities-bldg-slots">' + factorySlot + farmSlot + harborSlot + '</div>' +
-            '<div class="cities-actions">' + actionsOrDone + '</div>' +
-            '</article>';
+        const scroll = wrap.scrollTop;
+        wrap._wodShape = shape;
+        wrap.innerHTML = '<div class="cities-summary" data-cities-summary aria-label="All your towns"></div>' +
+            '<table class="cities-chart" aria-label="Owned cities">' +
+            '<thead><tr><th>City</th><th>Money</th><th>Manpower</th><th>Buildings</th><th>Orders</th><th>Build</th></tr></thead>' + rows + '</table>' +
+            '<div class="cities-card-list" aria-label="Owned cities">' + cards + '</div>';
+        wrap.scrollTop = scroll;
     }
-    wrap.innerHTML =
-        '<table class="cities-chart" aria-label="Owned cities">' +
-        '<thead><tr><th>City</th><th>Gold</th><th>Manpower</th><th>Buildings</th><th>Construct</th></tr></thead>' +
-        '<tbody>' + rows + '</tbody></table>' +
-        '<div class="cities-card-list" aria-label="Owned cities">' + cards + '</div>';
-    wodInitRecruitInfoButtons(wrap);
+    const n = cities.length, count = flag => cities.filter(c => c[flag]).length;
+    const worked = (gameData.resourceSites || []).filter(s => s.built === lo && wodSiteActive(s)).length;
+    const deposits = (gameData.resourceSites || []).filter(s => wodSiteTileOwner(s) === lo).length;
+    const plans = wodUnpaidPlans(lo).length;
+    const chip = (label, value) => '<span class="cities-sum"><span>' + esc(label) + '</span><strong>' + value + '</strong></span>';
+    wodCitiesSetCell(wrap.querySelector('[data-cities-summary]'),
+        chip('Towns', n) + chip('Money', '+$' + cash.toLocaleString('en-US', { maximumFractionDigits: 1 }) + '/s') +
+        chip('Manpower', '+' + mp.toLocaleString('en-US', { maximumFractionDigits: 1 }) + ' MP/s') +
+        chip('Bricks', formatFullCount(Math.floor(wodPlayerLumber(lo))) + ' · ' + wodFormatLumberRate(wodOwnerCommandLumber(lo))) +
+        chip('Factories', count('hasFactory') + ' of ' + n) + chip('Granaries', count('hasFarm') + ' of ' + n) + chip('Admiralties', count('hasHarbor') + ' of ' + n) +
+        chip('Docks', docks) + chip('Deposits worked', worked + ' of ' + deposits) + (plans ? chip('Buildings waiting for money', plans) : ''));
+    for(const el of wrap.querySelectorAll('[data-cell]')) {
+        const host = el.closest('[data-city-id]'), c = host && cells.get(host.getAttribute('data-city-id'));
+        if(c) wodCitiesSetCell(el, c[el.dataset.cell] || '');
+    }
+    // (a button that was focused and has just been drawn again keeps the focus)
+    if(focusSel && !active.isConnected) { try { const el = wrap.querySelector(focusSel); if(el) el.focus({ preventScroll: true }); } catch(_) {} }
 }
 function wodFindOwnedCityById(cityId) {
     if(!cityId) return null;
@@ -728,6 +837,8 @@ function wodBuildAtCityFromList(cityId, mode) {
     let city = wodFindOwnedCityById(cityId);
     let lo = wodLocalPlayerOwner();
     if(!city || !mode) return;
+    // (a town that is busy, or has orders waiting, or can't pay for this yet: the order joins its line)
+    if(wodIsQueueMode(mode) && wodTrainShouldQueue(city, lo, mode)) { wodPickQueueTraining(city, mode, lo); refreshWodCitiesPanel(); return; }
     if(!cityEligibleForBuildPlacementForOwner(city, mode, lo)) {
         showNotification(wodExplainBuildBlockReason(mode, lo, city), 'warning', { at: city, quick: true });
         refreshWodCitiesPanel();
@@ -735,6 +846,7 @@ function wodBuildAtCityFromList(cityId, mode) {
     }
     if(gameData.mp && gameData.mp.enabled && !gameData.mp.isHost) {
         if(wodMpSendCmd({ kind: 'build', mode, cq: city.q, cr: city.r })) {
+            if(wodIsQueueMode(mode)) wodAddOrderPop(city, mode, 1);
             refreshWodCitiesPanel();
         }
         return;
@@ -742,10 +854,29 @@ function wodBuildAtCityFromList(cityId, mode) {
     if(!wodApplyBuildAtCityForOwner(city,mode,lo))showNotification(wodExplainBuildBlockReason(mode,lo,city),'warning',{at:city,quick:true});
     refreshWodCitiesPanel();
 }
+/** A unit ordered from the Cities tab: one, or five with Shift (as many as you can afford). Ships go to the town's dock. */
+/** Orders placed from the Cities list's Train rows (the tutorial's Cities step waits for one). */
+let wodCitiesTrainOrders = 0;
+function wodTrainAtCityFromList(cityId, mode, batch) {
+    if(gameState !== 'PLAYING' || gameData._spectator || !WOD_REPEAT_TYPES.includes(mode)) return;
+    const city = wodFindOwnedCityById(cityId), lo = wodLocalPlayerOwner();
+    if(!city) return;
+    const place = wodIsDockMode(mode) ? wodCityShipDock(city, mode, lo) : city;
+    if(!place) { showNotification(wodRepeatFitError(city, mode, lo) || wodExplainBuildBlockReason(mode, lo, city), 'warning', { at: city, quick: true }); return; }
+    const orders = () => (gameData.constructionJobs || []).filter(j => j.owner === lo).length + (gameData.trainQueue || []).filter(o => o.owner === lo).length;
+    const before = orders();
+    if(batch) wodPickBatchTraining(place, mode, lo, WOD_TRAIN_BATCH);
+    else if(place.isDock) wodTrainAtDock(place, mode);
+    else wodBuildAtCityFromList(cityId, mode);
+    if(orders() > before) wodCitiesTrainOrders++;
+    refreshWodCitiesPanel();
+}
 function wodInitCitiesPanelClicks() {
     let wrap = document.getElementById('citiesChartWrap');
     if(!wrap || wrap._wodCitiesBound) return;
     wrap._wodCitiesBound = true;
+    wrap.addEventListener('pointerdown', () => { wrap._wodPointerDown = true; });
+    for(const t of ['pointerup', 'pointercancel', 'pointerleave']) wrap.addEventListener(t, () => { wrap._wodPointerDown = false; });
     wrap.addEventListener('click', (ev) => {
         let t = ev.target;
         if(!t || !t.closest) return;
@@ -759,6 +890,12 @@ function wodInitCitiesPanelClicks() {
         if(buildBtn && !buildBtn.disabled) {
             ev.preventDefault();
             wodBuildAtCityFromList(buildBtn.getAttribute('data-city-build'), buildBtn.getAttribute('data-mode'));
+            return;
+        }
+        let trainBtn = t.closest('[data-city-train]');
+        if(trainBtn && !trainBtn.disabled) {
+            ev.preventDefault();
+            wodTrainAtCityFromList(trainBtn.getAttribute('data-city-train'), trainBtn.getAttribute('data-mode'), ev.shiftKey);
         }
     });
 }
@@ -838,9 +975,12 @@ function wodSyncBalanceExplain(inputId, detailId) {
     let d = document.getElementById(detailId);
     if(d) d.textContent = wodMapBalanceText(el.checked).line;
 }
+/** "1 of each", "2 of each": deposits of each kind per player, as the setup's options say it. */
+function wodResourcesPerPlayerText(n) { return n === 3 ? '3 of each' : n === 2 ? '2 of each' : '1 of each'; }
 /** Skirmish setup: the switches' words, the Balance line, your colour swatch and the one-line map summary. */
 function wodSyncSetupMapUi() {
     wodSyncBalanceExplain('setupMapBalance', 'setupMapBalanceDetail');
+    if(typeof wodSyncStartSliders === 'function') wodSyncStartSliders();
     wodSyncSwitchState(document.getElementById('setupFogOfWar'));
     let col = document.getElementById('setupPlayerColor'), sw = document.getElementById('setupPlayerColorSwatch');
     if(col && sw) sw.style.background = col.value;
@@ -851,8 +991,15 @@ function wodSyncSetupMapUi() {
     let players = 1 + (typeof wodCurrentSetupAiCount === 'function' ? wodCurrentSetupAiCount() : 1);
     if(gameData.loadedCustomMap) { sum.textContent = 'Loaded map · ' + players + ' players'; return; }
     let towns = parseInt((document.getElementById('setupCitiesPerPlayer') || {}).value, 10) || 2;
+    let res = parseInt((document.getElementById('setupResourcesPerPlayer') || {}).value, 10) || 1;
     let bal = document.getElementById('setupMapBalance');
-    const parts = [text('setupMapSize'), text('setupMapShape'), players + ' players', towns === 1 ? '1 city each' : towns + ' cities each', wodMapBalanceText(!bal || bal.checked).short];
+    const parts = [text('setupMapSize'), text('setupMapShape'), players + ' players'];
+    const teamSizes = typeof wodSetupTeamSizesText === 'function' ? wodSetupTeamSizesText() : '';
+    if(teamSizes) parts.push('Teams ' + teamSizes);
+    parts.push(towns === 1 ? '1 city each' : towns + ' cities each');
+    if(res === 2) parts.push('2 of each resource');
+    else if(res === 3) parts.push('3 of each resource');
+    parts.push(wodMapBalanceText(!bal || bal.checked).short);
     sum.replaceChildren(...parts.flatMap((p, i) => { const s = document.createElement('span'); s.textContent = p; return i ? [document.createTextNode(' · '), s] : [s]; }));
 }
 function initSetupPanelBindings() {
@@ -863,8 +1010,8 @@ function initSetupPanelBindings() {
     function regenerateSetupPreview(ev) {
         let setupPanel = document.getElementById('setupPanel');
         if(!setupPanel || setupPanel.classList.contains('hidden')) return;
-        // Player count and towns per player only move borders and towns: keep the terrain.
-        let politicsOnly = !!(ev && ev.target && (ev.target.id === 'setupAI' || ev.target.id === 'setupCitiesPerPlayer') && typeof wodCanRegeneratePoliticsOnly === 'function' && wodCanRegeneratePoliticsOnly());
+        // Player count, towns and resources per player only move borders, towns and deposits: keep the terrain.
+        let politicsOnly = !!(ev && ev.target && (ev.target.id === 'setupAI' || ev.target.id === 'setupCitiesPerPlayer' || ev.target.id === 'setupResourcesPerPlayer') && typeof wodCanRegeneratePoliticsOnly === 'function' && wodCanRegeneratePoliticsOnly());
         previewMap(politicsOnly ? { politicsOnly: true } : {});
     }
     // Balance changes the terrain itself (symmetric or free-form): always a new map.
@@ -877,6 +1024,11 @@ function initSetupPanelBindings() {
     if(citiesSel && !citiesSel._wodBound) {
         citiesSel._wodBound = true;
         citiesSel.addEventListener('change', regenerateSetupPreview);
+    }
+    let resSel = document.getElementById('setupResourcesPerPlayer');
+    if(resSel && !resSel._wodBound) {
+        resSel._wodBound = true;
+        resSel.addEventListener('change', regenerateSetupPreview);
     }
     if(shapeSel && !shapeSel._wodBound) {
         shapeSel._wodBound = true;
@@ -1771,6 +1923,20 @@ function wodDisarmMapPreviewSpinner(canvasId) {
         busy.setAttribute('aria-hidden', 'true');
     }
 }
+/** The banner at the start of a skirmish team game: who your teammate is (the lobby has its own, wodMpAnnounceTeams). */
+function wodAnnounceSkirmishTeams() {
+    const sides = [...new Set(gameData.cities.map(c => c.owner).filter(o => o > 0))].sort((a, b) => a - b);
+    const mates = sides.filter(o => o !== 1 && wodAreAllies(o, 1));
+    const name = o => wodSideLabel(o);
+    const msg = !mates.length ? 'You play alone against the other team.' : mates.length === 1 ? 'Your teammate is ' + name(mates[0]) + '.' :
+        'Your teammates are ' + name(mates[0]) + ' and ' + name(mates[1]) + '.';
+    let tries = 0;
+    (function show() {
+        if(!gameData._skirmishTeams || gameData.menuAttractMode) return;
+        if(gameState === 'PLAYING' && gameData._matchReadyForEndChecks) showNotification(msg, 'info', { title: 'Team game', duration: 9000 });
+        else if(++tries < 240) setTimeout(show, 500);
+    })();
+}
 function previewLoadedMap(canvasOrId) {
     let prevCanvas = canvasOrId;
     if(typeof canvasOrId === 'string') prevCanvas = document.getElementById(canvasOrId);
@@ -1785,6 +1951,9 @@ function previewLoadedMap(canvasOrId) {
     prevCanvas.width = w;
     prevCanvas.height = h;
 
+    // (the key of the resource marks shows once the marks are drawn)
+    const siteKey = document.getElementById(prevCanvas.id === 'mapPreview' ? 'mapPreviewKey' : prevCanvas.id === 'mpLobbyMapPreview' ? 'mpLobbyMapPreviewKey' : '');
+    if(siteKey) siteKey.hidden = true;
     let pCtx = prevCanvas.getContext('2d');
     pCtx.clearRect(0, 0, prevCanvas.width, prevCanvas.height);
     pCtx.fillStyle = '#154360';
@@ -1837,6 +2006,12 @@ function previewLoadedMap(canvasOrId) {
             pCtx.rect(px - sz / 2, py - sz / 2, sz, sz);
             pCtx.fill();
             pCtx.stroke();
+        }
+        // every side's ore, clay and salt deposits (js/resources.js)
+        const sites = gameData.resourceSites || [];
+        if(sites.length) {
+            wodDrawPreviewSites(pCtx, sites, cx, cy, scale);
+            if(siteKey) siteKey.hidden = false;
         }
     }
 }
@@ -2071,7 +2246,19 @@ async function initGame() {
     }
     // Final launch boundary covers procedural, preview, custom-map and campaign paths.
     wodNormalizeStartingCityEconomy();
-    // Every side gets its three empty resource sites and a lumber stock (js/resources.js).
+    // A skirmish played in teams (Players > Game mode, js/core.js): every pair of teammates are allies all match.
+    gameData._skirmishTeams = false;
+    if(!launchingMission && !launchingCampaign && !(gameData.mp && gameData.mp.enabled) && typeof wodSkirmishTeamAlliances === 'function') {
+        const pairs = wodSkirmishTeamAlliances(), owners = new Set(gameData.cities.map(c => c.owner));
+        if(pairs && pairs.length && pairs.every(p => p.every(o => owners.has(o)))) {
+            gameData.alliances = wodNormalizeAlliances(pairs);
+            gameData._skirmishTeams = true;
+            wodAnnounceSkirmishTeams();
+        }
+    }
+    // Every side gets its empty resource sites (one of each kind, or what the setup asked for) and a lumber stock
+    // (js/resources.js).
+    if(!launchingMission && !launchingCampaign) gameData.sitesPerKind = wodResourcesPerPlayerSetting();
     wodResetResourceSitesForMatch();
     wodEnsureResourceSites();
     gameData._launchingMission = false;

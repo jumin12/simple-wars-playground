@@ -58,7 +58,14 @@ const server=H.createStaticServer();
    return{complete,owners:[...doc.querySelectorAll('[data-stats-owner]')].map(card=>({owner:card.dataset.statsOwner,counts:Object.fromEntries([...card.querySelectorAll('[data-stats-unit-type]')].map(row=>[row.dataset.statsUnitType,row.querySelector('dd').textContent]))}))};
   }));
   assert(results.unitColumns.every(report=>report.owners.every(row=>Object.keys(row.counts).length===8&&Object.values(row.counts).every(n=>n==='1'))),'every unit class has its own live and completed-report value');
-  assert.equal(await page.locator('#ui-ships').textContent(),'1');assert.equal(await page.locator('#ui-transports').textContent(),'1');assert.equal(await page.locator('#ui-supply-ships').textContent(),'1');
+  // (the Forces page's Army composition, drawn by the report since 2026-12-15: the HUD no longer writes into it)
+  const naval=await page.evaluate(()=>{const sec=[...document.querySelectorAll('#wodStatsForcesDetail .battle-section')].find(s=>s.querySelector('h3').textContent==='Army composition');const v=t=>[...sec.querySelectorAll('.battle-stat')].find(b=>b.querySelector('span').textContent===wodProductionLabel(t))?.querySelector('strong').textContent;return [v('ship'),v('transport'),v('supply')];});
+  assert.deepEqual(naval,['1','1','1'],'the Forces page counts each kind of ship '+JSON.stringify(naval));
+  const heads=await page.evaluate(()=>Object.fromEntries(['Economy','Forces','Combat'].map(p=>[p,[...document.querySelectorAll('#wodStats'+p+'Detail .battle-section h3')].map(h=>h.textContent)])));
+  for(const h of['Money','Manpower','Bricks','Infrastructure','Orders','Construction completed','Convoys and trade'])assert(heads.Economy.includes(h),'Economy has '+h+' '+heads.Economy);
+  for(const h of['Personnel and equipment','Army composition','Ranks','Unit groups','Readiness & supply'])assert(heads.Forces.includes(h),'Forces has '+h+' '+heads.Forces);
+  for(const h of['Your losses','Enemy casualties','Combat record'])assert(heads.Combat.includes(h),'Combat has '+h+' '+heads.Combat);
+  results.reportSections=heads;
   results.tabs=[];
   for(const width of[1440,768,390,320]){
    await page.setViewportSize({width,height:width>900?1000:844});

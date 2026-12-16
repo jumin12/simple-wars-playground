@@ -475,7 +475,7 @@ function wodStepConvoyCapture(unit, dt) {
                 unit.name = "Captured " + wodConvoyName(wodConvoyCargo(unit), !!unit.convoySeaRoute, unit.owner);
                 if(prevConvOwner === wodLocalPlayerOwner()) showNotification('A convoy carrying ' + wodConvoyCargoText(unit) + ' was captured.', 'warning', { at: unit });
                 else if(captor.owner === wodLocalPlayerOwner()) showNotification('Convoy captured: ' + wodConvoyCargoText(unit) + ' on its way to your nearest town.', 'success', { at: unit });
-                if(prevConvOwner>0&&prevConvOwner!==captor.owner)wodRecordOwnerLifetime(captor.owner,'convoysCaptured',1);
+                if(prevConvOwner>0&&prevConvOwner!==captor.owner){wodRecordOwnerLifetime(captor.owner,'convoysCaptured',1);wodBattleMetric(prevConvOwner,'convoysLost',1);}
                 // (counted against the trade link it was on: js/trade.js)
                 if(typeof wodTradeNoteCapture === 'function') wodTradeNoteCapture(unit, prevConvOwner);
                 // It sets off for the captor's nearest town it has a road to, on a new fixed route from where it

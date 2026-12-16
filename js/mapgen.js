@@ -2142,13 +2142,15 @@ function wodBridgeSpanPlan(aq, ar, bq, br, owner, opts) {
     if(err === 'Both bridge ends must touch land.' && plan.banks.some(h => h.type === 'urban'))
         err = 'Bridge ends must rest on open land, not on town streets.';
     if(!err && !opts.editor && wodBridgePendingJobConflict(plan.record)) err = 'A bridge is already under construction at this crossing.';
-    if(!err && owner > 0 && !opts.skipCost && wodPlayerTreasury(owner) < plan.cost)
+    if(!err && owner > 0 && !opts.skipCost && !(typeof wodOwnerPlans === 'function' && wodOwnerPlans(owner)) && wodPlayerTreasury(owner) < plan.cost)
         err = 'Not enough money: this bridge costs $' + plan.cost.toLocaleString('en-US') + ' (you have $' + Math.floor(wodPlayerTreasury(owner)).toLocaleString('en-US') + ').';
     plan.error = err || null;
     return plan;
 }
 function wodBridgePlacementError(br, owner, skipCost=false, cost=null) {
     if(!br) return 'Invalid bridge.';
+    // (a player's bridge may wait for its money: js/production.js wodOwnerPlans)
+    if(owner > 0 && typeof wodOwnerPlans === 'function' && wodOwnerPlans(owner)) skipCost = true;
     let probe = wodNormalizeBridgeRecord(Object.assign({}, br));
     if(!probe) return 'Invalid bridge.';
     let keys = wodBridgeFootprintHexKeys(probe);
@@ -3636,6 +3638,15 @@ function wodCitiesPerPlayerSetting() {
     if(!(v >= 1 && v <= 4)) v = parseInt(gameData.citiesPerPlayer, 10);
     return v >= 1 && v <= 4 ? v : 2;
 }
+/** Deposits of each kind per player asked for in setup (1-3, default 1, on any map size). Campaign battles and the
+ *  menu's background battle keep one of each. */
+function wodResourcesPerPlayerSetting() {
+    if(gameData._campaignRun || gameData.menuAttractMode) return 1;
+    let el = document.getElementById('setupResourcesPerPlayer');
+    let v = parseInt(el && el.value, 10);
+    if(!(v >= 1 && v <= 3)) v = parseInt(gameData.sitesPerKind, 10);
+    return v >= 1 && v <= 3 ? v : 1;
+}
 /** Step graph of one landmass for wodLandPathField: the 8 neighbours plus the 8 knight moves,
  *  so rings of equal distance are close to round instead of diamonds or octagons. A step is
  *  only legal when the cells it squeezes between are land too, so no path cuts a water corner. */
@@ -4375,6 +4386,8 @@ async function assignStartingCities() {
     let useMapFileStartEconomy = !!(preserveLoadedLayout && gameData._mapExportHadStartEconomy);
     // (each side's lumber from the map file, read when the match's sites are set up: wodStartLumberFor)
     gameData._matchStartLumber = useMapFileStartEconomy ? wodNormalizeStartLumber(gameData.startLumberByOwner) : null;
+    // (the setup's Starting bricks for every side, when the map file sets none)
+    gameData._matchStartBricks = useMapFileStartEconomy ? 0 : wodMatchStartAmount('bricks');
     // Clear entities for procedural maps; keep authored units on loaded library / editor exports.
     if(!preserveLoadedLayout && !gameData._wodMpLaunchFromCommitted) gameData.entities = [];
     gameData._generalMap = null;
@@ -4382,7 +4395,7 @@ async function assignStartingCities() {
         gameData.money = parseInt(document.getElementById('setupMoney').value) || 10000;
         gameData.aiMoneyByOwner = {};
         gameData.aiManpowerByOwner = {};
-        gameData.manpower = 5000;
+        gameData.manpower = wodMatchStartAmount('manpower');
     } else {
         if(!gameData.aiMoneyByOwner) gameData.aiMoneyByOwner = {};
         if(!gameData.aiManpowerByOwner) gameData.aiManpowerByOwner = {};
@@ -4434,7 +4447,7 @@ async function assignStartingCities() {
         let locO = (!gameData.mp || !gameData.mp.enabled) ? 1 : (gameData.mp.localSlot || 1);
         for(let owner of ownersList) {
             gameData.aiMoneyByOwner[owner] = owner === locO ? 0 : (parseInt(document.getElementById('setupMoney').value) || 10000);
-            gameData.aiManpowerByOwner[owner] = owner === locO ? 0 : 5000;
+            gameData.aiManpowerByOwner[owner] = owner === locO ? 0 : wodMatchStartAmount('manpower');
         }
 
         wodNormalizeStartingCityEconomy(ownersList);
@@ -4442,7 +4455,11 @@ async function assignStartingCities() {
         // Keep water claimed for naval play; visible frontlines stop at the open sea.
         wodAssignAllWaterFromNearestLand(true);
         // Balanced maps: every side's ore, clay and salt deposits turned from one model, like its towns (js/resources.js).
-        if(!gameData._resourceSitesAuthored) wodSymMirrorResourceSites(ownersList);
+        // Other maps get theirs here too, so the preview shows them (before, they were placed only as the match started).
+        if(!gameData._resourceSitesAuthored && !wodSymMirrorResourceSites(ownersList)) {
+            gameData.resourceSites = [];
+            wodPlaceResourceSitesForOwners(ownersList);
+        }
         if(!(gameData._mapGenOptions && gameData._mapGenOptions.units === false) && !gameData._wodMpLaunchFromCommitted) {
             gameData.entities = [];
             gameData._generalMap = null;
@@ -4470,7 +4487,7 @@ async function assignStartingCities() {
         wodReduceAuthoredStartingArmy(ownersList);
         let locO = 1;
         let startMoney = parseInt(document.getElementById('setupMoney').value, 10) || 10000;
-        let startMp = 5000;
+        let startMp = wodMatchStartAmount('manpower');
         if(!useMapFileStartEconomy) {
             gameData.money = startMoney;
             gameData.manpower = startMp;
@@ -4639,7 +4656,7 @@ async function assignStartingCities() {
         startCity.hasFactory = false;
         startCities.push(startCity);
         gameData.aiMoneyByOwner[owner] = owner === locO ? 0 : (parseInt(document.getElementById('setupMoney').value) || 10000);
-        gameData.aiManpowerByOwner[owner] = owner === locO ? 0 : 5000;
+        gameData.aiManpowerByOwner[owner] = owner === locO ? 0 : wodMatchStartAmount('manpower');
     }
 
     wodBalanceCityCountsAmongOwners(ownersList, new Set(startCities));
@@ -5064,6 +5081,7 @@ async function generateMap() {
 
     gameData._wodProcgenBorderFirstApplied = false;
     gameData.citiesPerPlayer = wodCitiesPerPlayerSetting();
+    gameData.sitesPerKind = wodResourcesPerPlayerSetting();
     if(wantCities && wantTerritory) {
         // Retry borders/cities on the same terrain before discarding it (3+ AI used to
         // burn minutes regenerating islands when city packing/fair-start failed).

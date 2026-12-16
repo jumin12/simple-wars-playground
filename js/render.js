@@ -76,7 +76,8 @@ function wodDrawCitiesLayer(ctx, view) {
         bmPickEligible = new Set();
         for(let ci = 0, cl = gameData.cities.length; ci < cl; ci++) {
             let c = gameData.cities[ci];
-            if(c.owner === wodLocalPlayerOwner() && c.id && cityEligibleForBuildPlacement(c, gameData.buildMode))
+            // (a busy town whose line can take the order is circled too)
+            if(c.owner === wodLocalPlayerOwner() && c.id && wodPlaceTakesOrder(c, gameData.buildMode, c.owner))
                 bmPickEligible.add(c.id);
         }
     }
@@ -164,20 +165,31 @@ function wodDrawCitiesLayer(ctx, view) {
  *  see the site; their recruits are not. Only our own used to be drawn, so in multiplayer nobody saw anyone else's and
  *  the computer's building went unseen. Drawn over bridges and buildings (wodDrawStructuresLayer). */
 const WOD_VISIBLE_BUILD_MODES = new Set(['fort','hospital','bridge','factory','farm','harbor','dock','mine','lumbercamp','farmstead']);
-function wodDrawConstructionJobs(ctx, gfxLite) {
+// (a dock ghost is drawn from a copy: wodDrawDock keeps its facing on the object it draws)
+const wodGhostDocks = new WeakMap();
+// A building of ours that waits for the money (js/production.js wodPayOrPlan) is drawn as a faint ghost with a pause
+// sign where the clock would be; other players never see it.
+function wodDrawConstructionJobs(ctx, gfxLite, skip) {
     const jobs = gameData.constructionJobs;
     if(!jobs || !jobs.length) return;
     const lo = wodLocalPlayerOwner(), timerScale = Math.max(0.05, gameData.camera.zoom || 1), fog = wodFogActive();
     ctx.save();
     for(const j of jobs) {
         if(!j || !Number.isFinite(j.x) || !Number.isFinite(j.y) || !(j.total > 0)) continue;
+        if(skip && skip.has(j)) continue;   // (a town's or dock's own order: its strip shows it)
         const mine = j.owner === lo;
         if(!mine) {
-            if(!WOD_VISIBLE_BUILD_MODES.has(j.mode)) continue;
+            if(j.unpaid || !WOD_VISIBLE_BUILD_MODES.has(j.mode)) continue;
             if(fog && !gameData._spectator) { const h = getNearestHexToPoint(j.x, j.y); if(!h || !wodFogHexVisible(h)) continue; }
         }
         const col = mine ? '#f1c40f' : (wodFactionColor(j.owner) || '#bdc3c7');
         if(j.mode === 'hospital') { ctx.save(); ctx.globalAlpha = .4; wodDrawHospital(ctx, j); ctx.restore(); }
+        if(j.mode === 'fort') { ctx.save(); ctx.globalAlpha = .4; drawFortSticker(ctx, j, wodFactionColor(j.owner) || '#2ecc71', gfxLite, null); ctx.restore(); }
+        if(j.mode === 'dock') {
+            let g = wodGhostDocks.get(j);
+            if(!g) { g = { q: j.q, r: j.r, x: j.x, y: j.y, owner: j.owner }; wodGhostDocks.set(j, g); }
+            ctx.save(); ctx.globalAlpha = .4; wodDrawDock(ctx, g); ctx.restore();
+        }
         if(wodIsSiteMode(j.mode)) { ctx.save(); ctx.globalAlpha = .45; wodDrawSiteArt(ctx, j.mode, j.x, j.y, wodFactionColor(j.owner) || '#95a5a6', 1); ctx.restore(); }
         if(j.mode === 'bridge') {
             drawBridgeSticker(ctx, j, gfxLite, null, .35);
@@ -185,6 +197,13 @@ function wodDrawConstructionJobs(ctx, gfxLite) {
             ctx.setLineDash([6 / timerScale, 4 / timerScale]); ctx.strokeRect(-j.w / 2, -j.h / 2, j.w, j.h); ctx.restore();
         }
         const x = j.x + 38 / timerScale, y = j.y - 22 / timerScale, r = 12 / timerScale;
+        if(j.unpaid) {
+            // (waits for the money: a pause sign; clicking it cancels the building, js/main.js)
+            ctx.fillStyle = '#101e2bee'; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+            ctx.strokeStyle = '#d9a441'; ctx.lineWidth = 2 / timerScale; ctx.setLineDash([3 / timerScale, 2.5 / timerScale]); ctx.stroke(); ctx.setLineDash([]);
+            ctx.fillStyle = '#f0c36a'; ctx.fillRect(x - 3.6 / timerScale, y - 4.5 / timerScale, 2.6 / timerScale, 9 / timerScale); ctx.fillRect(x + 1 / timerScale, y - 4.5 / timerScale, 2.6 / timerScale, 9 / timerScale);
+            continue;
+        }
         ctx.fillStyle = '#101e2bee'; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
         ctx.strokeStyle = '#526779'; ctx.lineWidth = 2 / timerScale; ctx.stroke();
         ctx.strokeStyle = col; ctx.beginPath(); ctx.arc(x, y, r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.max(0, Math.min(1, 1 - j.remaining / j.total))); ctx.stroke();
@@ -193,27 +212,180 @@ function wodDrawConstructionJobs(ctx, gfxLite) {
     }
     ctx.restore();
 }
-/** A loop badge under the town (or dock) of ours that keeps training a unit (js/production.js, repeat training). */
-function wodDrawRepeatBadges(ctx) {
-    const list = gameData.repeatTrain;
-    if(!list || !list.length) return;
-    const lo = wodLocalPlayerOwner(), z = Math.max(0.05, gameData.camera.zoom || 1);
+/** The strip over each town (or dock) of ours that is making something, in place of the clock and the "+n" badge that
+ *  stood beside it until 2026-12-15: what it makes now in a ring that fills, with the seconds left; then what waits in
+ *  its line, the next one first; then a loop when it keeps training. A town that is free while its line can't start yet
+ *  (no money or manpower) shows a pause sign in place of the ring. The same size at any zoom. Units are drawn as they
+ *  look on the map and buildings as the marks under a town that has them, so both follow the era and the map style. */
+function wodProductionStripData() {
+    const lo = wodLocalPlayerOwner(), byKey = new Map(), jobs = new Set();
+    const entry = (key, place) => { let e = byKey.get(key); if(!e) { e = { key, place, job: null, line: [], repeat: null }; byKey.set(key, e); } return e; };
+    for(const j of gameData.constructionJobs || []) {
+        if(!j || j.owner !== lo || !wodIsQueueMode(j.mode) || !Number.isFinite(j.cq) || !(j.total > 0)) continue;
+        const place = gameData.cities.find(c => c.q === j.cq && c.r === j.cr && c.owner === lo) || (gameData.docks || []).find(d => d.q === j.cq && d.r === j.cr && d.owner === lo);
+        if(!place || !Number.isFinite(place.x)) continue;
+        entry(wodRepeatKeyOf(place), place).job = j;
+        jobs.add(j);
+    }
+    for(const o of gameData.trainQueue || []) {
+        if(!o || o.owner !== lo) continue;
+        const place = wodRepeatPlace(o.key);
+        if(place && Number.isFinite(place.x)) entry(o.key, place).line.push(o.mode);
+    }
+    for(const r of gameData.repeatTrain || []) {
+        if(!r || r.owner !== lo) continue;
+        const place = wodRepeatPlace(r.key);
+        if(place && Number.isFinite(place.x)) entry(r.key, place).repeat = r.mode;
+    }
+    return { list: [...byKey.values()], jobs };
+}
+const wodStripIconUnits = new Map();
+/** A unit or a town building as a small picture centred on (x, y), `size` across (world units). */
+function wodDrawProductionIcon(ctx, mode, x, y, size, owner) {
     ctx.save();
-    for(const r of list) {
-        if(r.owner !== lo) continue;
-        const p = wodRepeatPlace(r.key);
-        if(!p || !Number.isFinite(p.x) || !Number.isFinite(p.y)) continue;
-        const x = p.x + 38 / z, y = p.y + 6 / z, rad = 11 / z, loop = 5.5 / z, end = Math.PI * 1.5;
-        ctx.fillStyle = '#101e2bee'; ctx.beginPath(); ctx.arc(x, y, rad, 0, Math.PI * 2); ctx.fill();
-        ctx.strokeStyle = '#526779'; ctx.lineWidth = 2 / z; ctx.stroke();
-        ctx.strokeStyle = '#f1c40f'; ctx.lineWidth = 2 / z; ctx.beginPath(); ctx.arc(x, y, loop, -Math.PI * 0.3, end); ctx.stroke();
-        const ex = x + Math.cos(end) * loop, ey = y + Math.sin(end) * loop, tx = -Math.sin(end), ty = Math.cos(end), nx = Math.cos(end), ny = Math.sin(end);
-        ctx.fillStyle = '#f1c40f'; ctx.beginPath();
-        ctx.moveTo(ex + tx * 3.6 / z, ey + ty * 3.6 / z); ctx.lineTo(ex + nx * 3 / z, ey + ny * 3 / z); ctx.lineTo(ex - nx * 3 / z, ey - ny * 3 / z);
-        ctx.closePath(); ctx.fill();
+    ctx.translate(x, y);
+    try {
+        if(WOD_QUEUE_BUILDINGS.includes(mode)) {
+            const k = size / 14;
+            ctx.scale(k, k);
+            ctx.translate(0, 2.5);
+            const period = wodGetRenderPeriod();
+            if(mode === 'factory') drawPeriodFactoryIcon(ctx, 0, 0, period, false);
+            else if(mode === 'farm') drawPeriodFarmIcon(ctx, 0, 0, period, false);
+            else drawPeriodHarborIcon(ctx, 0, 0, period, false);
+        } else {
+            const k = size / 2 / 10;
+            ctx.scale(k, k);
+            let u = wodStripIconUnits.get(mode + '|' + owner);
+            if(!u) { u = Object.assign(wodBlankUnit(), { type: mode, owner, x: 0, y: 0, hp: 1, maxHp: 1, uid: 'strip:' + mode }); wodStripIconUnits.set(mode + '|' + owner, u); }
+            wodDrawUnitBody(ctx, u, 10, wodFactionColor(owner) || '#3498db');
+        }
+    } catch(e) { /* (a picture that fails leaves its slot empty) */ }
+    ctx.restore();
+}
+/** Where a place's strip (and the label over it while you choose) sits: just above the town's name. A note for an
+ *  order (js/resources.js wodAddTextPop) rises from just above the strip. */
+function wodProductionStripAnchorY(place) { return place.y - (place.isDock ? 14 : 22); }
+const WOD_STRIP_H = 28, WOD_STRIP_RING = 11, WOD_STRIP_SLOT = 21, WOD_STRIP_PAD = 6;
+/** World units per strip pixel: the strip keeps its size on screen, growing a little as you zoom in. */
+function wodStripScale() { const z = Math.max(0.05, gameData.camera.zoom || 1); return Math.max(0.9, Math.min(1.5, Math.sqrt(z))) / z; }
+/** The strip's layout for one place, in screen pixels (`measure` gives a text's width in pixels). Zoomed far out it is
+ *  short: the ring, and how many wait as "+3". */
+function wodProductionStripLayout(e, measure, compact) {
+    const paused = !e.job && (e.line.length > 0 || !!e.repeat);
+    if(compact) {
+        let w = 3;
+        const parts = [{ kind: e.job ? 'job' : 'pause', x: w + WOD_STRIP_RING }];
+        w += WOD_STRIP_RING * 2 + 2;
+        if(e.line.length) { const t = '+' + e.line.length; parts.push({ kind: 'secs', x: w, text: t }); w += measure(t) + 3; }
+        return { w: w + 3, parts, paused };
+    }
+    const secs = e.job ? Math.max(0, Math.ceil(e.job.remaining)) + 's' : '';
+    let w = WOD_STRIP_PAD;
+    const parts = [];
+    if(e.job || paused) { parts.push({ kind: e.job ? 'job' : 'pause', x: w + WOD_STRIP_RING }); w += WOD_STRIP_RING * 2 + 3; }
+    if(secs) { parts.push({ kind: 'secs', x: w, text: secs }); w += measure(secs) + 4; }
+    const shown = Math.min(e.line.length, WOD_TRAIN_QUEUE_MAX);
+    if(shown) {
+        if(parts.length) { parts.push({ kind: 'bar', x: w + 2 }); w += 6; }
+        for(let i = 0; i < shown; i++) { parts.push({ kind: 'wait', x: w + WOD_STRIP_SLOT / 2, mode: e.line[i], first: i === 0 }); w += WOD_STRIP_SLOT; }
+    }
+    if(e.repeat) {
+        if(parts.length) { parts.push({ kind: 'bar', x: w + 2 }); w += 6; }
+        parts.push({ kind: 'loop', x: w + 8 }); w += 16;
+    }
+    return { w: w + WOD_STRIP_PAD, parts, paused };
+}
+function wodDrawProductionStrips(ctx, data) {
+    if(!data || !data.list.length) return;
+    const lo = wodLocalPlayerOwner(), s = wodStripScale();
+    ctx.save();
+    ctx.font = 'bold ' + (12 * s) + 'px sans-serif'; ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
+    const measure = t => ctx.measureText(t).width / s, compact = (gameData.camera.zoom || 1) < 0.5;
+    for(const e of data.list) {
+        const L = wodProductionStripLayout(e, measure, compact), cx = e.place.x, by = wodProductionStripAnchorY(e.place) - 2 * s;
+        const x0 = cx - L.w / 2 * s, y0 = by - WOD_STRIP_H * s, cy = y0 + WOD_STRIP_H / 2 * s;
+        ctx.fillStyle = 'rgba(16, 30, 43, 0.9)'; ctx.strokeStyle = L.paused ? '#d9a441' : 'rgba(127, 154, 174, 0.75)'; ctx.lineWidth = 1.2 * s;
+        roundRect(ctx, x0, y0, L.w * s, WOD_STRIP_H * s, WOD_STRIP_H / 2 * s); ctx.fill(); ctx.stroke();
+        for(const p of L.parts) {
+            const px = x0 + p.x * s;
+            if(p.kind === 'job' || p.kind === 'pause') {
+                const r = WOD_STRIP_RING * s;
+                ctx.fillStyle = '#0b1620'; ctx.beginPath(); ctx.arc(px, cy, r, 0, Math.PI * 2); ctx.fill();
+                ctx.strokeStyle = '#3d5466'; ctx.lineWidth = 2.6 * s; ctx.stroke();
+                if(p.kind === 'job') {
+                    const done = Math.max(0, Math.min(1, 1 - e.job.remaining / e.job.total));
+                    ctx.strokeStyle = '#f1c40f'; ctx.beginPath(); ctx.arc(px, cy, r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * done); ctx.stroke();
+                    wodDrawProductionIcon(ctx, e.job.mode, px, cy, 12 * s, lo);
+                } else {
+                    ctx.strokeStyle = '#d9a441'; ctx.stroke();
+                    ctx.fillStyle = '#f0c36a'; ctx.fillRect(px - 3.2 * s, cy - 4 * s, 2.2 * s, 8 * s); ctx.fillRect(px + 1 * s, cy - 4 * s, 2.2 * s, 8 * s);
+                }
+            } else if(p.kind === 'secs') {
+                ctx.fillStyle = '#fff'; ctx.fillText(p.text, px, cy + .5 * s);
+            } else if(p.kind === 'bar') {
+                ctx.fillStyle = 'rgba(127, 154, 174, 0.45)'; ctx.fillRect(px - .5 * s, cy - 6 * s, 1 * s, 12 * s);
+            } else if(p.kind === 'wait') {
+                ctx.fillStyle = 'rgba(255, 255, 255, 0.07)'; ctx.beginPath(); ctx.arc(px, cy, 9.5 * s, 0, Math.PI * 2); ctx.fill();
+                ctx.globalAlpha = 0.85;
+                wodDrawProductionIcon(ctx, p.mode, px, cy, 16 * s, lo);
+                ctx.globalAlpha = 1;
+            } else if(p.kind === 'loop') {
+                const loop = 5 * s, end = Math.PI * 1.5;
+                ctx.strokeStyle = '#f1c40f'; ctx.lineWidth = 1.8 * s; ctx.beginPath(); ctx.arc(px, cy, loop, -Math.PI * 0.3, end); ctx.stroke();
+                const ex = px + Math.cos(end) * loop, ey = cy + Math.sin(end) * loop, tx = -Math.sin(end), ty = Math.cos(end), nx = Math.cos(end), ny = Math.sin(end);
+                ctx.fillStyle = '#f1c40f'; ctx.beginPath();
+                ctx.moveTo(ex + tx * 3.4 * s, ey + ty * 3.4 * s); ctx.lineTo(ex + nx * 2.8 * s, ey + ny * 2.8 * s); ctx.lineTo(ex - nx * 2.8 * s, ey - ny * 2.8 * s);
+                ctx.closePath(); ctx.fill();
+            }
+        }
+        e._top = y0;
     }
     ctx.restore();
 }
+/** While you choose where an order goes: a label over the town under the pointer saying what a click there would do
+ *  (js/production.js wodPickPreview). Green starts now, yellow waits in the line, red can't. */
+/** A label pointing down at a spot on the map: `p` is { text, note, tone: 'go' | 'wait' | 'no' }. */
+function wodDrawMapLabel(ctx, cx, bottom, p) {
+    const s = wodStripScale(), text = wodT(p.text), note = p.note ? wodT(p.note) : '';
+    ctx.save();
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.font = '700 ' + (12 * s) + 'px system-ui, sans-serif';
+    let w = ctx.measureText(text).width;
+    if(note) { ctx.font = '600 ' + (11 * s) + 'px system-ui, sans-serif'; w = Math.max(w, ctx.measureText(note).width); }
+    const h = (note ? 36 : 22) * s, pw = w + 18 * s, x0 = cx - pw / 2, y0 = bottom - h;
+    const tone = p.tone === 'go' ? '#2ecc71' : p.tone === 'wait' ? '#f1c40f' : '#e74c3c';
+    ctx.fillStyle = 'rgba(11, 22, 32, 0.94)'; ctx.strokeStyle = tone; ctx.lineWidth = 1.5 * s;
+    roundRect(ctx, x0, y0, pw, h, 6 * s); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = tone; ctx.beginPath(); ctx.moveTo(cx - 5 * s, bottom); ctx.lineTo(cx + 5 * s, bottom); ctx.lineTo(cx, bottom + 5 * s); ctx.closePath(); ctx.fill();
+    ctx.font = '700 ' + (12 * s) + 'px system-ui, sans-serif'; ctx.fillStyle = p.tone === 'no' ? '#ffb3a8' : '#fff';
+    ctx.fillText(text, cx, y0 + 11.5 * s);
+    if(note) { ctx.font = '600 ' + (11 * s) + 'px system-ui, sans-serif'; ctx.fillStyle = '#f6d77a'; ctx.fillText(note, cx, y0 + 26 * s); }
+    ctx.restore();
+}
+/** Pointing at a building of ours that waits for the money: what it waits for, and how to cancel it. */
+function wodDrawPlanLabel(ctx) {
+    if(!wodPickPointer || gameState !== 'PLAYING' || gameData.buildMode || gameData._spectator) return;
+    const world = getWorldPosFromClientXY(wodPickPointer.x, wodPickPointer.y);
+    const j = world && wodPlanAt(world, wodLocalPlayerOwner());
+    if(!j) return;
+    const z = Math.max(0.05, gameData.camera.zoom || 1);
+    wodDrawMapLabel(ctx, j.x + 38 / z, j.y - 36 / z, { text: wodPlanWaitText(j), note: 'Click the pause sign to cancel', tone: 'wait' });
+}
+function wodDrawPickPreview(ctx, data) {
+    const mode = gameData.buildMode;
+    if(!wodPickPointer || gameState !== 'PLAYING' || !mode || !wodIsQueueMode(mode) || gameData._spectator) return;
+    const world = getWorldPosFromClientXY(wodPickPointer.x, wodPickPointer.y);
+    const place = world && wodPickPlaceAt(world, mode);
+    if(!place || !Number.isFinite(place.x)) return;
+    const lo = wodLocalPlayerOwner(), p = wodPickPreview(place, mode, lo);
+    if(!p) return;
+    const s = wodStripScale();
+    const strip = data && data.list.find(e => e.place === place);
+    const bottom = strip && Number.isFinite(strip._top) ? strip._top - 4 * s : wodProductionStripAnchorY(place) - 2 * s;
+    wodDrawMapLabel(ctx, place.x, bottom, p);
+}
+let wodStripFrame = null;  // (this frame's strips: worked out with the structures, drawn over the units)
 /** Bridges, then forts, hospital and command auras over them, and the bridge tool preview. */
 function wodDrawStructuresLayer(ctx, view) {
     const { camL, camR, camT, camB, camZ, culPad, wodCull, gfxLite, gfxDecorSkip } = view;
@@ -254,8 +426,8 @@ function wodDrawStructuresLayer(ctx, view) {
         }
     }
     wodDrawMedicalAndCommandAuras(ctx,structsOn,gfxLite);
-    wodDrawConstructionJobs(ctx, gfxLite);
-    wodDrawRepeatBadges(ctx);
+    wodStripFrame = wodProductionStripData();
+    wodDrawConstructionJobs(ctx, gfxLite, wodStripFrame.jobs);
     // The bridge tool's preview is drawn even with the structures layer hidden: it is the tool's only feedback.
     if(gameState === 'PLAYING' && gameData.buildMode === 'bridge' && gameData.bridgePlacement)
         wodDrawBridgeDragPreview(ctx, gfxLite);
@@ -464,6 +636,11 @@ function wodDrawUnitsLayer(ctx, view) {
 /** Top-bar numbers, troop counts, the player summary and the unit card (throttled DOM work). */
 function wodSyncHudDom() {
     if(gameState !== 'PLAYING') return;
+    // (the Cities tab redraws every second while open, so its countdowns and incomes stay current: js/game.js)
+    if(typeof wodCitiesMenuOpen === 'function' && wodCitiesMenuOpen() && performance.now() - wodCitiesPanelRefreshMs > 1000) {
+        wodCitiesPanelRefreshMs = performance.now();
+        refreshWodCitiesPanel(true);
+    }
 
     let wodMobileHud = wodUsesVisualViewportLayout();
     let wodPinchHudOff = wodMobileHud && wodIsCamInteracting();
@@ -487,33 +664,10 @@ function wodSyncHudDom() {
     if(!skipHudDom) {
     syncHudObjectiveDisplay();
     setUiText('ui-money', formatFullCount(Math.floor(wodHudMoney())));
-    setUiText('ui-land-income', formatDollarRate(getOwnerLandIncome(hudOwner)));
-    setUiText('ui-income', formatDollarRate(gameData.income || 0));
-    setUiText('ui-expenses', formatDollarRate(-(gameData.expenses || 0)));
     setUiText('ui-manpower', formatFullCount(wodHudManpower()));
-    setUiText('ui-manpower-income', formatManpowerRate(gameData.manpowerIncome || 0));
     setUiText('ui-lumber', formatFullCount(Math.floor(wodHudLumber())));
     wodSyncHudCompactRates();
-
-    // Update troops count (values cached in update() while simulating)
-    let tc = gameData._uiTroopCache;
-    let tk = gameData._uiTankCache;
-    let loHud = hudOwner;
-    if(tc === undefined) tc = getOwnerTroopManpower(loHud);
-    if(tk === undefined) tk = getOwnerTanks(loHud);
-    setUiText('ui-troops', formatFullCount(tc));
-    setUiText('ui-tanks', formatTanks(tk));
-    const navalCounts={ship:0,transport:0,supply:0};
-    for(const u of gameData.entities)if(u.owner===loHud&&u.hp>0&&u.type in navalCounts)navalCounts[u.type]++;
-    setUiText('ui-ships', navalCounts.ship);
-    setUiText('ui-transports', navalCounts.transport);
-    setUiText('ui-supply-ships', navalCounts.supply);
-    setUiText('ui-ship-casualties', formatTanks(getOwnerShipCasualties(loHud)));
-    setUiText('ui-ship-kills', formatTanks(getOwnerShipKills(loHud)));
-    setUiText('ui-casualties', formatFullCount(getOwnerCasualties(loHud)));
-    setUiText('ui-tank-casualties', formatTanks(getOwnerTankCasualties(loHud)));
-    setUiText('ui-enemy-casualties', formatFullCount(getOwnerTroopKills(loHud)));
-    setUiText('ui-tank-kills', formatTanks(getOwnerTankKills(loHud)));
+    // (troop, ship and casualty counts are drawn by the battle report itself since 2026-12-15: js/ui.js wodRefreshBattleStats)
     }
     let nowSm = performance.now();
     let smInt = wodUsesVisualViewportLayout()
@@ -715,7 +869,16 @@ function draw() {
 
     wodDrawCombatFx(ctx, camL, camR, camT, camB, culPad, gfxLite, wodCull);
 
-    // ("+$300", "+120 lumber", "+240 MP" over a town when a convoy arrives)
+    // (what each busy town of ours makes, over the units standing in it, and while you choose a town what a click there
+    // would do)
+    if(gameState === 'PLAYING') {
+        if(!wodStripFrame) wodStripFrame = wodProductionStripData();
+        wodDrawProductionStrips(ctx, wodStripFrame);
+        wodDrawPickPreview(ctx, wodStripFrame);
+        wodDrawPlanLabel(ctx);
+        wodStripFrame = null;
+    }
+    // ("+$300", "+120 lumber", "+240 MP" over a town when a convoy arrives; "+1 Infantry" when an order is placed)
     wodDrawResourcePops(ctx);
 
     // (multiplayer map pings, js/mp-ping.js)

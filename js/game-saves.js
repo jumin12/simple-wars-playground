@@ -158,7 +158,7 @@ const WOD_GAME_SAVE_SKIP_KEYS = new Set([
     '_unitSpriteCache', '_fogCanvas', '_fogCtx', '_fogCloudPattern', '_topoShadeCanvas', '_fogCanvasDirty', '_fogVisible',
     '_fogViewNextAt', '_fogVisionTimer', '_fogOwner', '_fogRevision', '_hudDomAt', '_lastUpdateMs', '_terrDirtyNext',
     '_terrDirtyPending', '_frameSimDt', '_wodPfCache', '_wodPfFrameActive', '_unitGridScratch', 'unitSpatialGrid',
-    '_cityGridScratch', 'citySpatialGrid', '_wodCombatDrawScratch', '_combatFx', '_combatFxPool', '_combatBumps', '_unitFallMap', '_unitFallSeen', '_combatFxPeriod', '_combatFxSeq', '_aiLocalSituation',
+    '_cityGridScratch', 'citySpatialGrid', '_wodCombatDrawScratch', '_combatFx', '_combatFxPool', '_combatBumps', '_unitFallMap', '_unitFallSeen', '_combatFxPeriod', '_combatFxEras', '_combatFxSeq', '_aiLocalSituation',
     // (the computer's per-moment threat lists and combat notes: a threat entry is a view object a save can't hold, so a
     // loaded game read the list back with empty entries and the computer's front planning threw on its first step)
     '_aiThreatSnapshot', '_aiCombatContexts',

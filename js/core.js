@@ -740,10 +740,199 @@ function wodSyncSetupOpponentsBrief() {
     const colourOf = o => { let c = typeof factionColors !== 'undefined' && factionColors[o]; return /^#[0-9A-Fa-f]{6}$/.test(c || '') ? wodShowColor(c) : '#888888'; };
     let you = document.getElementById('setupPlayerColor'), youColour = you && /^#[0-9A-Fa-f]{6}$/.test(you.value) ? you.value : colourOf(1);
     let level = (WOD_AI_DIFFICULTIES[wodSetupAiDifficulty()] || WOD_AI_DIFFICULTIES.normal).label;
-    const line = (colour, name, tag, cls) => '<li class="wod-roster-line' + (cls ? ' ' + cls : '') + '"><span class="wod-roster-dot" style="background:' + colour + '"></span><span class="wod-roster-name">' + esc(name) + '</span><span class="wod-roster-tag">' + esc(tag) + '</span></li>';
-    let lines = [line(youColour, wodMatchUsesWorldLore() ? WOD_WORLD.player.name : 'Player', 'You', 'wod-roster-line--you')];
-    for(let i = 0; i < n; i++) lines.push(line(colourOf(2 + i), wodSideLabel(2 + i), 'Opponent ' + (i + 1) + ' · ' + level));
-    el.innerHTML = '<ul class="wod-roster" aria-label="Players in this match">' + lines.join('') + '</ul>';
+    // (a team game: each line has its team's button, and an AI on your team is your teammate)
+    const teams = wodSetupTeamsActive() ? wodSetupTeamOf() : null;
+    const sizes = teams ? wodSetupTeamCounts(teams) : null;
+    const teamBtn = side => {
+        if(!teams) return '';
+        const tm = teams[side], last = sizes[tm] <= 1, tip = last ? WOD_SETUP_LAST_SIDE_TIP : WOD_SETUP_TEAM_MOVE_TIP;
+        // (the team's number in its colour, so two sides still fit on a line; the button's name says the rest)
+        return '<button type="button" class="mp-gl-team mp-gl-team--' + tm + ' wod-roster-team" data-side="' + side + '" aria-label="' + (tm === 1 ? 'Team 1' : 'Team 2') + '"' +
+            ' title="' + esc(tip) + '"' + (last ? WOD_SETUP_DISABLED_ATTR : '') + '>' + tm + '</button>';
+    };
+    const line = (colour, name, tag, cls, side) => '<li class="wod-roster-line' + (cls ? ' ' + cls : '') + '"><span class="wod-roster-dot" style="background:' + colour + '"></span><span class="wod-roster-name">' + esc(name) + '</span><span class="wod-roster-tag">' + esc(tag) + '</span>' + teamBtn(side) + '</li>';
+    let lines = [line(youColour, wodMatchUsesWorldLore() ? WOD_WORLD.player.name : 'Player', 'You', 'wod-roster-line--you', 1)];
+    let rival = 0;
+    for(let i = 0; i < n; i++) {
+        const side = 2 + i, mate = teams && teams[side] === teams[1];
+        lines.push(line(colourOf(side), wodSideLabel(side), mate ? 'Teammate · ' + level : 'Opponent ' + (++rival) + ' · ' + level, mate ? 'wod-roster-line--mate' : '', side));
+    }
+    el.innerHTML = '<ul class="wod-roster' + (teams ? ' wod-roster--teams' : '') + '" aria-label="Players in this match">' + lines.join('') + '</ul>';
+    if(!el._wodTeamBound) {
+        el._wodTeamBound = true;
+        el.addEventListener('click', ev => {
+            const b = ev.target.closest && ev.target.closest('.wod-roster-team');
+            if(b && !b.disabled) wodSetupMoveSide(parseInt(b.getAttribute('data-side'), 10));
+        });
+    }
+    wodSyncSetupTeamModeUi();
+}
+// ---------- Team games in skirmish (Players > Game mode) ----------
+// Free for all, or two teams: you are side 1 and the AI are sides 2-4. A side's team button moves it to the other team;
+// the last side on a team stays. Teammates are allies for the whole match (gameData.alliances, set in initGame), and on a
+// balanced map they start next to each other (wodMapGenTeamOrder, js/mapgen-sym.js). Multiplayer has its own (the lobby).
+const WOD_SETUP_TEAM_MOVE_TIP = 'Move this side to the other team';
+const WOD_SETUP_LAST_SIDE_TIP = 'A match needs at least two sides';
+const WOD_SETUP_DISABLED_ATTR = [' ', 'disabled'].join('');
+const wodSetupTeams = { on: false, of: {} };
+function wodSetupSides() {
+    const sel = document.getElementById('setupAI');
+    const n = Math.max(1, Math.min(3, parseInt(sel && sel.value, 10) || 1));
+    return Array.from({ length: n + 1 }, (_, i) => i + 1);
+}
+/** Teams can be played with two or more AI (three sides or more), and not from the multiplayer host's map setup. */
+function wodSetupTeamsAllowed() {
+    const rb = document.getElementById('setupBtnMpReturn');
+    if(rb && rb.style.display !== 'none') return false;
+    return wodSetupSides().length >= 3;
+}
+function wodSetupTeamsActive() { return wodSetupTeams.on && wodSetupTeamsAllowed(); }
+/** Each side's team (1 or 2). Starts as the first half on team 1 (you and the first AI in a 2 v 2), and starts again
+ *  when the sides change or a team would be empty. */
+function wodSetupTeamOf() {
+    const sides = wodSetupSides(), of = wodSetupTeams.of;
+    const ok = sides.every(s => of[s] === 1 || of[s] === 2) && Object.keys(of).length === sides.length;
+    if(!ok || !sides.some(s => of[s] === 1) || !sides.some(s => of[s] === 2)) {
+        const half = Math.ceil(sides.length / 2);
+        wodSetupTeams.of = {};
+        sides.forEach((s, i) => { wodSetupTeams.of[s] = i < half ? 1 : 2; });
+    }
+    return wodSetupTeams.of;
+}
+function wodSetupTeamCounts(of) {
+    const c = { 1: 0, 2: 0 };
+    for(const k of Object.keys(of)) c[of[k]]++;
+    return c;
+}
+/** "2 v 1": your team's size first. */
+function wodSetupTeamSizesText() {
+    if(!wodSetupTeamsActive()) return '';
+    const of = wodSetupTeamOf(), c = wodSetupTeamCounts(of), mine = of[1];
+    return c[mine] + ' v ' + c[mine === 1 ? 2 : 1];
+}
+/** Every pair of teammates ([[side, side], ...]) for a skirmish match, or null when it plays free for all. */
+function wodSkirmishTeamAlliances() {
+    if(!wodSetupTeamsActive()) return null;
+    const of = wodSetupTeamOf(), sides = Object.keys(of).map(Number).sort((a, b) => a - b), out = [];
+    for(let i = 0; i < sides.length; i++) for(let j = i + 1; j < sides.length; j++) if(of[sides[i]] === of[sides[j]]) out.push([sides[i], sides[j]]);
+    return out;
+}
+/** The owners of a new balanced map with teammates next to each other: the lobby's teams in multiplayer, the setup's
+ *  in skirmish; null when the match has no teams (or for a mission, campaign battle or the menu's battle). */
+function wodMapGenTeamOrder(owners) {
+    if(!Array.isArray(owners)) return null;
+    if(gameData.mp && gameData.mp.enabled) return typeof wodMpMapGenTeamOrder === 'function' ? wodMpMapGenTeamOrder(owners) : null;
+    if(gameData.menuAttractMode || gameData._campaignRun || gameData.mission || gameData._launchingMission || !wodSetupTeamsActive()) return null;
+    const of = wodSetupTeamOf();
+    if(owners.length !== Object.keys(of).length || !owners.every(o => of[o])) return null;
+    return owners.slice().sort((a, b) => of[a] - of[b] || a - b);
+}
+function wodSetupTeamsChanged() {
+    wodSyncSetupOpponentsBrief();
+    if(typeof wodSyncSetupMapUi === 'function') wodSyncSetupMapUi();
+    // (teammates start side by side on a balanced map: the towns are placed again, the terrain stays)
+    if(typeof wodRequestSkirmishPreviewForAiChange === 'function') wodRequestSkirmishPreviewForAiChange();
+}
+function wodSetSetupTeamMode(on) {
+    on = !!on && wodSetupTeamsAllowed();
+    if(typeof wodIsMapPreviewGenerating === 'function' && wodIsMapPreviewGenerating()) return;
+    if(wodSetupTeams.on === on) return;
+    wodSetupTeams.on = on;
+    wodSetupTeams.of = {};
+    wodSetupTeamsChanged();
+}
+function wodSetupMoveSide(side) {
+    if(!wodSetupTeamsActive() || (typeof wodIsMapPreviewGenerating === 'function' && wodIsMapPreviewGenerating())) return;
+    const of = wodSetupTeamOf(), c = wodSetupTeamCounts(of);
+    if(!of[side] || c[of[side]] <= 1) return;
+    of[side] = of[side] === 1 ? 2 : 1;
+    wodSetupTeamsChanged();
+}
+/** The Game mode switch under Players, its line, and the AI count's label (AI players in a team game). */
+function wodSyncSetupTeamModeUi() {
+    const box = document.getElementById('setupTeamMode'), row = document.getElementById('setupTeamModeRow'), hint = document.getElementById('setupTeamModeDetail');
+    if(!box) return;
+    const rb = document.getElementById('setupBtnMpReturn'), fromMp = !!(rb && rb.style.display !== 'none');
+    if(row) row.hidden = fromMp;
+    if(!box._wodBound) {
+        box._wodBound = true;
+        box.addEventListener('click', ev => {
+            const b = ev.target.closest && ev.target.closest('[data-team-mode]');
+            if(b && !b.disabled) wodSetSetupTeamMode(b.getAttribute('data-team-mode') === '1');
+        });
+    }
+    const allowed = wodSetupTeamsAllowed(), on = wodSetupTeamsActive(), busy = typeof wodIsMapPreviewGenerating === 'function' && wodIsMapPreviewGenerating();
+    for(const b of box.querySelectorAll('[data-team-mode]')) {
+        const teamsBtn = b.getAttribute('data-team-mode') === '1', pressed = teamsBtn === on;
+        b.classList.toggle('on', pressed);
+        b.setAttribute('aria-pressed', pressed ? 'true' : 'false');
+        b.disabled = busy || (teamsBtn && !allowed);
+    }
+    const lab = document.getElementById('setupAILabel');
+    if(lab) lab.textContent = on ? 'AI players' : 'AI opponents';
+    if(hint) {
+        hint.textContent = fromMp ? '' : !allowed ? (wodSetupTeams.on ? 'Teams need at least two AI players.' : '') :
+            on ? 'Click a side\'s team number to move it to the other team. Teammates share what they see, can\'t attack each other and win together.' : '';
+        hint.hidden = !hint.textContent;
+    }
+}
+// ---------- Starting money, manpower and bricks (skirmish setup and the lobby's Match rules) ----------
+// Each is a slider with five steps; the middle one is the default. Every player and AI starts with the same. The amount
+// itself stays in a hidden field (#setupMoney, #setupManpower, #setupBricks and the lobby's #mpCfg... ones), which the
+// rest of the game reads; the lobby sends them as meta.money, meta.manpower and meta.bricks. Missions and campaign
+// battles keep their own amounts.
+const WOD_START_AMOUNTS = {
+    money: { steps: [2500, 5000, 10000, 20000, 40000], def: 10000, prefix: '$', field: 'Money' },
+    manpower: { steps: [2000, 3500, 5000, 10000, 20000], def: 5000, prefix: '', field: 'Manpower' },
+    bricks: { steps: [300, 450, 600, 1200, 2400], def: 600, prefix: '', field: 'Bricks' }
+};
+const WOD_START_MONEY_DEFAULT = WOD_START_AMOUNTS.money.def;
+function wodStartAmountText(kind, amount) { return (WOD_START_AMOUNTS[kind] || WOD_START_AMOUNTS.money).prefix + Math.round(amount).toLocaleString('en-US'); }
+/** The step (1-5) nearest an amount. */
+function wodStartStepOf(kind, amount) {
+    const steps = (WOD_START_AMOUNTS[kind] || WOD_START_AMOUNTS.money).steps, v = parseInt(amount, 10);
+    if(!(v > 0)) return 3;
+    let best = 0;
+    steps.forEach((m, i) => { if(Math.abs(Math.log(m / v)) < Math.abs(Math.log(steps[best] / v))) best = i; });
+    return best + 1;
+}
+/** The slider's step, its filled part (--wod-step, 0 to 1) and the amount beside it. */
+function wodShowStartStep(kind, sl, out, amount) {
+    sl.style.setProperty('--wod-step', String((parseInt(sl.value, 10) - 1) / 4));
+    const text = wodStartAmountText(kind, amount);
+    if(out) out.textContent = text;
+    sl.setAttribute('aria-valuetext', text);
+}
+/** Puts a slider (prefix 'setup' or 'mpCfg') on the step for its hidden field's amount. Binds it once. */
+function wodSyncStartSlider(kind, prefix) {
+    const cfg = WOD_START_AMOUNTS[kind], id = prefix + cfg.field;
+    const sl = document.getElementById(id + 'Slider'), field = document.getElementById(id), out = document.getElementById(id + 'Value');
+    if(!sl || !field) return;
+    if(!sl._wodBound) {
+        sl._wodBound = true;
+        sl.addEventListener('input', () => {
+            const amount = cfg.steps[Math.max(1, Math.min(5, parseInt(sl.value, 10) || 3)) - 1];
+            field.value = String(amount);
+            wodShowStartStep(kind, sl, out, amount);
+        });
+    }
+    const amount = parseInt(field.value, 10) > 0 ? parseInt(field.value, 10) : cfg.def;
+    sl.value = String(wodStartStepOf(kind, amount));
+    wodShowStartStep(kind, sl, out, amount);
+}
+/** Every starting-amount slider follows its field again (call after code sets a field). */
+function wodSyncStartSliders() {
+    for(const kind of Object.keys(WOD_START_AMOUNTS)) for(const prefix of ['setup', 'mpCfg']) wodSyncStartSlider(kind, prefix);
+}
+/** What every side starts this match with: the lobby's amount in multiplayer, else the skirmish setup's. */
+function wodMatchStartAmount(kind) {
+    const cfg = WOD_START_AMOUNTS[kind];
+    // (campaign battles, missions and the menu's background battle keep the usual amounts; the tutorial sets its own)
+    if(gameData.menuAttractMode || gameData._campaignRun || gameData.mission || gameData._launchingMission) return cfg.def;
+    let v = NaN;
+    if(gameData.mp && gameData.mp.enabled && window.wodMpRoomMeta && window.wodMpRoomMeta[kind] != null) v = parseInt(window.wodMpRoomMeta[kind], 10);
+    if(!(v > 0)) { const el = document.getElementById('setup' + cfg.field); v = parseInt(el && el.value, 10); }
+    return v > 0 ? Math.min(1000000, v) : cfg.def;
 }
 const WOD_FACTION_COLOR_OPTIONS = WOD_MP_LOBBY_PALETTE.map(([value, label]) => ({ value, label }));
 function applyPlayerFactionColorFromSetup() {

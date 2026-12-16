@@ -248,7 +248,10 @@ async function match(spec, idx) {
     const live = await previewStats(host, spec.humans + spec.bots);
     checkStats(live, spec, tag + ' launched');
     // every side starts with its lumber stock (before 2026-12-08 the host sent the lobby preview's near-empty stocks)
-    const lumberAt = await Promise.all([host, ...guests].map(c => c.page.evaluate(() => { const o = {}; for(const c of gameData.cities) if(c.owner > 0) o[c.owner] = Math.round(wodPlayerLumber(c.owner)); return o; })));
+    // (an AI on the host may already have spent some on its first site: the host's ledger of bricks spent is added back,
+    // so only a stock that never arrived fails. Lobbies start with $10,000 since v18.1, enough for an early build.)
+    const spentBy = await host.page.evaluate(() => { const o = {}, by = wodBattleLedger().byOwner || {}; for(const k of Object.keys(by)) o[k] = by[k].lumberSpent || 0; return o; });
+    const lumberAt = await Promise.all([host, ...guests].map(c => c.page.evaluate(spentBy => { const o = {}; for(const c of gameData.cities) if(c.owner > 0) o[c.owner] = Math.round(wodPlayerLumber(c.owner) + (spentBy[c.owner] || 0)); return o; }, spentBy)));
     for(const l of lumberAt) assert(Object.keys(l).length === spec.humans + spec.bots && Object.values(l).every(v => v >= WOD_LUMBER_START_TEST), tag + ': every side starts with its lumber ' + JSON.stringify(lumberAt));
     const p0 = await Promise.all([host, ...guests].map(c => positions(c.page)));
     // every human orders a few troops across their own land (a guest's order travels to the host)

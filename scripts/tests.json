@@ -327,7 +327,7 @@
         "ui",
         "game"
       ],
-      "desc": "Island maps, and the match report when the local player is not faction one."
+      "desc": "Island maps, and the match report when the local player is not faction one: every unit class counted, ships counted on the Forces page, and the Economy, Forces and Combat sections present."
     },
     "verify-line-routes": {
       "tiers": [
@@ -878,6 +878,24 @@
       ],
       "desc": "In a match one alert banner at a time, each at least 3 seconds, the rest waiting their turn (a quick note goes next, a newer one takes its turn; the same report twice is one; opts.now shows at once); every banner can be clicked (a located one centres the camera and rings the spot, a plain one closes); hidden with its time stopped while Trade or the pause menu is open; placed clear of the interface; outside a match a note shows at once. A battle's report during play is a banner that doesn't stop the game, only the opening orders open the box; market news changes Exchange prices, the panel shows them, the host starts and ends events with a banner, none in missions, a guest announces the host's; repeat training: the pick bar's switch, a town trains again whenever it can, waits for money, stops on Stop or when lost; a guest's repeat command runs on the host for that seat."
     },
+    "verify-train-queue": {
+      "tiers": [
+        "game"
+      ],
+      "desc": "The training queue and unit groups: a unit ordered at a town that is training joins its line, up to 5 waiting, and a sixth is refused with a note; Shift keeps the pick open and the pick bar says so; only the order that starts is paid for; the town's card lists the line and a click on an order cancels it; a strip over the town shows its job, its line, a pause sign when the line can't start and a loop when it keeps training, shorter when zoomed far out; each card counts its kind with a bar and a right-click cancels the last one waiting; the label over the town under the pointer says what a click would do; ×1 and ×5 on the pick bar; no banner for an order, a note rises from the town; short notes give way when a pick starts and banners let clicks through while picking; a free town whose first order can't be paid waits, its card says why, and it goes on when the money comes, before repeat training; a lost town drops its line; the host runs a guest's queue and unqueue commands for that seat only, and a guest's train order for a busy town joins its line. While picking, busy towns with room are circled in yellow and full ones are not. A factory, granary or admiralty joins a busy town's line (a second of the same is refused), armor can wait behind a factory there, the Cities list orders one for a busy town, and a building waits for its bricks. Shift on a unit card (or Shift and its key) orders 5 at the next town clicked: one starts at a free town and four wait, the pick bar and note say so, and money for 3 gives 3 with a note that says why. Groups: Shift and a number saves or adds, Ctrl and a number replaces, the number selects, a quick second press moves the camera to the group and a slow one doesn't; the Groups bar names Shift; the Cities list row shows the town's job and line, prices in money and bricks, its header and totals strip, and redraws each second while open."
+    },
+    "verify-build-plans": {
+      "tiers": [
+        "game"
+      ],
+      "desc": "Ordering before the money is there, and training from Cities: each town's Train row orders a unit (Shift-click five, ships at its dock) and keeps a hovered button while it redraws; a unit at a free town you can't pay for waits in its line and starts when the money comes; forts, hospitals, mines and bridges placed without the money wait as ghosts that don't count down, are paid in the order placed, 10 at most; the pause sign's label and a click on it cancel; the card counts and right-click; lost land drops one unpaid; Stats counts them; the computer and a seat it took over pay first; a guest's building waits and only that guest cancels it."
+    },
+    "verify-stats-cards": {
+      "tiers": [
+        "game"
+      ],
+      "desc": "The Stats report's Players cards: every side's card counts each kind of building (mines, brickworks and salt works apart, being built, waiting for money) and its convoys (on the road by load, delivered, captured, lost); a convoy the enemy takes counts as lost for its owner; under fog an enemy card counts only what is spotted and hides production; your Economy page splits convoys by load; the cards fit a phone."
+    },
     "verify-trade-exchange": {
       "tiers": [
         "game"
@@ -1146,6 +1164,12 @@
       ],
       "desc": "The admin's Play stats: the relay's daily totals on a test clock count a player once a day (Steam or web), a profile made today as a new player whose steps count once each (name, tutorial, first match and first finished match, the tutorial match not counted as one), coming back the next day and in the second week, matches by kind and result, quits by minutes played, missions, the tutorial step a player left at and how, at most 300 events a player a day; a day's player hashes go after a week and a new player's after two weeks with their counts kept, all of it survives a restart and no player ID is saved. The game's script (in a sandbox) sends nothing for a player who switched usage stats off before 17.8 took the switch out of Settings, holds events until it is signed in and sends a session with the language first, and tells a match's kind (skirmish, mission with a safe id, custom unnamed, campaign, tutorial, multiplayer) and result. On a local relay, a game that is not signed in is ignored, a player's events are counted at most thirty a minute, only the admin reads the totals, and they survive a restart."
     },
+    "verify-admin-notes": {
+      "tiers": [
+        "mp"
+      ],
+      "desc": "A message and gold an admin leaves a player from the Feedback view: on a local relay only the admin may send one, an unknown player, an empty note and gold that is not a whole number from 0 to 1,000 are refused, a note for an offline player waits, a game too old to show it gets nothing, the next game that can gets it once with the gold to add (never again after a reconnect or a relay restart), read comes back, and the admin's list and log show it. In the game: a note that comes while the changelog is open adds its gold at once and waits for the changelog to close, then shows on the main menu with the admin's words as text and the gold; OK closes it, a reload adds no gold and shows nothing, a gift during a match waits for the menu, Esc closes it. The Admin tab: Message or gold on a signed-in player's feedback opens a form, too much gold is refused, Send asks before giving gold, the row lists what was sent and read, and the player's game shows it at once."
+    },
     "verify-feedback": {
       "tiers": [
         "mp"
@@ -1180,7 +1204,7 @@
       "tiers": [
         "ui"
       ],
-      "desc": "Combat effects by era, from fights staged on open ground and water: modern units fire tracers; ancient and medieval foot lunge and meet in the middle with a clash, horse charge further and knock back a unit that is not fighting them, rangers and warships loose arrows, ancient skirmishers throw javelins; Napoleonic lines volley every few seconds with lingering smoke, chasseurs fire single shots, ships fire broadsides; no unit stays drawn out of place; the fighting icon above units is crossed swords in the ancient and medieval eras and the burst in the Napoleonic and modern ones. Screenshots in output/era-combat-fx."
+      "desc": "Combat effects by era, from fights staged on open ground and water: modern units fire tracers; ancient and medieval foot lunge and meet in the middle with a clash, horse charge further and knock back a unit that is not fighting them, rangers and warships loose arrows, ancient skirmishers throw javelins; Napoleonic lines volley every few seconds with lingering smoke, chasseurs fire single shots, ships fire broadsides; no unit stays drawn out of place; the fighting icon above units is crossed swords in the ancient and medieval eras and the burst in the Napoleonic and modern ones. A unit fights the way it is drawn: the other sides wear the AI's style in the battle's era (its NATO counters are ancient foot in an ancient battle), your own style stays as chosen (NATO counters in an ancient battle fire tracers, ancient foot in a modern one lunge), and the main menu's battle shows both sides in the menu's era, one in your style and one in the computer's. Screenshots in output/era-combat-fx."
     },
     "verify-unit-falls": {
       "tiers": [
@@ -1199,7 +1223,7 @@
       "tiers": [
         "game"
       ],
-      "desc": "The guided tutorial played through as its panel tells a new player: short reading steps, Look around done with one wheel turn even when the map can't zoom out further, a unit card step that fits a group, lumber for both the factory and the mine, the Map Key and Layers panels folded while it runs, the streets troops miss at a town circled, an enemy regiment still holding Redwater circled with an attack hint (the enemy's AI is off, so it never stepped up and the town never fell), Ironhold held by two, three fresh regiments at Redwater for the last step, and following the hints wins and records the tutorial as done. Play stats: the step a player is on is kept while it runs; Skip tutorial, quitting to the menu and a game closed mid-tutorial (sent at the next start when it couldn't go at once) send that step."
+      "desc": "The guided tutorial played through as its panel tells a new player: short reading steps, Look around done with one wheel turn even when the map can't zoom out further, a unit card step that fits a group, lumber for both the factory and the mine, the Map Key and Layers panels folded while it runs, the streets troops miss at a town circled, an enemy regiment still holding Redwater circled with an attack hint (the enemy's AI is off, so it never stepped up and the town never fell), Ironhold held by two, recruit, queue, factory and mine played with real clicks on the cards and the map (Shift on the Infantry card lines up as many as the manpower pays for at the training town, both towns circled for the factory), a group saved with Shift and 1 and selected with 1, three fresh regiments at Redwater for the last step, and following the hints wins and records the tutorial as done. Play stats: the step a player is on is kept while it runs; Skip tutorial, quitting to the menu and a game closed mid-tutorial (sent at the next start when it couldn't go at once) send that step."
     },
     "verify-resource-sites": {
       "tiers": [
@@ -1213,6 +1237,26 @@
       ],
       "timeout": 1800,
       "desc": "Report, not pass/fail: screenshots every menu panel and in-game view at 14 screen sizes (small phones to 4K) and lists anything off screen, clipped, cut, overlapping or too small to tap, in output/screen-sizes (report.json and contact sheets). --css tries a fix first."
+    },
+    "verify-resource-count": {
+      "tiers": [
+        "game"
+      ],
+      "desc": "Resources per player: the skirmish setup gives 1 (default), 2 or 3 deposits of each kind per player on any map size (every choice open; a smaller map keeps the choice). A change keeps the terrain; every player gets that many of each at the same distances from its towns on a balanced map, and on a small four-player archipelago with Balance on or off; the match starts with them; missions, campaign battles and the menu battle keep one of each."
+    },
+    "verify-mp-teams": {
+      "tiers": [
+        "mp"
+      ],
+      "desc": "Team games over a local relay: the lobby Game mode switch (Free for all, Teams), team buttons on the seats (host moves seats, guests read only), the readout (2 v 2, 1 v 3), a one-team lobby refused; balanced previews put teammates side by side (island, continents); launched, the teams are the match alliances on host and guest, a Team game banner names your teammate, the Players page lists the teammate second, two of each resource per player reaches every side, and a teammate's conquest (AI or player) is everyone's win on that team; a guest's lobby preview shows every deposit and the key; a lobby made with Create starts on a medium map, 2 cities, 1 of each and $10,000 whatever the skirmish setup showed, and the Match rules money slider sets every seat's money.; scenario B launches with 10,000 manpower and 1,200 bricks for every seat, and scenario C checks the new-lobby defaults ($10,000, 5,000 manpower, 600 bricks) and the Match rules sliders",
+      "timeout": 1500
+    },
+    "verify-skirmish-teams": {
+      "tiers": [
+        "game"
+      ],
+      "desc": "Skirmish Teams and starting amounts: Players > Game mode (Free for all by default; Teams needs two AI), team buttons on the roster (2 v 2, you alone 1 v 3, the last side on a team stays), the summary, a balanced preview with your teammate next to you, the resource key on the preview, the five-step money, manpower and bricks sliders ($10,000, 5,000 and 600 by default; $40,000 last, manpower 2,000 first, bricks 2,400 last) with every notch under its stop; the match has the teams as alliances, a Team game banner, the chosen money, manpower and bricks for every side, no teammate damage over a minute of play, and your teammate's conquest wins it for you; free for all has no alliances.",
+      "timeout": 900
     }
   }
 }

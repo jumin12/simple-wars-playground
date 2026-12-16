@@ -129,3 +129,59 @@
     #wodFeedbackDlg .panel { padding: 14px 18px 14px; gap: 8px; }
     .wod-feedback-text { height: 92px; }
 }
+
+/* A message from the developer (js/feedback.js wodNotesShow): an admin's message and gold, shown on the main menu once
+   nothing else is open over it. Built like the feedback box; a long message scrolls inside the panel. */
+#wodPlayerNoteDlg.mp-host-dlg {
+    z-index: 100010;
+    padding: max(12px, env(safe-area-inset-top, 0px)) max(12px, env(safe-area-inset-right, 0px))
+        max(12px, env(safe-area-inset-bottom, 0px)) max(12px, env(safe-area-inset-left, 0px));
+    background: rgba(4, 8, 14, 0.72);
+    align-items: center;
+    justify-content: center;
+}
+#wodPlayerNoteDlg .panel {
+    width: 100%;
+    max-width: min(520px, 100%);
+    max-height: 100%;
+    margin: 0 auto;
+    padding: 22px 24px 20px;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    outline: none;
+}
+#wodPlayerNoteDlg .panel h3 {
+    margin: 0;
+    color: #f1c40f;
+    font-size: 1.3rem;
+    text-align: center;
+}
+#wodPlayerNoteDlg .wod-note-text {
+    margin: 0;
+    min-height: 0;
+    overflow-y: auto;
+    color: #ecf0f1;
+    font-size: 1rem;
+    line-height: 1.5;
+    text-align: left;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    user-select: text;
+}
+#wodPlayerNoteDlg .wod-note-gold {
+    margin: 0;
+    color: #f1c40f;
+    font-size: 1.05rem;
+    font-weight: 700;
+    text-align: center;
+}
+#wodPlayerNoteDlg .wod-note-text[hidden],
+#wodPlayerNoteDlg .wod-note-gold[hidden] { display: none; }
+#wodPlayerNoteDlg .mp-host-dlg-actions { display: flex; justify-content: center; margin-top: 2px; }
+#wodPlayerNoteDlg .mp-host-dlg-actions .menu-btn { width: auto; min-width: 140px; max-width: none; margin: 0; padding: 12px 24px; font-size: 1rem; }
+#wodPlayerNoteDlg button:focus-visible { outline: 2px solid rgba(241, 196, 15, 0.85); outline-offset: 2px; }
+@media (max-width: 420px) {
+    #wodPlayerNoteDlg .panel { padding: 18px 16px 16px; }
+}

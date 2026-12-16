@@ -79,3 +79,12 @@
 /* The admin panel's text can be selected and copied; the rest of the game blocks it (body, css/game.css). */
 #mpPaneAdmin { -webkit-user-select: text; user-select: text; }
 #mpPaneAdmin button { -webkit-user-select: none; user-select: none; }
+/* A message and gold for a player, from their feedback (js/admin.js wodAdminNoteFormHtml), and what was sent before. */
+.adm-note { display: flex; flex-direction: column; gap: 8px; margin-top: 4px; padding: 10px; border-radius: 6px; border: 1px solid rgba(241, 196, 15, 0.35); background: rgba(241, 196, 15, 0.05); }
+.adm-note-field { display: flex; flex-direction: column; gap: 4px; color: var(--wod-text-muted); font-size: 13px; }
+.adm-note-field .adm-input { flex: none; }
+.adm-note-text { min-height: 84px; resize: vertical; font-family: inherit; line-height: 1.45; }
+.adm-note-gold .adm-input { max-width: 160px; }
+.adm-fb-notes { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.adm-fb-notes li { display: flex; flex-direction: column; gap: 2px; padding: 6px 10px; border-left: 3px solid rgba(241, 196, 15, 0.5); background: rgba(241, 196, 15, 0.04); border-radius: 0 6px 6px 0; }
+.adm-fb-note-text { color: var(--wod-text, #ecf0f1); font-size: 13px; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; }

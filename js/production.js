@@ -22,8 +22,10 @@ function syncBuildPlacementMobileUi() {
 }
 function exitBuildPlacementMode() {
     gameData.buildMode = null;
+    wodPickBatch = 0;
     gameData.bridgePlacement = null;
     wodSyncTrainPickBar();
+    if(typeof wodBannerSyncClickThrough === 'function') wodBannerSyncClickThrough();
     if(UI.wrapper) UI.wrapper.style.cursor = 'default';
     let root = document.getElementById('inGameUI');
     if(root) {
@@ -58,7 +60,7 @@ function hexEligibleForFortPlacementForOwner(hex, owner) {
     if((gameData.hospitals||[]).some(h=>h.q===hex.q&&h.r===hex.r))return false;
     if(fortAtHexKey(hex.q, hex.r)) return false;
     if((gameData.constructionJobs || []).some(j => j.mode === 'fort' && j.q === hex.q && j.r === hex.r)) return false;
-    return wodPlayerTreasury(owner) >= WOD_PRICE_FORT && wodHasLumberFor(owner, 'fort');
+    return wodOwnerPlans(owner) || wodPlayerTreasury(owner) >= WOD_PRICE_FORT && wodHasLumberFor(owner, 'fort');
 }
 function wodFortCombatAuraRadiusPx() {
     return (gameData.hexRadius || 10) * WOD_FORT_DEFENSE_TILES;
@@ -331,7 +333,7 @@ function drawWodUnitOverheadRow(ctx, unit, ur, gfxLite, combatBurstOn) {
         ctx.translate(cx, rowY);
         ctx.scale(sc, sc);
         if(s.k === 'combat')
-            drawCombatEraIcon(ctx, 0, 0, burstSz);
+            drawCombatEraIcon(ctx, 0, 0, burstSz, unit);
         else if(s.k === 'fort')
             drawWodFortShieldBadge(ctx, 0, 0, glyphR);
         else {
@@ -566,8 +568,8 @@ function wodFortPlacementError(hex,owner,opts={}) {
     if((gameData.hospitals||[]).some(h=>h.q===hex.q&&h.r===hex.r)||(gameData.constructionJobs||[]).some(j=>j.mode==='hospital'&&j.q===hex.q&&j.r===hex.r))return 'A hospital already occupies this site.';
     if(!opts.editor&&!opts.prepaid) {
         if((gameData.constructionJobs||[]).some(j=>j.mode==='fort'&&j.q===hex.q&&j.r===hex.r))return 'A fort is already under construction here.';
-        if(wodPlayerTreasury(owner)<WOD_PRICE_FORT)return wodExplainBuildBlockReason('fort',owner,null);
-        if(!wodHasLumberFor(owner,'fort'))return wodLumberShortText('fort',owner);
+        if(!wodOwnerPlans(owner)&&wodPlayerTreasury(owner)<WOD_PRICE_FORT)return wodExplainBuildBlockReason('fort',owner,null);
+        if(!wodOwnerPlans(owner)&&!wodHasLumberFor(owner,'fort'))return wodLumberShortText('fort',owner);
     }
     return null;
 }
@@ -578,9 +580,9 @@ function placeFortAtHex(hex, owner, opts) {
     const error=wodFortPlacementError(hex,owner,opts);
     if(error){if(noisy)showNotification(error);return false;}
     if(!opts.editor&&!opts.prepaid) {
-        wodDeductPlayerMoney(owner, WOD_PRICE_FORT);
-        wodDeductPlayerLumber(owner, wodBuildLumberCost('fort'));
-        return wodQueueProduction('fort', owner, { q: hex.q, r: hex.r, x: hex.x, y: hex.y });
+        const pay = wodPayOrPlan(owner, WOD_PRICE_FORT, wodBuildLumberCost('fort'));
+        if(!pay) { if(noisy) showNotification(WOD_PLAN_FULL_TEXT); return false; }
+        return wodQueueProduction('fort', owner, Object.assign({ q: hex.q, r: hex.r, x: hex.x, y: hex.y }, pay));
     }
     wodFortPlacementSeq++;
     gameData.forts.push({
@@ -791,17 +793,17 @@ function placeBridgeAt(owner, x, y, angle, w, h, opts) {
     const cells = opts.cells > 0 ? Math.round(opts.cells) : wodBridgeRecordCells(br), cost = cells * WOD_PRICE_BRIDGE_PER_CELL;
     let err = wodBridgePlacementError(br, opts.editor ? null : owner, !!opts.prepaid, cost);
     const lumber = wodBuildLumberCost('bridge', cells);
-    if(!err && !opts.editor && !opts.prepaid && wodPlayerLumber(owner) < lumber) err = wodLumberShortText('bridge', owner, cells);
+    if(!err && !opts.editor && !opts.prepaid && !wodOwnerPlans(owner) && wodPlayerLumber(owner) < lumber) err = wodLumberShortText('bridge', owner, cells);
     if(err) {
         if(noisy) showNotification(err);
         return false;
     }
     if(!opts.editor && !opts.prepaid) {
         if(wodBridgePendingJobConflict(br)){if(noisy)showNotification('A bridge is already under construction at this crossing.');return false;}
-        wodDeductPlayerMoney(owner, cost);
-        wodDeductPlayerLumber(owner, lumber);
-        // The job remembers what was paid so a cancelled bridge refunds exactly that.
-        return wodQueueProduction('bridge', owner, { x, y, angle, w, h, cells, cost, lumber });
+        const pay = wodPayOrPlan(owner, cost, lumber);
+        if(!pay) { if(noisy) showNotification(WOD_PLAN_FULL_TEXT); return false; }
+        // The job remembers what was paid so a cancelled bridge refunds exactly that (nothing, while it waits unpaid).
+        return wodQueueProduction('bridge', owner, Object.assign({ x, y, angle, w, h, cells, cost, lumber }, pay));
     }
     br = wodNormalizeBridgeRecord(br);
     if(opts.cells > 0) br.cells = cells;
@@ -860,7 +862,7 @@ function tryApplyBridgeBuildAtWorld(worldPos) {
     wodBridgeDragEnd(worldPos);
     return true;
 }
-function wodHandleProductionPlacementClick(worldPos) {
+function wodHandleProductionPlacementClick(worldPos, opts) {
     if(gameData.mp && gameData.mp.enabled && !wodMpMatchCanPlay()) return false;
     let mode = gameData.buildMode;
     if(!mode) return false;
@@ -886,12 +888,12 @@ function wodHandleProductionPlacementClick(worldPos) {
     if(wodIsDockMode(mode)) {
         const lo = wodLocalPlayerOwner(), town = pickPlayerCityAtWorld(worldPos);
         const dock = wodPickDockAt(worldPos, lo) || town && (wodTownDockFor(town, mode, lo) || wodTownDocks(town, lo)[0]);
-        if(dock) tryApplyBuildPlacementAtCity(dock);
+        if(dock) tryApplyBuildPlacementAtCity(dock, opts);
         else showNotification(town ? 'This town has no dock of yours beside it. Click one of your docks.' : 'Click one of your docks.');
         return true;
     }
     let city = pickPlayerCityAtWorld(worldPos);
-    if(city) tryApplyBuildPlacementAtCity(city);
+    if(city) tryApplyBuildPlacementAtCity(city, opts);
     return true;
 }
 function pickPlayerCityAtWorld(worldPos) {
@@ -1169,19 +1171,242 @@ function wodStopRepeatTraining(place) {
 }
 /** The host: each repeat starts its next unit when its place is free and the money and manpower are there. */
 function wodStepRepeatTraining() {
-    const list = gameData.repeatTrain;
-    if(!list || !list.length || gameData.mp && gameData.mp.enabled && !gameData.mp.isHost) return;
+    const list = gameData.repeatTrain || [], line = gameData.trainQueue;
+    if(!list.length && !(line && line.length) || gameData.mp && gameData.mp.enabled && !gameData.mp.isHost) return;
     const now = gameData._aiEconomyClock || 0;
     if(now - (gameData._repeatAt || 0) < 0.25 && now >= (gameData._repeatAt || 0)) return;
     gameData._repeatAt = now;
+    // (orders waiting in a line go first: a town keeps training once its line is empty)
+    wodStepTrainQueue();
     for(const r of list.slice()) {
         const place = wodRepeatPlace(r.key);
         if(!place || place.owner !== r.owner) { gameData.repeatTrain = gameData.repeatTrain.filter(x => x !== r); continue; }
+        if(wodTrainQueueAt(place, r.owner).length) continue;
         if(!cityEligibleForBuildPlacementForOwner(place, r.mode, r.owner)) continue;
         // (quietly: a "queued" note each time the town starts the next one would never stop)
         wodRepeatQuiet = true;
         try { wodApplyBuildAtCityForOwner(place, r.mode, r.owner); } finally { wodRepeatQuiet = false; }
     }
+}
+// ---------- training queue ----------
+// A town (or a dock) trains one unit at a time, and more orders can wait their turn (user, 2026-12-15). Pick a unit and
+// click a town that is training: the order joins its line, up to WOD_TRAIN_QUEUE_MAX waiting. Hold Shift while clicking
+// to keep placing orders. As with repeat training an order is paid for when it starts, so a line waits for the money
+// and manpower when they run short. Kept in gameData.trainQueue as { key, owner, mode } in order (keys as for repeat
+// training); the host starts them, before repeat training, and a line ends when its place is lost. The town's card (and
+// the dock's) lists the line with a cancel button on each order, and a number beside the town's clock on the map shows
+// how many wait (since 2026-12-15 a strip over the town shows them: js/render.js wodDrawProductionStrips).
+// Since the same day a town's own buildings (factory, granary, admiralty) join the same line, since they take the town's
+// one job too, and Shift held on a unit card orders 5 at the next town clicked (as many as you can afford).
+const WOD_TRAIN_QUEUE_MAX = 5;
+const WOD_QUEUE_BUILDINGS = ['factory', 'farm', 'harbor'];
+const WOD_QUEUE_BUILDING_FLAG = { factory: 'hasFactory', farm: 'hasFarm', harbor: 'hasHarbor' };
+const WOD_TRAIN_BATCH = 5;
+let wodTrainQueued = 0; // (orders this player has added: the tutorial's queue step counts them)
+let wodPickBatch = 0;   // (Shift was held on the unit card: the next town clicked gets this many orders)
+/** Units, and the buildings that take a town's job, can wait in a line. */
+function wodIsQueueMode(mode) { return WOD_REPEAT_TYPES.includes(mode) || WOD_QUEUE_BUILDINGS.includes(mode); }
+// ---------- orders that wait for the money ----------
+// A player may order a unit or a building before the money is there (user, 2026-12-15). A town that is free but can't pay
+// for the order takes it into its line, where it waits like any other order (the strip over the town shows a pause sign);
+// a building out on the map goes up as a ghost and waits (wodPayOrPlan below). The computer always pays first, so only
+// the local player's own orders, and a guest's orders while the host applies them (wodPlanGuest), may wait.
+let wodPlanGuest = 0;
+function wodOwnerPlans(owner) {
+    if(!(owner > 0) || gameState !== 'PLAYING' || gameData.menuAttractMode || gameData._spectator) return false;
+    // (a side the computer plays, such as a seat whose player left, or side 1 in a test run, pays first like the computer)
+    if(typeof wodMpIsHumanOwner === 'function' && !wodMpIsHumanOwner(owner)) return false;
+    return owner === wodPlanGuest || owner === wodLocalPlayerOwner();
+}
+/** The money, manpower and bricks a unit or a town building costs. */
+function wodOrderCost(mode) {
+    if(WOD_QUEUE_BUILDINGS.includes(mode)) return { money: { factory: WOD_PRICE_FACTORY, farm: WOD_PRICE_FARM, harbor: WOD_PRICE_HARBOR }[mode], manpower: 0, bricks: wodBuildLumberCost(mode) };
+    const c = getUnitCost(mode);
+    return { money: c.money, manpower: c.manpower, bricks: 0 };
+}
+function wodCanPayOrder(mode, owner) {
+    const c = wodOrderCost(mode);
+    return wodPlayerTreasury(owner) >= c.money && wodPlayerMpPool(owner) >= c.manpower && wodPlayerLumber(owner) >= c.bricks;
+}
+/** What an order that can't be paid for yet waits for. */
+function wodOrderWaitText(mode) {
+    const c = wodOrderCost(mode);
+    if(c.bricks > 0) return 'Starts when you have $' + formatFullCount(c.money) + ' and ' + formatFullCount(c.bricks) + ' bricks';
+    return 'Starts when you have $' + formatFullCount(c.money) + ' and ' + formatFullCount(c.manpower) + ' manpower';
+}
+/** True when a free town (or dock) could take a `mode` order but for the money, manpower or bricks: it waits in the line. */
+function wodOrderWaitsForPay(place, mode, owner) {
+    if(!place || !wodIsQueueMode(mode) || wodCampaignReserveType(mode) || !wodOwnerPlans(owner)) return false;
+    if(owner === 1 && gameData._campaignRun && !gameData._campaignRun.battleLive) return false;
+    if(wodQueueFitError(place, mode, owner)) return false;
+    if(!place.isDock && isCitySiegeBlockedForProduction(place)) return false;
+    return !wodCanPayOrder(mode, owner);
+}
+/** True when `mode` is coming at `place`: being built or trained there now, or waiting in its line. */
+function wodQueuePending(place, mode, owner) {
+    const job = wodCityProductionJob(place);
+    return !!job && job.mode === mode || wodTrainQueueAt(place, owner).some(o => o.mode === mode);
+}
+/** Why `place` could never take a `mode` order for `owner` (money, manpower, bricks and a busy town aside), or null. */
+function wodQueueFitError(place, mode, owner) {
+    if(WOD_QUEUE_BUILDINGS.includes(mode)) {
+        if(!place || place.owner !== owner || !place.id || place.isDock) return 'Choose one of your towns on the map.';
+        return place[WOD_QUEUE_BUILDING_FLAG[mode]] ? 'This town already has this building.' : null;
+    }
+    const fit = wodRepeatFitError(place, mode, owner);
+    // (armor and marines may wait for the factory or the admiralty that is being built there, or is ahead of them in line)
+    if(fit && place && !place.isDock && place.owner === owner && (
+        (mode === 'heavy' || mode === 'motorized') && !place.hasFactory && wodQueuePending(place, 'factory', owner) ||
+        mode === 'marine' && !place.hasHarbor && wodQueuePending(place, 'harbor', owner))) return null;
+    return fit;
+}
+/** True when a click on `place` with `mode` picked would start it or add it to a line: the yellow circles. */
+function wodPlaceTakesOrder(place, mode, owner) {
+    if(cityEligibleForBuildPlacementForOwner(place, mode, owner)) return true;
+    if(!wodIsQueueMode(mode)) return false;
+    if(wodIsDockMode(mode) && !place.isDock) return wodTownDocks(place, owner).some(d => wodPlaceTakesOrder(d, mode, owner));
+    return wodTrainShouldQueue(place, owner, mode) && !wodTrainQueueError(place, mode, owner);
+}
+/** The orders waiting at a place for its owner, the next to start first. */
+function wodTrainQueueAt(place, owner) {
+    if(!place || !Array.isArray(gameData.trainQueue) || !gameData.trainQueue.length) return [];
+    const key = wodRepeatKeyOf(place);
+    return gameData.trainQueue.filter(o => o.key === key && o.owner === owner);
+}
+/** True when a new order for `place` should join its line: it is training, or orders already wait there, or (given the
+ *  order's mode) it is free but the order can't be paid for yet. */
+function wodTrainShouldQueue(place, owner, mode) {
+    if(!place) return false;
+    if(wodCityProductionJob(place) || wodTrainQueueAt(place, owner).length > 0) return true;
+    return !!mode && wodOrderWaitsForPay(place, mode, owner);
+}
+/** Why `owner` cannot add a `mode` order to the line at `place`, or null. */
+function wodTrainQueueError(place, mode, owner) {
+    const fit = wodQueueFitError(place, mode, owner);
+    if(fit) return fit;
+    if(WOD_QUEUE_BUILDINGS.includes(mode) && wodQueuePending(place, mode, owner)) return 'This building is already on its way here.';
+    if(wodTrainQueueAt(place, owner).length >= WOD_TRAIN_QUEUE_MAX) return 'The line is full: ' + WOD_TRAIN_QUEUE_MAX + ' orders are waiting there.';
+    return null;
+}
+/** Adds an order to the end of a place's line. */
+function wodAddTrainOrder(place, mode, owner) {
+    if(wodTrainQueueError(place, mode, owner)) return false;
+    if(!Array.isArray(gameData.trainQueue)) gameData.trainQueue = [];
+    gameData.trainQueue.push({ key: wodRepeatKeyOf(place), owner, mode });
+    return true;
+}
+/** Cancels the i-th order waiting at a place (nothing was paid for it yet). */
+function wodCancelTrainOrder(place, i, owner) {
+    const o = wodTrainQueueAt(place, owner)[i];
+    if(!o) return false;
+    gameData.trainQueue = gameData.trainQueue.filter(x => x !== o);
+    return true;
+}
+/** A click on a town or dock that is busy: the order joins its line. */
+function wodPickQueueTraining(place, mode, owner) {
+    const error = wodTrainQueueError(place, mode, owner);
+    if(error) { showNotification(error, 'warning', { at: place, quick: true }); return false; }
+    if(gameData.mp && gameData.mp.enabled && !gameData.mp.isHost && !wodMpSendCmd({ kind: 'queue', mode, cq: place.q, cr: place.r })) return false;
+    wodAddTrainOrder(place, mode, owner);
+    wodTrainQueued++;
+    wodAddOrderPop(place, mode, 1);
+    return true;
+}
+/** How many `mode` orders `owner` can pay for now. */
+function wodTrainAffordable(mode, owner) {
+    const cost = getUnitCost(mode);
+    return Math.max(0, Math.floor(Math.min(cost.money > 0 ? wodPlayerTreasury(owner) / cost.money : Infinity, cost.manpower > 0 ? wodPlayerMpPool(owner) / cost.manpower : Infinity)));
+}
+/** A click on a town after Shift was held on a unit card: up to `want` orders there, as many as you can afford and the
+ *  line has room for. A free town starts the first one at once. */
+function wodPickBatchTraining(place, mode, owner, want) {
+    const fit = wodQueueFitError(place, mode, owner);
+    if(fit) { showNotification(fit, 'warning', { at: place, quick: true }); return false; }
+    const busy = wodTrainShouldQueue(place, owner, mode);
+    if(!busy && !cityEligibleForBuildPlacementForOwner(place, mode, owner)) { showNotification(wodExplainBuildBlockReason(mode, owner, place), 'warning', { at: place, quick: true }); return false; }
+    const afford = wodTrainAffordable(mode, owner), room = WOD_TRAIN_QUEUE_MAX - wodTrainQueueAt(place, owner).length + (busy ? 0 : 1);
+    // (none paid for: one order still waits for the money, as a plain click would)
+    const n = Math.min(want, busy ? Math.max(1, afford) : afford, room);
+    if(n <= 0) { showNotification(afford <= 0 ? wodExplainBuildBlockReason(mode, owner, place) : 'The line is full: ' + WOD_TRAIN_QUEUE_MAX + ' orders are waiting there.', 'warning', { at: place, quick: true }); return false; }
+    const guest = gameData.mp && gameData.mp.enabled && !gameData.mp.isHost;
+    let first = 0;
+    if(!busy) {
+        // (quietly: the note below covers all of them)
+        let started;
+        wodRepeatQuiet = true;
+        try { started = guest ? wodMpSendCmd({ kind: 'build', mode, cq: place.q, cr: place.r }) : wodApplyBuildAtCityForOwner(place, mode, owner); } finally { wodRepeatQuiet = false; }
+        if(!started) {
+            showNotification(wodExplainBuildBlockReason(mode, owner, place), 'warning', { at: place, quick: true });
+            return false;
+        }
+        first = 1;
+    }
+    for(let i = first; i < n; i++) {
+        if(guest && !wodMpSendCmd({ kind: 'queue', mode, cq: place.q, cr: place.r })) break;
+        // (a guest's town shows its first order only with the next snapshot, so its line is kept apart until then)
+        if(!Array.isArray(gameData.trainQueue)) gameData.trainQueue = [];
+        gameData.trainQueue.push({ key: wodRepeatKeyOf(place), owner, mode });
+    }
+    wodTrainQueued += n;
+    wodAddOrderPop(place, mode, n, afford <= 0 ? 'Waits for the money' : n === want ? '' : n === afford ? 'As many as you can afford' : 'As many as the line has room for');
+    return true;
+}
+/** The cancel button on an order in a town's or dock's line. */
+function wodUnqueueTraining(place, i) {
+    const lo = wodLocalPlayerOwner();
+    if(gameData.mp && gameData.mp.enabled && !gameData.mp.isHost) wodMpSendCmd({ kind: 'unqueue', cq: place.q, cr: place.r, i });
+    wodCancelTrainOrder(place, i, lo);
+}
+/** The host: each line starts its first order once its place is free and the money and manpower are there. */
+function wodStepTrainQueue() {
+    const line = gameData.trainQueue;
+    if(!line || !line.length) return;
+    const seen = new Set();
+    for(const o of line.slice()) {
+        const k = o.key + '|' + o.owner;
+        if(seen.has(k)) continue;   // (only the first order of each line can start)
+        seen.add(k);
+        const place = wodRepeatPlace(o.key);
+        if(!place || place.owner !== o.owner) { gameData.trainQueue = gameData.trainQueue.filter(x => x.key !== o.key || x.owner !== o.owner); continue; }
+        // (an order that can no longer be trained there, such as ships once the admiralty is lost, is dropped and the next
+        // one may start)
+        if(wodQueueFitError(place, o.mode, o.owner)) { gameData.trainQueue = gameData.trainQueue.filter(x => x !== o); seen.delete(k); continue; }
+        if(!cityEligibleForBuildPlacementForOwner(place, o.mode, o.owner)) continue;
+        let ok = false;
+        wodRepeatQuiet = true;
+        try { ok = wodApplyBuildAtCityForOwner(place, o.mode, o.owner); } finally { wodRepeatQuiet = false; }
+        if(ok) gameData.trainQueue = gameData.trainQueue.filter(x => x !== o);
+    }
+}
+/** Why the first order of a free place's line has not started (no numbers: the card is not redrawn as money comes in). */
+function wodTrainQueueWaitText(place, mode, owner) {
+    if(WOD_QUEUE_BUILDINGS.includes(mode)) {
+        const price = { factory: WOD_PRICE_FACTORY, farm: WOD_PRICE_FARM, harbor: WOD_PRICE_HARBOR }[mode];
+        const money = wodPlayerTreasury(owner) < price, bricks = !wodHasLumberFor(owner, mode);
+        if(money && bricks) return 'Waiting for money and bricks.';
+        if(money) return 'Waiting for money.';
+        if(bricks) return 'Waiting for bricks.';
+        return wodExplainBuildBlockReason(mode, owner, place);
+    }
+    const cost = getUnitCost(mode), money = wodPlayerTreasury(owner) < cost.money, mp = wodPlayerMpPool(owner) < cost.manpower;
+    if(money && mp) return 'Waiting for money and manpower.';
+    if(money) return 'Waiting for money.';
+    if(mp) return 'Waiting for manpower.';
+    return place.isDock ? wodDockBlockReason(place, mode, owner) : wodExplainBuildBlockReason(mode, owner, place);
+}
+/** A town's or dock's line on its card: each order with a button that cancels it, and why the line waits. */
+function wodTrainQueueHtml(place, owner) {
+    const list = wodTrainQueueAt(place, owner);
+    if(!list.length) return '';
+    let html = '<div class="info-queue"><span class="info-queue-head">Next in line</span><span class="info-queue-list">';
+    list.forEach((o, i) => {
+        html += '<button type="button" class="info-queue-chip" data-queue-cancel="' + i + '" title="Cancel this order">' + wodEscapeHtmlLite(wodProductionLabel(o.mode)) +
+            '<span class="info-queue-x" aria-hidden="true">×</span></button>';
+    });
+    html += '</span>';
+    if(!wodCityProductionJob(place) && !cityEligibleForBuildPlacementForOwner(place, list[0].mode, owner))
+        html += '<span class="info-queue-wait">' + wodEscapeHtmlLite(wodTrainQueueWaitText(place, list[0].mode, owner)) + '</span>';
+    return html + '</div>';
 }
 /** The bar at the top while you pick where a unit is trained, with the "Keep training there" switch. */
 function wodSyncTrainPickBar() {
@@ -1192,28 +1417,234 @@ function wodSyncTrainPickBar() {
         bar = document.createElement('div');
         bar.id = 'wodTrainPick'; bar.className = 'wod-train-pick'; bar.hidden = true;
         bar.innerHTML = '<span class="wod-train-pick-text"></span><label class="wod-train-pick-switch" title="The town starts another one whenever it is free and you can afford it">' +
-            '<input type="checkbox"><span class="wod-switch" aria-hidden="true"></span><span>Keep training there</span></label>';
+            '<input type="checkbox"><span class="wod-switch" aria-hidden="true"></span><span>Keep training there</span></label>' +
+            '<span class="wod-train-pick-count" role="group" title="How many orders a click on a town places"><button type="button" data-pick-n="1">×1</button>' +
+            '<button type="button" data-pick-n="' + WOD_TRAIN_BATCH + '">×' + WOD_TRAIN_BATCH + '</button></span>' +
+            '<span class="wod-train-pick-hint">Hold Shift to place more orders.</span>';
         bar.querySelector('input').addEventListener('change', e => { wodRepeatPick = e.target.checked; e.target.blur(); });
+        for(const b of bar.querySelectorAll('[data-pick-n]')) b.addEventListener('click', e => { const n = +b.dataset.pickN; wodPickBatch = n > 1 ? n : 0; b.blur(); wodSyncTrainPickBar(); e.stopPropagation(); });
         document.body.appendChild(bar);
     }
     const unit = wodProductionLabel(mode);
-    const text = wodIsDockMode(mode) ? 'Click one of your docks, or a town with a dock, to train ' + unit + '.' : mode === 'marine' ? 'Click a town with an admiralty to train ' + unit + '.' : 'Click one of your towns to train ' + unit + '.';
+    let text;
+    if(wodPickBatch > 1) text = wodIsDockMode(mode) ? 'Click one of your docks, or a town with a dock, to order ' + unit + ' × ' + wodPickBatch + '.' : mode === 'marine' ? 'Click a town with an admiralty to order ' + unit + ' × ' + wodPickBatch + '.' : 'Click one of your towns to order ' + unit + ' × ' + wodPickBatch + '.';
+    else text = wodIsDockMode(mode) ? 'Click one of your docks, or a town with a dock, to train ' + unit + '.' : mode === 'marine' ? 'Click a town with an admiralty to train ' + unit + '.' : 'Click one of your towns to train ' + unit + '.';
     const label = bar.querySelector('.wod-train-pick-text');
     if(label._wodText !== text) { label._wodText = text; label.textContent = text; }
     const box = bar.querySelector('input');
     if(box.checked !== wodRepeatPick) box.checked = wodRepeatPick;
+    for(const b of bar.querySelectorAll('[data-pick-n]')) {
+        const on = String(+b.dataset.pickN === (wodPickBatch > 1 ? wodPickBatch : 1));
+        if(b.getAttribute('aria-pressed') !== on) b.setAttribute('aria-pressed', on);
+    }
+    const count = bar.querySelector('.wod-train-pick-count');
+    if(count && count.classList.contains('is-off') !== wodRepeatPick) count.classList.toggle('is-off', wodRepeatPick);
     if(bar.hidden) { bar.hidden = false; wodPlaceTrainPickBar(bar); }
     else wodKeepTrainPickBarClear(bar);
 }
+// ---------- seeing the lines without stopping (2026-12-15) ----------
+// Orders no longer bring up a message at the top: a short note rises from the town instead ("+1 Infantry"), and a
+// strip over each busy town shows what it makes and what waits (js/render.js wodDrawProductionStrips). Each card
+// counts the orders of its kind, with a bar for the one closest to done, and a right-click on it cancels the last one
+// of its kind still waiting. While you choose a town, the town under the pointer says what a click there would do.
+let wodPickPointer = null;  // (where the pointer is over the map, for that label: js/main.js keeps it)
+const WOD_ORDER_POP_COLOR = '#f7d154', WOD_ORDER_POP_CANCEL = '#c8d3dc', WOD_ORDER_POP_NOTE = '#ffb36b';
+/** The note that rises from a town when an order is placed there (n > 0) or cancelled (n < 0). `note` is a second,
+ *  smaller line, such as why fewer orders were placed than asked for. */
+function wodAddOrderPop(place, mode, n, note) {
+    if(!place || !Number.isFinite(place.x) || typeof wodAddTextPop !== 'function') return;
+    const unit = wodT(mode === 'transport' ? wodTransportLabel() : wodProductionLabel(mode));
+    wodAddTextPop(place, (n < 0 ? '−' + -n : '+' + n) + ' ' + unit, n < 0 ? WOD_ORDER_POP_CANCEL : WOD_ORDER_POP_COLOR, note ? wodT(note) : '');
+}
+/** The town (or dock) a click at `world` would place a `mode` order at, as the click itself finds it. */
+function wodPickPlaceAt(world, mode) {
+    const lo = wodLocalPlayerOwner(), town = pickPlayerCityAtWorld(world);
+    if(wodIsDockMode(mode)) return wodPickDockAt(world, lo) || town && (wodTownDockFor(town, mode, lo) || wodTownDocks(town, lo)[0]) || null;
+    return town;
+}
+/** How long until a new order at `place` would start, in seconds, or null when the line waits for money. */
+function wodQueueWaitSeconds(place, owner) {
+    const job = wodCityProductionJob(place);
+    if(!job) return null;
+    let t = Math.max(0, job.remaining || 0);
+    for(const o of wodTrainQueueAt(place, owner)) t += WOD_PRODUCTION_SECONDS[o.mode] || 0;
+    return Math.max(5, Math.ceil(t / 5) * 5);
+}
+/** What a click on `place` would do with `mode` picked: { text, note, tone } for the label over the town under the
+ *  pointer. tone is 'go' (starts now), 'wait' (joins the line) or 'no' (nothing happens, and why). */
+function wodPickPreview(place, mode, owner) {
+    if(!place || place.owner !== owner || !mode) return null;
+    const unit = WOD_REPEAT_TYPES.includes(mode);
+    if(wodRepeatPick && unit) return { text: 'Keeps training here', note: '', tone: 'go' };
+    const busy = wodIsQueueMode(mode) && wodTrainShouldQueue(place, owner, mode);
+    let error = busy ? wodTrainQueueError(place, mode, owner) : null;
+    if(!busy && !cityEligibleForBuildPlacementForOwner(place, mode, owner)) error = (wodIsQueueMode(mode) && wodQueueFitError(place, mode, owner)) || (place.isDock ? wodDockBlockReason(place, mode, owner) : wodExplainBuildBlockReason(mode, owner, place));
+    if(error) return { text: error, note: '', tone: 'no' };
+    let note = '';
+    const want = wodPickBatch > 1 && unit ? wodPickBatch : 1;
+    if(want > 1) {
+        const afford = wodTrainAffordable(mode, owner), room = WOD_TRAIN_QUEUE_MAX - wodTrainQueueAt(place, owner).length + (busy ? 0 : 1);
+        const n = Math.min(want, busy ? Math.max(1, afford) : afford, room);
+        if(n <= 0) return { text: afford <= 0 ? wodExplainBuildBlockReason(mode, owner, place) : 'The line is full: ' + WOD_TRAIN_QUEUE_MAX + ' orders are waiting there.', note: '', tone: 'no' };
+        note = afford <= 0 ? '' : n === want ? n + ' orders' : n === afford ? n + ' orders, as many as you can afford' : n + ' orders, as many as the line has room for';
+    }
+    if(!busy) return { text: 'Starts now', note, tone: 'go' };
+    const ahead = (wodCityProductionJob(place) ? 1 : 0) + wodTrainQueueAt(place, owner).length, secs = wodQueueWaitSeconds(place, owner);
+    if(!ahead) return { text: wodOrderWaitText(mode), note, tone: 'wait' };
+    let text;
+    if(ahead === 1) text = secs ? 'Waits behind one order, about ' + secs + ' s' : 'Waits behind one order';
+    else text = secs ? 'Waits behind ' + ahead + ' orders, about ' + secs + ' s' : 'Waits behind ' + ahead + ' orders';
+    return { text, note, tone: 'wait' };
+}
+/** Cancels the last `mode` order of ours still waiting in any line (the right-click on its card). */
+function wodCancelNewestOrder(mode) {
+    const lo = wodLocalPlayerOwner(), line = gameData.trainQueue || [];
+    for(let i = line.length - 1; i >= 0; i--) {
+        const o = line[i];
+        if(!o || o.owner !== lo || o.mode !== mode) continue;
+        const place = wodRepeatPlace(o.key);
+        if(!place) continue;
+        const at = wodTrainQueueAt(place, lo).indexOf(o);
+        if(at < 0) continue;
+        wodUnqueueTraining(place, at);
+        wodAddOrderPop(place, mode, -1);
+        wodSyncProductionCardCounts();
+        if(typeof wodRefreshDockCard === 'function') wodRefreshDockCard();
+        wodRefreshCommandHud(true);
+        return true;
+    }
+    const plan = wodUnpaidPlans(lo).filter(j => j.mode === mode).pop();
+    return !!plan && wodCancelPlan(plan);
+}
+/** The number on each card: how many of its kind are being made or wait in a line, with a bar along the bottom for the
+ *  one closest to done. Buildings out on the map (forts, bridges, docks...) count too. */
+function wodSyncProductionCardCounts() {
+    if(gameState !== 'PLAYING' || !UI.inGameUI) return;
+    const open = document.querySelector('#wodPcProdRoot:not(.wod-pc-collapsed)') || /^(build|units)$/.test(UI.inGameUI.getAttribute('data-mtab') || '');
+    if(!open) return;
+    const lo = wodLocalPlayerOwner(), kinds = new Map();
+    const kind = m => { let k = kinds.get(m); if(!k) { k = { making: 0, waiting: 0, done: 0 }; kinds.set(m, k); } return k; };
+    for(const j of gameData.constructionJobs || []) if(j && j.owner === lo && j.total > 0 && j.unpaid) kind(j.mode).waiting++;
+    for(const j of gameData.constructionJobs || []) if(j && j.owner === lo && j.total > 0 && !j.unpaid) { const k = kind(j.mode); k.making++; k.done = Math.max(k.done, 1 - j.remaining / j.total); }
+    for(const o of gameData.trainQueue || []) if(o && o.owner === lo) kind(o.mode).waiting++;
+    for(const btn of document.querySelectorAll('.wod-prod-grid .build-btn[data-production-mode]')) {
+        const k = kinds.get(btn.dataset.productionMode), n = k ? k.making + k.waiting : 0;
+        let badge = btn.querySelector(':scope > .production-count'), bar = btn.querySelector(':scope > .production-progress');
+        if(!n) {
+            if(badge) badge.remove();
+            if(bar) bar.remove();
+            if(btn.classList.contains('is-making')) btn.classList.remove('is-making');
+            continue;
+        }
+        if(!badge) { badge = document.createElement('span'); badge.className = 'production-count'; btn.appendChild(badge); }
+        if(!bar) { bar = document.createElement('span'); bar.className = 'production-progress'; bar.setAttribute('aria-hidden', 'true'); bar.appendChild(document.createElement('i')); btn.appendChild(bar); }
+        if(badge.textContent !== String(n)) badge.textContent = String(n);
+        // (a building out on the map waits for its money, not in a town's line)
+        let tip;
+        const field = !wodIsQueueMode(btn.dataset.productionMode);
+        if(!k.waiting) tip = k.making + ' being made.';
+        else if(!k.making) tip = field ? k.waiting + ' waiting for money. Right-click the card to cancel the last one waiting.' : k.waiting + ' waiting in line. Right-click the card to cancel the last one waiting.';
+        else tip = field ? k.making + ' being made and ' + k.waiting + ' waiting for money. Right-click the card to cancel the last one waiting.' :
+            k.making + ' being made and ' + k.waiting + ' waiting in line. Right-click the card to cancel the last one waiting.';
+        if(badge._wodTip !== tip) { badge._wodTip = tip; badge.title = tip; }
+        const fill = k.making ? Math.max(.02, Math.min(1, k.done)) : 0;
+        if(bar._wodFill !== fill) { bar._wodFill = fill; bar.firstChild.style.transform = 'scaleX(' + fill.toFixed(3) + ')'; }
+        bar.classList.toggle('is-waiting', !k.making);
+        if(!btn.classList.contains('is-making')) btn.classList.add('is-making');
+    }
+}
+setInterval(() => { try { wodSyncProductionCardCounts(); } catch(e) { /* tried again next time */ } }, 250);
+if(typeof document !== 'undefined') document.addEventListener('contextmenu', e => {
+    const btn = e.target && e.target.closest ? e.target.closest('.wod-prod-grid .build-btn[data-production-mode]') : null;
+    if(!btn || gameState !== 'PLAYING') return;
+    e.preventDefault();
+    wodCancelNewestOrder(btn.dataset.productionMode);
+});
 function wodCityProductionJob(city) {
     return (gameData.constructionJobs || []).find(j => j.cq === city.q && j.cr === city.r);
+}
+// ---------- buildings that wait for the money ----------
+// A fort, hospital, bridge, dock, mine, brickworks or salt works that a player places without the money for it goes up as
+// a ghost and waits (user, 2026-12-15): its job keeps unpaid set, with its price and bricks, and does not count down. The
+// host pays for waiting buildings in the order they were placed, each as soon as its money and bricks are there; one
+// placed while others wait goes behind them even when it could be paid. Pointing at a ghost says what it waits for, and
+// a click on it cancels it (js/main.js); right-clicking its card cancels the newest one. The computer always pays first.
+const WOD_PLAN_MAX = 10;
+const WOD_PLAN_FULL_TEXT = 'Ten buildings are already waiting for money. Cancel one, or wait until one starts.';
+function wodUnpaidPlans(owner) { return (gameData.constructionJobs || []).filter(j => j && j.unpaid && j.owner === owner); }
+/** Pays for a building `owner` has just placed, or leaves it waiting for the money: the fields for its job (none when
+ *  paid), or null when too many already wait. */
+function wodPayOrPlan(owner, money, bricks) {
+    const plans = wodOwnerPlans(owner) ? wodUnpaidPlans(owner) : null;
+    if(!plans || !plans.length && wodPlayerTreasury(owner) >= money && wodPlayerLumber(owner) >= bricks) {
+        wodDeductPlayerMoney(owner, money);
+        wodDeductPlayerLumber(owner, bricks);
+        return {};
+    }
+    if(plans.length >= WOD_PLAN_MAX) return null;
+    return { unpaid: true, price: money, bricks };
+}
+/** The host: waiting buildings start in the order they were placed, as soon as each one's money and bricks are there. */
+function wodStepBuildPlans() {
+    const jobs = gameData.constructionJobs;
+    if(!jobs || !jobs.length) return;
+    let blocked = null;
+    for(const j of jobs) {
+        if(!j || !j.unpaid || blocked && blocked.has(j.owner)) continue;
+        const money = j.price || 0, bricks = j.bricks || 0;
+        if(wodPlayerTreasury(j.owner) < money || wodPlayerLumber(j.owner) < bricks || j.owner === 1 && gameData._campaignRun && !gameData._campaignRun.battleLive) {
+            (blocked || (blocked = new Set())).add(j.owner);
+            continue;
+        }
+        wodDeductPlayerMoney(j.owner, money);
+        wodDeductPlayerLumber(j.owner, bricks);
+        delete j.unpaid;
+    }
+}
+/** What a waiting building waits for. */
+function wodPlanWaitText(j) {
+    return 'Starts when you have $' + formatFullCount(j.price || 0) + ' and ' + formatFullCount(j.bricks || 0) + ' bricks';
+}
+/** The waiting building of `owner` under a point on the map: its ghost or the pause sign beside it (only the pause
+ *  sign with `signOnly`, for a click: a click on the ghost itself still orders troops there). */
+function wodPlanAt(world, owner, signOnly) {
+    if(!world) return null;
+    const z = Math.max(0.05, gameData.camera.zoom || 1), hr = gameData.hexRadius || 20;
+    let best = null, bd = Infinity;
+    for(const j of wodUnpaidPlans(owner)) {
+        const ds = Math.hypot(world.x - (j.x + 38 / z), world.y - (j.y - 22 / z)), dg = Math.hypot(world.x - j.x, world.y - j.y);
+        if(ds < 15 / z && ds < bd) { bd = ds; best = j; }
+        if(!signOnly && dg < hr * 0.7 && dg < bd) { bd = dg; best = j; }
+    }
+    return best;
+}
+/** Cancels one of the local player's waiting buildings (nothing was paid for it). */
+function wodCancelPlan(j) {
+    const lo = wodLocalPlayerOwner(), jobs = gameData.constructionJobs || [];
+    if(!j || !j.unpaid || j.owner !== lo) return false;
+    if(gameData.mp && gameData.mp.enabled && !gameData.mp.isHost && !wodMpSendCmd({ kind: 'unplan', mode: j.mode, x: j.x, y: j.y })) return false;
+    const i = jobs.indexOf(j);
+    if(i >= 0) jobs.splice(i, 1);
+    wodAddOrderPop(j, j.mode, -1);
+    wodSyncProductionCardCounts();
+    wodRefreshCommandHud(true);
+    return true;
+}
+/** The host: a guest cancels one of its waiting buildings. */
+function wodHostCancelPlan(owner, mode, x, y) {
+    const jobs = gameData.constructionJobs || [];
+    const i = jobs.findIndex(j => j && j.unpaid && j.owner === owner && j.mode === mode && Math.abs(j.x - x) < 1 && Math.abs(j.y - y) < 1);
+    if(i >= 0) jobs.splice(i, 1);
 }
 function wodQueueProduction(mode, owner, location) {
     if(!gameData.constructionJobs) gameData.constructionJobs = [];
     let total = WOD_PRODUCTION_SECONDS[mode];
     if(!total) return false;
     gameData.constructionJobs.push(Object.assign({ mode, owner, remaining: total, total }, location));
-    if(owner === wodLocalPlayerOwner() && !wodRepeatQuiet) showNotification(wodProductionLabel(mode) + (location.rosterId ? ' reinforcements called · ' : ' queued · ') + (mode === 'bridge' && location.cost ? location.cells + (location.cells === 1 ? ' cell · $' : ' cells · $') + location.cost.toLocaleString('en-US') + ' · ' : '') + total + 's','info',{at:location,quick:true});
+    if(owner === wodLocalPlayerOwner() && !wodRepeatQuiet && wodIsQueueMode(mode) && !location.rosterId)
+        wodAddOrderPop(gameData.cities.find(c => c.q === location.cq && c.r === location.cr) || (gameData.docks || []).find(d => d.q === location.cq && d.r === location.cr) || location, mode, 1);
+    else if(owner === wodLocalPlayerOwner() && !wodRepeatQuiet && location.unpaid) wodAddOrderPop(location, mode, 1, wodPlanWaitText(location));
+    else if(owner === wodLocalPlayerOwner() && !wodRepeatQuiet) showNotification(wodProductionLabel(mode) + (location.rosterId ? ' reinforcements called · ' : ' queued · ') + (mode === 'bridge' && location.cost ? location.cells + (location.cells === 1 ? ' cell · $' : ' cells · $') + location.cost.toLocaleString('en-US') + ' · ' : '') + total + 's','info',{at:location,quick:true});
     wodRefreshCommandHud(true);
     return true;
 }
@@ -1242,6 +1673,10 @@ function wodUpdateConstruction(dt) {
         let j = jobs[i];
         let city = j.cq != null ? (gameData.cities.find(c => c.q === j.cq && c.r === j.cr) || wodDockAtHex(j.cq, j.cr)) : null;
         let hex = getNearestHexToPoint(j.x, j.y);
+        if(j.mode==='bridge'&&!wodBridgeEndTouchesLand(j,-1,j.owner)&&!wodBridgeEndTouchesLand(j,1,j.owner)&&j.unpaid){
+            jobs.splice(i,1);
+            if(j.owner===wodLocalPlayerOwner())showNotification('Waiting bridge removed: neither bank is still yours.','info',{at:j});continue;
+        }
         if(j.mode==='bridge'&&!wodBridgeEndTouchesLand(j,-1,j.owner)&&!wodBridgeEndTouchesLand(j,1,j.owner)){
             // Refund what this bridge cost. Jobs saved before per-cell pricing paid the flat price.
             const paid=j.cost>0?j.cost:WOD_PRICE_BRIDGE;
@@ -1253,6 +1688,7 @@ function wodUpdateConstruction(dt) {
         if((j.cq != null && (!city || city.owner !== j.owner)) || (!city && j.mode!=='bridge' && (!hex || hex.owner !== j.owner))) {
             jobs.splice(i, 1); continue;
         }
+        if(j.unpaid) continue;   // (a ghost: it waits for the money, wodStepBuildPlans)
         if(city && isCitySiegeBlockedForProduction(city)) continue;
         j.remaining = Math.max(0, j.remaining - dt);
         if(j.remaining > 0) continue;
@@ -1268,6 +1704,8 @@ function wodUpdateConstruction(dt) {
             if(j.mode === 'harbor') city._admiraltyDocked = true;
             // (docks count as harborsBuilt: js/trade.js)
             if(j.mode !== 'harbor') wodRecordOwnerLifetime(j.owner,{factory:'factoriesBuilt',farm:'farmsBuilt'}[j.mode],1);
+            // (admiralties count in this match's report only, not in the lifetime totals)
+            else wodBattleMetric(j.owner,'admiraltiesBuilt',1);
         } else if(j.rosterId) {
             let run = gameData._campaignRun, r = wodRogueLoad()?.roster.find(r => r.id === j.rosterId);
             if(!run || !r || run.deployedRosterIds.includes(r.id)) { jobs.splice(i,1); continue; }
@@ -1288,6 +1726,8 @@ function wodUpdateConstruction(dt) {
         jobs.splice(i, 1);
         if(j.owner === wodLocalPlayerOwner() && done) showNotification(wodProductionLabel(j.mode) + (j.rosterId ? ' reinforcements ready' : ' ready'),'success',{at:j});
     }
+    // (after the loop, so a building whose land was just lost is not paid for)
+    wodStepBuildPlans();
 }
 function enterBuildPlacementMode(mode) {
     if(gameData._spectator)return;
@@ -1299,12 +1739,12 @@ function enterBuildPlacementMode(mode) {
     let lo = wodLocalPlayerOwner();
     let any = false;
     if(wodIsSiteMode(mode)) {
-        any=wodSitesOpenForMode(lo,mode).length>0&&wodPlayerTreasury(lo)>=wodSiteModePrice(mode)&&wodHasLumberFor(lo,mode);
+        any=wodSitesOpenForMode(lo,mode).length>0&&(wodOwnerPlans(lo)||wodPlayerTreasury(lo)>=wodSiteModePrice(mode)&&wodHasLumberFor(lo,mode));
     } else if(mode==='hospital') {
-        if(wodPlayerTreasury(lo)<WOD_PRICE_HOSPITAL||!wodHasLumberFor(lo,'hospital')){showNotification(wodExplainBuildBlockReason(mode,lo));return;}
+        if(!wodOwnerPlans(lo)&&(wodPlayerTreasury(lo)<WOD_PRICE_HOSPITAL||!wodHasLumberFor(lo,'hospital'))){showNotification(wodExplainBuildBlockReason(mode,lo));return;}
         any=gameData.hexList.some(h=>!wodHospitalPlacementError(h,lo));
     } else if(mode === 'fort') {
-        if(wodPlayerTreasury(lo)<WOD_PRICE_FORT||!wodHasLumberFor(lo,'fort')){showNotification(wodExplainBuildBlockReason(mode,lo,null));return;}
+        if(!wodOwnerPlans(lo)&&(wodPlayerTreasury(lo)<WOD_PRICE_FORT||!wodHasLumberFor(lo,'fort'))){showNotification(wodExplainBuildBlockReason(mode,lo,null));return;}
         if(!gameData.hexList || !gameData.hexList.length) {
             showNotification('No usable map yet.');
             return;
@@ -1318,15 +1758,15 @@ function enterBuildPlacementMode(mode) {
         }
     } else if(mode === 'bridge') {
         // The shortest bridge crosses one cell; longer ones are checked against the treasury as they are dragged.
-        if(wodPlayerTreasury(lo) < WOD_PRICE_BRIDGE_PER_CELL) {
+        if(!wodOwnerPlans(lo) && wodPlayerTreasury(lo) < WOD_PRICE_BRIDGE_PER_CELL) {
             showNotification('Not enough money for a bridge ($' + WOD_PRICE_BRIDGE_PER_CELL.toLocaleString('en-US') + ' per water cell).');
             return;
         }
-        if(!wodHasLumberFor(lo, 'bridge', 1)) { showNotification(wodLumberShortText('bridge', lo, 1)); return; }
+        if(!wodOwnerPlans(lo) && !wodHasLumberFor(lo, 'bridge', 1)) { showNotification(wodLumberShortText('bridge', lo, 1)); return; }
         wodInitBridgePlacementPreview();
         any = true;
     } else if(mode === 'dock') {
-        const err = Math.floor(wodPlayerTreasury(lo)) < WOD_PRICE_DOCK ? 'Not enough money for a dock: needs $' + formatFullCount(WOD_PRICE_DOCK) + '.' : !wodHasLumberFor(lo, 'dock') ? wodLumberShortText('dock', lo) : null;
+        const err = wodOwnerPlans(lo) ? null : Math.floor(wodPlayerTreasury(lo)) < WOD_PRICE_DOCK ? 'Not enough money for a dock: needs $' + formatFullCount(WOD_PRICE_DOCK) + '.' : !wodHasLumberFor(lo, 'dock') ? wodLumberShortText('dock', lo) : null;
         if(err) { showNotification(err); return; }
         if(!wodOwnerHasDockSpot(lo)) { showNotification('You hold no free tile for a dock. A dock needs a tile of your land with open water next to it, two tiles from any other dock.'); return; }
         any = true;
@@ -1344,11 +1784,20 @@ function enterBuildPlacementMode(mode) {
             }
         }
     }
+    // (every place busy, but you can pay for one and a line has room: the order can wait its turn)
+    if(!any && wodIsQueueMode(mode)) {
+        const places = wodIsDockMode(mode) ? wodOwnerDocks(lo) : gameData.cities.filter(c => c.owner === lo && c.id);
+        let pay;
+        if(WOD_QUEUE_BUILDINGS.includes(mode)) pay = wodPlayerTreasury(lo) >= { factory: WOD_PRICE_FACTORY, farm: WOD_PRICE_FARM, harbor: WOD_PRICE_HARBOR }[mode] && wodHasLumberFor(lo, mode);
+        else { const cost = getUnitCost(mode); pay = wodPlayerTreasury(lo) >= cost.money && wodPlayerMpPool(lo) >= cost.manpower; }
+        any = (pay || wodOwnerPlans(lo)) && places.some(p => wodTrainShouldQueue(p, lo, mode) && !wodTrainQueueError(p, mode, lo));
+    }
     if(!any) {
         showNotification(wodExplainBuildBlockReason(mode, lo, null));
         return;
     }
     gameData.buildMode = mode;
+    if(typeof wodBannerDropQuick === 'function') wodBannerDropQuick();
     wodSyncTrainPickBar();
     if(wodIsSiteMode(mode)) showNotification('Click a highlighted ' + wodSiteDef(WOD_SITE_MODE_KIND[mode]).deposit.toLowerCase() + ' on your land.', 'info');
     if(mode === 'dock') showNotification('Click a highlighted tile on your coast to place the dock.', 'info');
@@ -1358,7 +1807,7 @@ function enterBuildPlacementMode(mode) {
     if(UI.wrapper) UI.wrapper.style.cursor = 'crosshair';
     syncBuildPlacementMobileUi();
 }
-function tryApplyBuildPlacementAtCity(city) {
+function tryApplyBuildPlacementAtCity(city, opts) {
     let mode = gameData.buildMode;
     if(!mode || gameState !== 'PLAYING') return false;
     let lo = wodLocalPlayerOwner();
@@ -1367,18 +1816,31 @@ function tryApplyBuildPlacementAtCity(city) {
         return true;
     }
     if(wodRepeatPick && WOD_REPEAT_TYPES.includes(mode)) return wodPickRepeatTraining(city, mode, lo);
+    // (a unit or a town building with Shift held: the pick stays open for the next order)
+    const keep = !!(opts && opts.keep) && wodIsQueueMode(mode);
+    // (Shift was held on the unit card: several orders at once)
+    if(wodPickBatch > 1 && WOD_REPEAT_TYPES.includes(mode)) {
+        if(wodPickBatchTraining(city, mode, lo, wodPickBatch) && !keep) exitBuildPlacementMode();
+        return true;
+    }
+    // (a town that is busy, or has orders waiting, or can't pay for this one yet: it joins the line)
+    if(wodIsQueueMode(mode) && wodTrainShouldQueue(city, lo, mode)) {
+        if(wodPickQueueTraining(city, mode, lo) && !keep) exitBuildPlacementMode();
+        return true;
+    }
     if(!cityEligibleForBuildPlacementForOwner(city, mode, lo)) {
         showNotification(wodExplainBuildBlockReason(mode, lo, city), 'warning', { at: city, quick: true });
         return true;
     }
     if(gameData.mp && gameData.mp.enabled && !gameData.mp.isHost) {
         if(wodMpSendCmd({ kind: 'build', mode, cq: city.q, cr: city.r })) {
-            exitBuildPlacementMode();
+            if(wodIsQueueMode(mode)) wodAddOrderPop(city, mode, 1);
+            if(!keep) exitBuildPlacementMode();
             return true;
         }
     }
     if(!wodApplyBuildAtCityForOwner(city,mode,lo)){showNotification(wodExplainBuildBlockReason(mode,lo,city),'warning',{at:city,quick:true});return true;}
-    exitBuildPlacementMode();
+    if(!keep) exitBuildPlacementMode();
     return true;
 }
 function beginFactoryBuild() {
@@ -1402,14 +1864,14 @@ function wodHospitalPlacementError(hex,owner,opts={}) {
     if(fortAtHexKey(hex.q,hex.r)||(gameData.hospitals||[]).some(h=>h.q===hex.q&&h.r===hex.r)||wodSiteAtHex(hex.q,hex.r))return 'A structure already occupies this tile.';
     if(!opts.prepaid&&!opts.editor){
         if((gameData.constructionJobs||[]).some(j=>['fort','hospital'].includes(j.mode)&&j.q===hex.q&&j.r===hex.r))return 'Construction is already underway here.';
-        if(wodPlayerTreasury(owner)<WOD_PRICE_HOSPITAL)return wodExplainBuildBlockReason('hospital',owner);
-        if(!wodHasLumberFor(owner,'hospital'))return wodLumberShortText('hospital',owner);
+        if(!wodOwnerPlans(owner)&&wodPlayerTreasury(owner)<WOD_PRICE_HOSPITAL)return wodExplainBuildBlockReason('hospital',owner);
+        if(!wodOwnerPlans(owner)&&!wodHasLumberFor(owner,'hospital'))return wodLumberShortText('hospital',owner);
     }
     return null;
 }
 function placeHospitalAtHex(hex,owner,opts={}) {
     if(wodHospitalPlacementError(hex,owner,opts))return false;
-    if(!opts.prepaid&&!opts.editor){wodDeductPlayerMoney(owner,WOD_PRICE_HOSPITAL);wodDeductPlayerLumber(owner,wodBuildLumberCost('hospital'));return wodQueueProduction('hospital',owner,{q:hex.q,r:hex.r,x:hex.x,y:hex.y});}
+    if(!opts.prepaid&&!opts.editor){const pay=wodPayOrPlan(owner,WOD_PRICE_HOSPITAL,wodBuildLumberCost('hospital'));if(!pay){if(owner===wodLocalPlayerOwner())showNotification(WOD_PLAN_FULL_TEXT);return false;}return wodQueueProduction('hospital',owner,Object.assign({q:hex.q,r:hex.r,x:hex.x,y:hex.y},pay));}
     gameData.hospitals||=[];gameData.hospitals.push({id:'hospital_'+owner+'_'+hex.q+'_'+hex.r,owner,q:hex.q,r:hex.r,x:hex.x,y:hex.y});
     if(!opts.editor)wodRecordOwnerLifetime(owner,'hospitalsBuilt',1);
     return true;
@@ -1587,7 +2049,11 @@ function wodOpenRecruitInfo(type) {
     if(!dialog.open)dialog.showModal();
 }
 function buyUnit(type) {
+    // (Shift held on the card, or with its key: the next town clicked gets 5 orders, as many as you can afford)
+    const ev = typeof window !== 'undefined' ? window.event : null, batch = !!(ev && ev.shiftKey) && WOD_REPEAT_TYPES.includes(type);
+    if(batch && gameData.buildMode === type && wodPickBatch !== WOD_TRAIN_BATCH) { wodPickBatch = WOD_TRAIN_BATCH; wodSyncTrainPickBar(); return; }
     enterBuildPlacementMode(type);
+    if(gameData.buildMode === type) { wodPickBatch = batch ? WOD_TRAIN_BATCH : 0; wodSyncTrainPickBar(); }
 }
 function snapUnitApartFromNeighbors(unit) {
     let gap = 6;

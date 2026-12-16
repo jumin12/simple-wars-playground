@@ -129,6 +129,133 @@ function wodMpCollectLayoutHumanSeats(meta) {
     return out.length ? out : [1];
 }
 /** Active lobby factions (human + bot seats, not closed) — drives mapgen player count. */
+// ---- Team games (2026-12-15) ----
+// The host picks the lobby's Game mode in its Match settings: Free for all (every seat for itself) or Teams. In a team
+// game every active seat is on team 1 or team 2, and teammates are allied for the whole match (js/core.js
+// wodAreAllies, the same alliances a two-against-two clan war uses): they see what the other sees, can't attack each
+// other, win together, and on a balanced map start side by side (js/mapgen-sym.js wodSymBordersThenCities).
+// meta.teamMode (true for Teams) and meta.seatTeams ({seat: 1|2}); a clan war keeps its own sides (meta.cw).
+// (a control a guest sees but can't use; built from single words so the translation tools don't take it for text)
+const WOD_MP_LOCKED_ATTRS = [' disabled', 'data-locked="1"', 'aria-disabled="true"'].join(' ');
+// (tooltips kept apart from the markup they go in, so they are found for translation)
+const WOD_MP_TEAM_MOVE_TIP = 'Move this seat to the other team';
+const WOD_MP_LAST_SEATS_TIP = 'A match needs at least two sides';
+function wodMpTeamModeFromMeta(meta) { return !!(meta && meta.teamMode === true && !meta.cw); }
+/** The teams a seat layout starts with: the first half of the active seats on team 1, the rest on team 2. Players sit
+ *  before the AI, so two players and two AI play players against AI, and one player and three AI is you and an AI
+ *  against two. */
+function wodMpDefaultSeatTeams(meta) {
+    const seats = wodMpGetLobbyFactionSlotsFromMeta(meta), half = Math.ceil(seats.length / 2), out = {};
+    seats.forEach((s, i) => { out[String(s)] = i < half ? 1 : 2; });
+    return out;
+}
+/** Each active seat's team ({seat: 1|2}) in a team game, else null. */
+function wodMpSeatTeamsFromMeta(meta) {
+    if(!wodMpTeamModeFromMeta(meta)) return null;
+    const def = wodMpDefaultSeatTeams(meta), raw = meta.seatTeams && typeof meta.seatTeams === 'object' ? meta.seatTeams : {}, out = {};
+    for(const s of wodMpGetLobbyFactionSlotsFromMeta(meta)) {
+        const t = raw[String(s)] | 0;
+        out[s] = t === 1 || t === 2 ? t : def[String(s)];
+    }
+    return out;
+}
+function wodMpTeamsFingerprint(meta) {
+    const t = wodMpSeatTeamsFromMeta(meta);
+    return t ? Object.keys(t).map(Number).sort((a, b) => a - b).map(s => t[s]).join('') : '';
+}
+/** "2 v 2": how many seats each team has. */
+function wodMpTeamSizesText(meta) {
+    const t = wodMpSeatTeamsFromMeta(meta);
+    if(!t) return '';
+    let a = 0, b = 0;
+    for(const k of Object.keys(t)) { if(t[k] === 1) a++; else b++; }
+    return a + ' v ' + b;
+}
+/** Every pair of teammates, as alliances ([[seat, seat], ...]); null when the lobby plays free for all. */
+function wodMpTeamAlliancesFromMeta(meta) {
+    const t = wodMpSeatTeamsFromMeta(meta);
+    if(!t) return null;
+    const seats = Object.keys(t).map(Number).sort((a, b) => a - b), out = [];
+    for(let i = 0; i < seats.length; i++) for(let j = i + 1; j < seats.length; j++) if(t[seats[i]] === t[seats[j]]) out.push([seats[i], seats[j]]);
+    return out;
+}
+/** The alliances a multiplayer match starts with: a clan war's sides, else the lobby's teams, else none. */
+function wodMpMatchStartAlliances() {
+    if(!(gameData.mp && gameData.mp.enabled)) return null;
+    return (typeof wodCwAlliances === 'function' && wodCwAlliances()) || wodMpTeamAlliancesFromMeta(window.wodMpRoomMeta);
+}
+/** The owners of a new balanced lobby map with teammates next to each other (team 1 first, then seat order), or null
+ *  when the lobby has no teams. A clan war's pairs count as teams too. */
+function wodMpMapGenTeamOrder(owners) {
+    if(!(gameData.mp && gameData.mp.enabled) || !Array.isArray(owners)) return null;
+    const meta = window.wodMpRoomMeta || {}, t = wodMpSeatTeamsFromMeta(meta);
+    let teamOf = null;
+    if(t) teamOf = o => t[o] || 9;
+    else if(meta.cw && Array.isArray(meta.cw.alliances) && meta.cw.alliances.length) {
+        const pairs = meta.cw.alliances;
+        teamOf = o => { const i = pairs.findIndex(p => Array.isArray(p) && p.some(x => (x | 0) === o)); return i < 0 ? 9 : i; };
+    }
+    if(!teamOf) return null;
+    const out = owners.slice().sort((a, b) => teamOf(a) - teamOf(b) || a - b);
+    return new Set(out.map(teamOf)).size >= 2 ? out : null;
+}
+/** The Game mode switch beside the Players heading (so it adds no height to the lobby). Everyone sees it; only the
+ *  host can change it. What each mode means is in its tooltip. */
+function wodMpRenderTeamModeControl() {
+    const box = document.getElementById('mpGlTeamMode');
+    if(!box) return;
+    const meta = window.wodMpRoomMeta || {};
+    if(meta.cw) { box.hidden = true; box.innerHTML = ''; return; }
+    box.hidden = false;
+    const on = wodMpTeamModeFromMeta(meta), host = typeof WodMultiplayer !== 'undefined' && !!WodMultiplayer.api.isHost;
+    const tipFree = 'Every seat plays for itself.';
+    const tipTeams = host ? 'Teammates share what they see, can\'t attack each other and win together. Click a seat\'s team to move it to the other team.' :
+        'Teammates share what they see, can\'t attack each other and win together.';
+    const btn = (v, label, tip) => '<button type="button" class="mp-seg-btn' + (on === v ? ' on' : '') + '" data-teams="' + (v ? 1 : 0) + '" aria-pressed="' + (on === v) + '"' +
+        ' title="' + wodMpEscapeHtml(tip) + '"' + (host ? '' : WOD_MP_LOCKED_ATTRS) + '>' + label + '</button>';
+    // (a guest's buttons are off, and a browser shows no tooltip on those: the switch itself names the mode in play)
+    box.innerHTML = '<div class="mp-seg" role="group" aria-label="Game mode" title="' + wodMpEscapeHtml(on ? tipTeams : tipFree) + '">' +
+        btn(false, 'Free for all', tipFree) + btn(true, 'Teams', tipTeams) + '</div>';
+    box.classList.toggle('mp-seat-counters--readonly', !host);
+    if(host && _wodMpLobbyPreviewBusy) box.querySelectorAll('.mp-seg-btn').forEach(b => wodSetElementDisabled(b, true));
+    box.querySelectorAll('.mp-seg-btn').forEach(b => { b.onclick = () => { if(!b.disabled) wodMpSetTeamMode(b.getAttribute('data-teams') === '1'); }; });
+}
+function wodMpSetTeamMode(on) {
+    const meta = window.wodMpRoomMeta;
+    if(!meta || meta.cw || wodMpTeamModeFromMeta(meta) === !!on) return;
+    wodMpChangeLobbyTeams(() => {
+        meta.teamMode = !!on;
+        if(on) meta.seatTeams = wodMpDefaultSeatTeams(meta);
+    });
+}
+/** Moves one seat to the other team (the host). */
+function wodMpSetSeatTeam(slot, team) {
+    const meta = window.wodMpRoomMeta, cur = wodMpSeatTeamsFromMeta(meta);
+    if(!cur || !cur[slot] || (team !== 1 && team !== 2)) return;
+    wodMpChangeLobbyTeams(() => {
+        const next = {};
+        for(const k of Object.keys(cur)) next[String(k)] = cur[k];
+        next[String(slot)] = team;
+        meta.seatTeams = next;
+    });
+}
+/** A seat layout change: the teams start again from the default split, so a seat that opens or closes doesn't leave
+ *  one team empty. */
+function wodMpResetSeatTeamsForLayout(meta) {
+    if(wodMpTeamModeFromMeta(meta)) meta.seatTeams = wodMpDefaultSeatTeams(meta);
+}
+/** Applies a change to the lobby's teams (the host only): sends the room settings and redraws the preview's borders,
+ *  since teams decide where each seat starts on a balanced map. */
+function wodMpChangeLobbyTeams(change) {
+    if(typeof WodMultiplayer === 'undefined' || !WodMultiplayer.api.isHost || !window.wodMpRoomMeta) return;
+    const meta = window.wodMpRoomMeta, prevFactionFp = wodMpLobbyFactionFingerprint(meta);
+    change();
+    wodMpPushLobbyMetaFromCurrentUi();
+    // (the same seats as the preview has, so it can't simply be repainted: the towns are placed again, on the same land)
+    if(prevFactionFp !== wodMpLobbyFactionFingerprint(meta))
+        requestAnimationFrame(() => wodMpRefreshLobbyMapPreview({ politicsOnly: wodMpCanUsePoliticsOnlyForMeta(window.wodMpRoomMeta) }));
+    wodMpRenderGameLobbyScreen();
+}
 function wodMpGetLobbyFactionSlotsFromMeta(meta) {
     if(!meta || typeof meta !== 'object') return [1];
     wodMpNormalizeLobbyMeta(meta);
@@ -470,7 +597,7 @@ function wodMpBuildInitPayload() {
         hexRadius: gameData.hexRadius,
         aiCount: gameData.aiCount, aiDifficulty:gameData.aiDifficulty||'normal',aiCommanderProfiles:gameData.aiCommanderProfiles||{},
         victoryMode: gameData.victoryMode,
-        alliances: wodNormalizeAlliances((typeof wodCwAlliances === 'function' && wodCwAlliances()) || gameData.alliances),
+        alliances: wodNormalizeAlliances(wodMpMatchStartAlliances() || gameData.alliances),
         humanSlots: hs,
         factionSlots: factions,
         connectedSlots: conn,
@@ -487,7 +614,9 @@ function wodMpBuildInitPayload() {
         factionColors: factionColors.slice(),
         roads: (gameData.roads || []).map(r => ({ fq: r.from.q, fr: r.from.r, tq: r.to.q, tr: r.to.r,...wodRoadRouteFields(r) })),
         hospitals: (gameData.hospitals || []).map(h => ({...h})),
-        resourceSites: (gameData.resourceSites || []).map(s => ({ id: s.id, kind: s.kind, q: s.q, r: s.r, x: s.x, y: s.y, built: s.built | 0, cd: Math.round((s.cd || 0) * 10) / 10 })),
+        // (with each deposit's side: the match start places any a side is missing, and counted by the land under it a
+        // deposit on neutral land was missed and another added)
+        resourceSites: (gameData.resourceSites || []).map(s => ({ id: s.id, kind: s.kind, q: s.q, r: s.r, x: s.x, y: s.y, home: s.home | 0, built: s.built | 0, cd: Math.round((s.cd || 0) * 10) / 10 })),
         lumberByOwner: Object.assign({}, gameData.lumberByOwner || {}),
         forts: (gameData.forts || []).map(f => ({ id: f.id, owner: f.owner, q: f.q, r: f.r, x: f.x, y: f.y })),
         bridges: (gameData.bridges || []).map(wodStripBridgeForNet).filter(Boolean),
@@ -676,7 +805,22 @@ async function wodMpApplyMatchStartPayload(p, opts) {
     for(const slot of p.forfeitedSlots||[]){if((p.surrenderedSlots||[]).includes(slot))wodMpApplyForfeitSlot(slot,false);else wodMpHandSlotToAi(slot);}
     if(opts.bake !== false) wodMpRefreshMatchViewportAndTerrain();
     } finally {if(!stale())gameData._mpLoadingMatch=false;}
-    if(!opts.resumeMatch)wodMpApplyDeferredSnapshot();
+    if(!opts.resumeMatch){wodMpApplyDeferredSnapshot();wodMpAnnounceTeams();}
+}
+/** A team game's first banner, once the match is on screen: who is on your team. */
+function wodMpAnnounceTeams() {
+    if(!(gameData.mp && gameData.mp.enabled) || !(gameData.alliances || []).length) return;
+    const me = wodLocalPlayerOwner(), seats = wodGetLobbyLayoutFactionSlots() || [];
+    if(!seats.includes(me)) return;
+    const name = o => wodMpIsHumanOwner(o) ? wodMpDisplayNameForSlot(o, { gameDataMp: gameData.mp }) : 'AI seat ' + o;
+    const mates = seats.filter(o => o !== me && wodAreAllies(o, me));
+    const msg = !mates.length ? 'You play alone against the other team.' : mates.length === 1 ? 'Your teammate is ' + name(mates[0]) + '.' :
+        'Your teammates are ' + name(mates[0]) + ' and ' + name(mates[1]) + '.';
+    let tries = 0;
+    (function show() {
+        if(gameState === 'PLAYING' && !gameData._mpLoadingMatch) showNotification(msg, 'info', { title: 'Team game', duration: 9000 });
+        else if(++tries < 240) setTimeout(show, 500);
+    })();
 }
 async function wodMpPrepareHostLaunchPayload(meta) {
     wodMpNormalizeLobbyMeta(meta);
@@ -1162,6 +1306,7 @@ function wodMpApplySnapPayload(s) {
     if(Array.isArray(s.convoyRoads))wodMpApplyConvoyRoads(s.convoyRoads);
     if(s.trade)wodMpApplyTrade(s.trade);
     if(s.tradeMin)wodMpApplyTradeMinute(s.tradeMin);
+    if(Array.isArray(s.trainQueue))gameData.trainQueue=s.trainQueue.slice(0,600).filter(o=>o&&typeof o.key==='string'&&o.key.length<60&&Number.isFinite(o.owner)&&WOD_REPEAT_TYPES.includes(o.mode)).map(o=>({key:o.key,owner:o.owner,mode:o.mode}));
     if(Array.isArray(s.repeatTrain))gameData.repeatTrain=s.repeatTrain.slice(0,400).filter(r=>r&&typeof r.key==='string'&&r.key.length<60&&Number.isFinite(r.owner)&&WOD_REPEAT_TYPES.includes(r.mode)).map(r=>({key:r.key,owner:r.owner,mode:r.mode}));
     if(Array.isArray(s.forts)) {
         gameData.forts = s.forts.map(f => Object.assign({}, f));
@@ -1417,6 +1562,7 @@ function wodMpHostEmitSnapshot() {
         trade: wodMpTradeForNet(net, netNow),
         tradeMin: wodMpTradeMinuteForNet(net, netNow),
         repeatTrain: (gameData.repeatTrain || []).map(r => ({ key: r.key, owner: r.owner, mode: r.mode })),
+        trainQueue: (gameData.trainQueue || []).map(o => ({ key: o.key, owner: o.owner, mode: o.mode })),
         forts: (gameData.forts || []).map(f => ({ id: f.id, owner: f.owner, q: f.q, r: f.r, x: f.x, y: f.y })),
         bridges: (gameData.bridges || []).map(wodStripBridgeForNet).filter(Boolean),
         encircledKeys,
@@ -2524,14 +2670,38 @@ function wodMpSyncHostCfgFromSetup() {
     wodMpCopyFieldToField('setupMapSize', 'mpCfgMapSize');
     wodMpCopyFieldToField('setupMapShape', 'mpCfgMapShape');
     wodMpCopyFieldToField('setupCitiesPerPlayer', 'mpCfgCitiesPerPlayer');
+    wodMpCopyFieldToField('setupResourcesPerPlayer', 'mpCfgResourcesPerPlayer');
     wodMpCopyFieldToField('setupMapBalance', 'mpCfgMapBalance');
     wodMpCopyFieldToField('setupVictoryMode', 'mpCfgVictoryMode');
     wodMpCopyFieldToField('setupFogOfWar', 'mpCfgFogOfWar');
     wodMpCopyFieldToField('setupAiDifficulty', 'mpCfgAiDifficulty');
     wodMpCopyFieldToField('setupMoney', 'mpCfgMoney');
+    wodMpCopyFieldToField('setupManpower', 'mpCfgManpower');
+    wodMpCopyFieldToField('setupBricks', 'mpCfgBricks');
     wodMpCopyFieldToField('setupPlayerColor', 'mpCfgPlayerColor');
     wodMpCopyFieldToField('setupGamePeriod', 'mpCfgGamePeriod');
     wodMpSyncMpCfgVictoryDetail();
+    if(typeof wodSyncStartSliders === 'function') wodSyncStartSliders();
+}
+/** A new lobby, and every clan war, starts on a medium map with 2 cities and 1 of each resource per player and the
+ *  middle starting money, whatever the skirmish setup last showed (its shape, colours and the rest still carry over). */
+function wodMpResetHostMapDefaults() {
+    const set = (id, v) => { const el = document.getElementById(id); if(el) el.value = v; };
+    set('mpCfgMapSize', '60');
+    set('mpCfgCitiesPerPlayer', '2');
+    set('mpCfgResourcesPerPlayer', '1');
+    set('mpCfgMoney', String(typeof WOD_START_MONEY_DEFAULT === 'number' ? WOD_START_MONEY_DEFAULT : 10000));
+    set('mpCfgManpower', '5000');
+    set('mpCfgBricks', '600');
+    if(typeof wodSyncStartSliders === 'function') wodSyncStartSliders();
+}
+/** A lobby's starting manpower and bricks into the setup's or the rules dialog's fields (prefix 'setup' or 'mpCfg'). */
+function wodMpCopyStartAmountsFromMeta(meta, prefix) {
+    if(!meta) return;
+    for(const [key, field] of [['manpower', 'Manpower'], ['bricks', 'Bricks']]) {
+        const el = document.getElementById(prefix + field);
+        if(el) el.value = String(parseInt(meta[key], 10) > 0 ? parseInt(meta[key], 10) : (key === 'bricks' ? 600 : 5000));
+    }
 }
 /** Always four seat rows; capacity is Human / AI / Closed per seat, not a separate max-seats cap. */
 function wodMpNormalizeLobbyMeta(meta) {
@@ -2551,11 +2721,18 @@ function wodMpLobbyFactionFingerprint(meta) {
     try {
         // Towns per player changes borders and towns exactly like a seat change does
         // (terrain stays), so it rides in the same fingerprint. Default 2 adds nothing.
-        let cities = wodMpCitiesPerPlayerFromMeta(meta);
-        return wodMpGetLobbyFactionSlotsFromMeta(meta).join(',') + (cities !== 2 ? '|c' + cities : '');
+        // (resources per player too: the deposits are placed with the towns; teams decide which side of a balanced map
+        // each seat starts on)
+        let cities = wodMpCitiesPerPlayerFromMeta(meta), res = wodMpResourcesPerPlayerFromMeta(meta), teams = wodMpTeamsFingerprint(meta);
+        return wodMpGetLobbyFactionSlotsFromMeta(meta).join(',') + (cities !== 2 ? '|c' + cities : '') + (res > 1 ? '|s' + res : '') + (teams ? '|t' + teams : '');
     } catch(e) {
         return '1';
     }
+}
+/** Deposits of each kind per player (1-3, default 1, on any map size). */
+function wodMpResourcesPerPlayerFromMeta(meta) {
+    const v = parseInt(meta && meta.resourcesPerPlayer, 10);
+    return v >= 1 && v <= 3 ? v : 1;
 }
 function wodMpCitiesPerPlayerFromMeta(meta) {
     let v = parseInt(meta && meta.citiesPerPlayer, 10);
@@ -2707,7 +2884,9 @@ function wodMpSetSeatType(slot, v) {
     wodMpNormalizeLobbyMeta(window.wodMpRoomMeta);
     if(window.wodMpRoomMeta.seatTypes[slot - 1] === v) return;
     let prevFactionFp = wodMpLobbyFactionFingerprint(window.wodMpRoomMeta);
+    const wasClosed = window.wodMpRoomMeta.seatTypes[slot - 1] === 'closed';
     window.wodMpRoomMeta.seatTypes[slot - 1] = v;
+    if(wasClosed || v === 'closed') wodMpResetSeatTeamsForLayout(window.wodMpRoomMeta);
     wodMpPushLobbyMetaFromCurrentUi();
     let nextFactionFp = wodMpLobbyFactionFingerprint(window.wodMpRoomMeta);
     if(prevFactionFp === nextFactionFp) {
@@ -2725,7 +2904,7 @@ function wodMpSeatDropdownHtml(slot, seatT, activeFactions) {
     for(const k of WOD_MP_SEAT_KINDS) {
         // (a match needs two sides: the last but one active seat cannot be closed)
         const off = k.v === 'closed' && seatT !== 'closed' && activeFactions <= 2;
-        opts += '<button type="button" role="option" class="wod-dd-opt" data-value="' + k.v + '" aria-selected="' + (k.v === seatT) + '"' + (off ? ' disabled data-locked="1" title="A match needs at least two sides"' : '') + '>' +
+        opts += '<button type="button" role="option" class="wod-dd-opt" data-value="' + k.v + '" aria-selected="' + (k.v === seatT) + '"' + (off ? WOD_MP_LOCKED_ATTRS + ' title="' + WOD_MP_LAST_SEATS_TIP + '"' : '') + '>' +
             WOD_MP_SEAT_ICONS[k.v] + '<span><b>' + k.label + '</b><small>' + k.sub + '</small></span></button>';
     }
     return '<div class="wod-dd mp-gl-seat-dd" data-slot="' + slot + '">' +
@@ -2803,10 +2982,16 @@ function wodMpBuildInitialHostMeta() {
         mapSize: 60,
         mapShape: 'island',
         citiesPerPlayer: 2,
+        resourcesPerPlayer: 1,
+        // (a new lobby plays free for all, whatever the last one played)
+        teamMode: false,
+        seatTeams: {},
         mapBalance: true,
         lobbyMapSeed,
         victoryMode: 'domination',
-        money: 1000,
+        money: 10000,
+        manpower: 5000,
+        bricks: 600,
         mapSizeLabel: 'Medium',
         mapShapeLabel: 'Island',
         victoryLabel: 'Domination'
@@ -2819,7 +3004,9 @@ function wodMpApplyLayoutCounts(humanCount, botCount, opts) {
     wodMpNormalizeLobbyMeta(window.wodMpRoomMeta);
     let prevFactionFp = wodMpLobbyFactionFingerprint(window.wodMpRoomMeta);
     let prevTerrainFp = wodMpLobbyTerrainFingerprint(window.wodMpRoomMeta);
+    const prevSeats = wodMpGetLobbyFactionSlotsFromMeta(window.wodMpRoomMeta).join(',');
     window.wodMpRoomMeta.seatTypes = wodMpBuildSeatTypesFromCounts(humanCount, botCount, window.wodMpRoomMeta.occupiedSlots);
+    if(prevSeats !== wodMpGetLobbyFactionSlotsFromMeta(window.wodMpRoomMeta).join(',')) wodMpResetSeatTeamsForLayout(window.wodMpRoomMeta);
     gameData.aiCount = window.wodMpRoomMeta.seatTypes.filter(t => t === 'bot').length;
     wodMpSyncLayoutCountFieldsFromMeta(window.wodMpRoomMeta);
     // (A new map's seed is chosen before the room settings go out. Chosen after, the relay's echo of the settings just
@@ -2881,6 +3068,10 @@ function wodMpApplyRoomMeta(meta) {
         let el = document.getElementById(id);
         if(el) el.value = String(wodMpCitiesPerPlayerFromMeta(window.wodMpRoomMeta));
     }
+    for(let id of ['setupResourcesPerPlayer', 'mpCfgResourcesPerPlayer']) {
+        let el = document.getElementById(id);
+        if(el) el.value = String(wodMpResourcesPerPlayerFromMeta(window.wodMpRoomMeta));
+    }
     for(let id of ['setupMapBalance', 'mpCfgMapBalance']) {
         let el = document.getElementById(id);
         if(el) el.checked = wodMpMapBalanceFromMeta(window.wodMpRoomMeta);
@@ -2895,6 +3086,8 @@ function wodMpApplyRoomMeta(meta) {
     }
     let mon = document.getElementById('mpCfgMoney');
     if(mon && window.wodMpRoomMeta.money != null) mon.value = String(window.wodMpRoomMeta.money);
+    wodMpCopyStartAmountsFromMeta(window.wodMpRoomMeta, 'mpCfg');
+    if(typeof wodSyncStartSliders === 'function') wodSyncStartSliders();
     let per = document.getElementById('mpCfgGamePeriod');
     let setupPer = document.getElementById('setupGamePeriod');
     if(window.wodMpRoomMeta.gamePeriod) {
@@ -3078,17 +3271,18 @@ function wodMpWireLaunchFromCommittedMap(meta, expected) {
     let startMoney = meta && meta.money != null
         ? (parseInt(meta.money, 10) || 10000)
         : (parseInt((document.getElementById('setupMoney') || {}).value, 10) || 10000);
+    let startMp = meta && meta.manpower != null ? (parseInt(meta.manpower, 10) || 5000) : wodMatchStartAmount('manpower');
     if(!gameData.aiMoneyByOwner) gameData.aiMoneyByOwner = {};
     if(!gameData.aiManpowerByOwner) gameData.aiManpowerByOwner = {};
     for(let owner of ownersList) {
         if(owner === locO) {
             gameData.money = startMoney;
-            gameData.manpower = 5000;
+            gameData.manpower = startMp;
             gameData.aiMoneyByOwner[owner] = 0;
             gameData.aiManpowerByOwner[owner] = 0;
         } else {
             gameData.aiMoneyByOwner[owner] = startMoney;
-            gameData.aiManpowerByOwner[owner] = 5000;
+            gameData.aiManpowerByOwner[owner] = startMp;
         }
     }
     wodNormalizeStartingCityEconomy(ownersList);
@@ -3127,6 +3321,8 @@ function wodMpBuildLobbyPreviewNetPayload(fp) {
             hasFactory: !!c.hasFactory, hasHarbor: !!c.hasHarbor, hasFarm: !!c.hasFarm, hp: c.hp, maxHp: c.maxHp
         })),
         entities: (src.entities || []).map(wodStripEntityForNet),
+        // (the deposits, so a guest's preview shows them too)
+        resourceSites: (src.resourceSites || []).map(s => ({ kind: s.kind, q: s.q, r: s.r, x: s.x, y: s.y, home: s.home | 0 })),
         mapRadius: src.mapRadius,
         mapShape: src.mapShape,
         hexRadius: src.hexRadius,
@@ -3152,7 +3348,12 @@ function wodMpApplyLobbyPreviewSnapshot(p) {
     gameData.roads = [];
     gameData.forts = [];
     gameData.hospitals = [];
-    gameData.resourceSites = []; gameData._resourceSitesAuthored = false;
+    gameData.resourceSites = [];
+    for(const s of Array.isArray(p.resourceSites) ? p.resourceSites : []) {
+        const h = s && WOD_SITE_DEFS[s.kind] ? wodHexAt(s.q | 0, s.r | 0) : null;
+        if(h) gameData.resourceSites.push(wodMakeResourceSite(s.kind, h, s.home | 0));
+    }
+    gameData._resourceSitesAuthored = false;
     gameData.docks = []; gameData.tradeLinks = null;
     gameData.bridges = [];
     gameData.mapRadius = p.mapRadius;
@@ -3324,6 +3525,7 @@ function wodMpSyncLaunchSettingsFromMeta(meta) {
     if(meta.mapSize != null) wodApplyMapSizePreset(meta.mapSize);
     if(meta.mapShape) gameData.mapShape = meta.mapShape;
     gameData.citiesPerPlayer = wodMpCitiesPerPlayerFromMeta(meta);
+    gameData.sitesPerKind = wodMpResourcesPerPlayerFromMeta(meta);
     gameData.mapBalance = wodMpMapBalanceFromMeta(meta);
     if(meta.victoryMode) gameData.victoryMode = meta.victoryMode === 'annihilation' ? 'annihilation' : 'domination';
     if(meta.money != null) gameData.money = parseInt(meta.money, 10) || gameData.money;
@@ -3490,6 +3692,8 @@ function wodRestoreTerrainPoliticsBase() {
 }
 async function wodRegeneratePoliticsOnCurrentTerrain() {
     if(!wodRestoreTerrainPoliticsBase()) return false;
+    // (the deposits are placed again with the towns, as many of each as the setup now asks for)
+    gameData.sitesPerKind = wodResourcesPerPlayerSetting();
     let mapR = gameData.mapRadius;
     let cols = mapR;
     let rows = Math.floor(mapR * 0.8);
@@ -3548,6 +3752,9 @@ function wodMpLobbyPoliticsFingerprint(meta) {
 function wodMpHostPaintLobbyPreviewFromCommitted(meta) {
     let cm = _wodMpCommittedLobbyMap;
     if(!cm || !cm.data || !wodMpLobbyMapMatchesMeta(meta, cm.data)) return false;
+    // (only a preview made for these very settings is repainted. One made for the same seats but other teams has its
+    // towns in the wrong places: repainting it and calling it current left the lobby waiting for a preview forever.)
+    if(cm.fp && cm.fp !== wodMpLobbyPreviewFingerprint(meta)) return false;
     let snap = wodMpSnapshotLobbyGenBackup();
     try {
         wodMpApplyDeepMapSnapshot(cm.data);
@@ -3584,7 +3791,7 @@ function wodSetElementDisabled(el, on) {
     el.toggleAttribute('disabled', !!on);
 }
 const WOD_SETUP_LOCK_WHILE_GENERATING = [
-    'setupMapSize', 'setupMapShape', 'setupCitiesPerPlayer', 'setupMapBalance', 'setupAI', 'setupVictoryMode', 'setupFogOfWar', 'setupMoney',
+    'setupMapSize', 'setupMapShape', 'setupCitiesPerPlayer', 'setupResourcesPerPlayer', 'setupMapBalance', 'setupAI', 'setupVictoryMode', 'setupFogOfWar', 'setupMoney', 'setupMoneySlider', 'setupManpowerSlider', 'setupBricksSlider',
     'setupPlayerColor', 'setupGamePeriod', 'setupBtnGenerateNew', 'setupBtnSaveMap',
     'setupBtnLoadMap', 'setupBtnSavedGames', 'setupBtnStartAi', 'setupBtnMpReturn', 'setupBtnBack'
 ];
@@ -3648,10 +3855,18 @@ function wodRefreshMapPreviewGeneratingUi() {
     let soloOn = !!(setupOpen && (gameData._soloPreviewGenerating || gameData._mapGenInProgress));
     for(let id of WOD_SETUP_LOCK_WHILE_GENERATING)
         wodSetElementDisabled(document.getElementById(id), soloOn);
+    // (skirmish Teams: the Game mode switch and the sides' team buttons wait for the preview too)
+    if(setupOpen && typeof wodSyncSetupTeamModeUi === 'function') {
+        wodSyncSetupTeamModeUi();
+        document.querySelectorAll('#setupOpponentsBrief .wod-roster-team').forEach(b => {
+            if(soloOn) { if(!b.disabled) { b.disabled = true; b.dataset.waitPreview = '1'; } }
+            else if(b.dataset.waitPreview) { b.disabled = false; delete b.dataset.waitPreview; }
+        });
+    }
     let on = !!_wodMpLobbyPreviewBusy;
     for(let id of ['mpBtnGlMap', 'mpBtnGlRules', 'mpBtnGlLaunch',
         'mpCfgMapApply', 'mpCfgMapSaveMap', 'mpCfgMapLoadMap', 'mpCfgMapClose',
-        'mpCfgMapSize', 'mpCfgMapShape', 'mpCfgCitiesPerPlayer', 'mpCfgMapBalance', 'mpCfgVictoryMode', 'mpCfgFogOfWar', 'mpCfgMoney', 'mpCfgPlayerColor', 'mpCfgGamePeriod',
+        'mpCfgMapSize', 'mpCfgMapShape', 'mpCfgCitiesPerPlayer', 'mpCfgResourcesPerPlayer', 'mpCfgMapBalance', 'mpCfgVictoryMode', 'mpCfgFogOfWar', 'mpCfgMoney', 'mpCfgMoneySlider', 'mpCfgManpowerSlider', 'mpCfgBricksSlider', 'mpCfgPlayerColor', 'mpCfgGamePeriod',
         'mpCfgRulesApply', 'mpCfgRulesClose']) {
         wodSetElementDisabled(document.getElementById(id), on);
     }
@@ -3659,6 +3874,9 @@ function wodRefreshMapPreviewGeneratingUi() {
     // (a seat option locked for a rule of its own, as the last seat but one that may not close, stays locked, and so
     // does a colour another seat has: re-enabling it here after every map preview made taken colours clickable again)
     if(slotsEl) slotsEl.querySelectorAll('select, button').forEach(el => wodSetElementDisabled(el, on || el.hasAttribute('data-locked') || el.classList.contains('taken')));
+    // (the Game mode switch waits for the preview too; a guest's stays off)
+    const teamMode = document.getElementById('mpGlTeamMode');
+    if(teamMode) teamMode.querySelectorAll('button').forEach(el => wodSetElementDisabled(el, on || el.hasAttribute('data-locked')));
 }
 function wodMpRefreshLobbyMapPreviewAfterMetaChange(meta, opts) {
     opts = opts || {};
@@ -3743,6 +3961,8 @@ function wodMpRefreshLobbyMapPreview(opts) {
                     // The generator reads towns per player from the setup control.
                     let citiesEl = document.getElementById('setupCitiesPerPlayer');
                     if(citiesEl) citiesEl.value = String(wodMpCitiesPerPlayerFromMeta(meta));
+                    let resEl = document.getElementById('setupResourcesPerPlayer');
+                    if(resEl) resEl.value = String(wodMpResourcesPerPlayerFromMeta(meta));
                     // (and Balance from the same control the solo setup uses)
                     let balanceEl = document.getElementById('setupMapBalance');
                     if(balanceEl) balanceEl.checked = wodMpMapBalanceFromMeta(meta);
@@ -3846,6 +4066,8 @@ function wodMpApplyMetaToSetupFields(meta) {
     if(sh && meta.mapShape) sh.value = meta.mapShape;
     let cpp = document.getElementById('setupCitiesPerPlayer');
     if(cpp) cpp.value = String(wodMpCitiesPerPlayerFromMeta(meta));
+    let rpp = document.getElementById('setupResourcesPerPlayer');
+    if(rpp) rpp.value = String(wodMpResourcesPerPlayerFromMeta(meta));
     let bal = document.getElementById('setupMapBalance');
     if(bal) bal.checked = wodMpMapBalanceFromMeta(meta);
     let ai = document.getElementById('setupAI');
@@ -3857,6 +4079,8 @@ function wodMpApplyMetaToSetupFields(meta) {
     if(vic && meta.victoryMode) vic.value = meta.victoryMode === 'annihilation' ? 'annihilation' : 'domination';
     let mon = document.getElementById('setupMoney');
     if(mon && meta.money != null) mon.value = String(meta.money);
+    wodMpCopyStartAmountsFromMeta(meta, 'setup');
+    if(typeof wodSyncStartSliders === 'function') wodSyncStartSliders();
 }
 function wodMpApplyLaunchColorsFromHumans(meta, humanSlots) {
     let used = new Set();
@@ -3908,6 +4132,11 @@ function wodMpValidateLaunchReady(meta) {
     }
     if(factions < 2) {
         showNotification('Need at least two active seats (human or AI) to launch.');
+        return false;
+    }
+    const teams = wodMpSeatTeamsFromMeta(meta);
+    if(teams && new Set(Object.values(teams)).size < 2) {
+        showNotification('Put at least one seat on each team to start a team game.');
         return false;
     }
     let humanSeats = 0;
@@ -3979,10 +4208,14 @@ function wodMpRenderGameLobbyScreen() {
         readout.innerHTML = '<dl class="mp-gl-facts">' +
             fact('Map', wodMpEscapeHtml((msL || '—') + (shL ? ' · ' + shL : ''))) +
             fact('Cities per player', String(wodMpCitiesPerPlayerFromMeta(meta))) +
+            fact('Resources per player', wodResourcesPerPlayerText(wodMpResourcesPerPlayerFromMeta(meta))) +
+            fact('Game mode', wodMpTeamModeFromMeta(meta) ? 'Teams · ' + wodMpTeamSizesText(meta) : 'Free for all') +
             fact('Victory', wodMpEscapeHtml(meta.victoryLabel || '')) +
             fact('Fog of war', meta.fogOfWar ? 'On' : 'Off') +
             fact('AI seats', botN + (botN ? ' · ' + wodAiDifficultyLabel(meta.aiDifficulty) + (wodAiDifficultyBonusText(meta.aiDifficulty) ? ' (' + wodAiDifficultyBonusText(meta.aiDifficulty) + ')' : '') : '')) +
             fact('Starting money', '$' + (meta.money != null ? (meta.money | 0).toLocaleString('en-US') : '—')) +
+            fact('Starting manpower', (parseInt(meta.manpower, 10) > 0 ? parseInt(meta.manpower, 10) : 5000).toLocaleString('en-US')) +
+            fact('Starting bricks', (parseInt(meta.bricks, 10) > 0 ? parseInt(meta.bricks, 10) : 600).toLocaleString('en-US')) +
             fact('Time period', wodMpEscapeHtml(meta.gamePeriodLabel || meta.gamePeriod || 'Modern')) +
             fact('Balance', '<strong>' + bal.short + '</strong> <span class="mp-gl-fact-note">' + wodMpEscapeHtml(bal.line) + '</span>', 'mp-gl-fact--wide') +
             '</dl>';
@@ -3999,6 +4232,7 @@ function wodMpRenderGameLobbyScreen() {
     let slotsEl = document.getElementById('mpGlSlots');
     if(slotsEl) {
         let pc = meta.playerColors || {};
+        let seatTeams = wodMpSeatTeamsFromMeta(meta);
         let html = '';
         for(let s = 1; s <= WOD_MP_MAX_PLAYERS; s++) {
             let seatT = (st[s - 1] || 'human');
@@ -4032,6 +4266,13 @@ function wodMpRenderGameLobbyScreen() {
             else typeCell = '<span class="mp-gl-type-chip">' + WOD_MP_SEAT_ICONS[seatT === 'bot' ? 'bot' : seatT === 'closed' ? 'closed' : 'human'] +
                 (seatT === 'bot' ? 'AI' : seatT === 'closed' ? 'Closed' : 'Player') + '</span>';
             let extra = '';
+            // (a team game: the seat's team, a button for the host that moves it to the other team)
+            if(seatTeams && seatTeams[s]) {
+                const tm = seatTeams[s];
+                typeCell = '<button type="button" class="mp-gl-team mp-gl-team--' + tm + '" data-slot="' + s + '" data-team="' + tm + '"' +
+                    (api.isHost ? ' title="' + WOD_MP_TEAM_MOVE_TIP + '"' : WOD_MP_LOCKED_ATTRS) + ' aria-label="Seat ' + s + ': team ' + tm + '">' +
+                    '<span class="mp-gl-team-full">' + (tm === 1 ? 'Team 1' : 'Team 2') + '</span><span class="mp-gl-team-num" aria-hidden="true">' + tm + '</span></button>' + typeCell;
+            }
             if(kind !== 'closed' && kind !== 'open')
                 extra += '<button type="button" class="mp-gl-icon-btn mp-gl-profile" data-slot="' + s + '" title="Profile" aria-label="Profile, seat ' + s + '">' + WOD_MP_SEAT_ICONS.profile + '</button>';
             if(api.isHost && isOcc && seatT === 'human' && !mine)
@@ -4060,8 +4301,15 @@ function wodMpRenderGameLobbyScreen() {
         slotsEl.querySelectorAll('.mp-gl-invite').forEach(btn => {
             btn.onclick = () => wodMpOpenSeatInviteDlg(parseInt(btn.getAttribute('data-slot'), 10));
         });
+        slotsEl.querySelectorAll('.mp-gl-team').forEach(btn => {
+            btn.onclick = () => {
+                if(btn.disabled) return;
+                wodMpSetSeatTeam(parseInt(btn.getAttribute('data-slot'), 10), parseInt(btn.getAttribute('data-team'), 10) === 1 ? 2 : 1);
+            };
+        });
     }
     wodMpRenderSeatCounters('gl');
+    wodMpRenderTeamModeControl();
     if(api.isHost) wodMpQueryFriendPresence();
     else wodMpRenderGuestLobbyPreviewPlaceholder();
     let h2 = document.getElementById('mpGlHeading');
@@ -4094,6 +4342,8 @@ function wodMpBuildLobbyMetaFromSetup() {
     let mapShape = shapeEl ? shapeEl.value : 'island';
     let citiesEl = document.getElementById('mpCfgCitiesPerPlayer');
     let citiesPerPlayer = wodMpCitiesPerPlayerFromMeta({ citiesPerPlayer: citiesEl ? citiesEl.value : 2 });
+    let resEl = document.getElementById('mpCfgResourcesPerPlayer');
+    let resourcesPerPlayer = wodMpResourcesPerPlayerFromMeta({ resourcesPerPlayer: resEl ? resEl.value : 1, mapSize });
     wodMpNormalizeLobbyMeta(window.wodMpRoomMeta);
     let st = window.wodMpRoomMeta.seatTypes || [];
     if(window.wodMpRoomMeta.lobbyMapSeed == null || window.wodMpRoomMeta.lobbyMapSeed === '')
@@ -4107,6 +4357,9 @@ function wodMpBuildLobbyMetaFromSetup() {
         mapSize,
         mapShape,
         citiesPerPlayer,
+        resourcesPerPlayer,
+        teamMode: wodMpTeamModeFromMeta(window.wodMpRoomMeta),
+        seatTeams: wodMpTeamModeFromMeta(window.wodMpRoomMeta) ? Object.assign({}, window.wodMpRoomMeta.seatTeams || wodMpDefaultSeatTeams(window.wodMpRoomMeta)) : {},
         mapBalance: !!((document.getElementById('mpCfgMapBalance') || document.getElementById('setupMapBalance') || { checked: true }).checked),
         aiCount: botCount,
         seatTypes: st,
@@ -4115,6 +4368,8 @@ function wodMpBuildLobbyMetaFromSetup() {
         fogOfWar: !!((document.getElementById('mpCfgFogOfWar') || document.getElementById('setupFogOfWar') || {}).checked),
         aiDifficulty: WOD_AI_DIFFICULTIES[(document.getElementById('mpCfgAiDifficulty') || {}).value] ? document.getElementById('mpCfgAiDifficulty').value : wodSetupAiDifficulty(),
         money: moneyEl ? (parseInt(moneyEl.value, 10) || 10000) : 10000,
+        manpower: parseInt((document.getElementById('mpCfgManpower') || {}).value, 10) || 5000,
+        bricks: parseInt((document.getElementById('mpCfgBricks') || {}).value, 10) || 600,
         maxHumans: WOD_MP_MAX_PLAYERS,
         mapSizeLabel: msLab ? msLab.text : '',
         mapShapeLabel: shLab ? shLab.text : '',
@@ -4217,7 +4472,7 @@ function wodMpRenderLobbyList(lobbies) {
     const row = l => {
         let meta = l.meta || {};
         let inProgress = wodMpLobbyInProgress(l);
-        let detail = [meta.mapSizeLabel, meta.mapShapeLabel, meta.aiCount != null ? (meta.aiCount + ' AI') : '', meta.victoryLabel, meta.fogOfWar ? 'Fog' : '', meta.mapBalance === false ? 'Random map' : (meta.mapShapeLabel ? 'Balanced' : ''), meta.aiCount ? wodAiDifficultyLabel(meta.aiDifficulty) + ' AI' : '']
+        let detail = [meta.mapSizeLabel, meta.mapShapeLabel, meta.aiCount != null ? (meta.aiCount + ' AI') : '', meta.victoryLabel, wodMpTeamModeFromMeta(meta) ? 'Teams ' + wodMpTeamSizesText(meta) : '', meta.fogOfWar ? 'Fog' : '', meta.mapBalance === false ? 'Random map' : (meta.mapShapeLabel ? 'Balanced' : ''), meta.aiCount ? wodAiDifficultyLabel(meta.aiDifficulty) + ' AI' : '']
             .filter(Boolean).join(' · ');
         if(!detail) detail = inProgress ? 'Match in progress' : 'Host still configuring map';
         let name = wodMpEscapeHtml(l.name || 'Game');
@@ -4505,6 +4760,8 @@ function wodMpSyncHostMapDlgFromMeta() {
     if(size && meta.mapSize != null) size.value = String(meta.mapSize);
     if(shape && meta.mapShape) shape.value = meta.mapShape;
     if(towns) towns.value = String(wodMpCitiesPerPlayerFromMeta(meta));
+    const res = document.getElementById('mpCfgResourcesPerPlayer');
+    if(res) res.value = String(wodMpResourcesPerPlayerFromMeta(meta));
     const balance = document.getElementById('mpCfgMapBalance');
     if(balance) balance.checked = wodMpMapBalanceFromMeta(meta);
     wodSyncBalanceExplain('mpCfgMapBalance', 'mpCfgMapBalanceDetail');
@@ -4529,6 +4786,7 @@ function wodMpOpenHostRulesDlg() {
     if(wodIsMapPreviewGenerating()) return;
     wodMpSyncMpCfgVictoryDetail();
     if(typeof wodSyncSharedDifficultyPickers === 'function') wodSyncSharedDifficultyPickers();
+    if(typeof wodSyncStartSliders === 'function') wodSyncStartSliders();
     let d = document.getElementById('mpHostRulesDlg');
     if(d) { d.classList.remove('hidden'); d.setAttribute('aria-hidden', 'false'); }
     wodRefreshMapPreviewGeneratingUi();
@@ -4846,6 +5104,7 @@ function wodMpWireLobbyControls() {
             wodMpEnsureDefaultSeatTypes(window.wodMpRoomMeta);
             wodMpSyncLayoutCountFieldsFromMeta(window.wodMpRoomMeta);
             wodMpSyncHostCfgFromSetup();
+            wodMpResetHostMapDefaults();
             wodMpRefreshMpPanelState();
             if(WodMultiplayer.sendLobbyMeta) {
                 let built = wodMpBuildLobbyMetaFromSetup();
@@ -4922,6 +5181,7 @@ function wodMpWireLobbyControls() {
         wodMpCopyFieldToField('mpCfgMapSize', 'setupMapSize');
         wodMpCopyFieldToField('mpCfgMapShape', 'setupMapShape');
         wodMpCopyFieldToField('mpCfgCitiesPerPlayer', 'setupCitiesPerPlayer');
+        wodMpCopyFieldToField('mpCfgResourcesPerPlayer', 'setupResourcesPerPlayer');
         wodMpCopyFieldToField('mpCfgMapBalance', 'setupMapBalance');
         if(!window.wodMpRoomMeta || typeof window.wodMpRoomMeta !== 'object') window.wodMpRoomMeta = {};
         window.wodMpRoomMeta.lobbyMapSeed = (Math.imul(Date.now() >>> 0, 2246822519) ^ (window.wodMpRoomMeta.lobbyMapSeed || 0) ^ 0x9e3779b9) >>> 0;
@@ -4949,6 +5209,9 @@ function wodMpWireLobbyControls() {
         wodMpCopyFieldToField('mpCfgFogOfWar', 'setupFogOfWar');
         wodMpCopyFieldToField('mpCfgAiDifficulty', 'setupAiDifficulty');
         wodMpCopyFieldToField('mpCfgMoney', 'setupMoney');
+        wodMpCopyFieldToField('mpCfgManpower', 'setupManpower');
+        wodMpCopyFieldToField('mpCfgBricks', 'setupBricks');
+        if(typeof wodSyncStartSliders === 'function') wodSyncStartSliders();
         wodMpCopyFieldToField('mpCfgPlayerColor', 'setupPlayerColor');
         wodMpCopyFieldToField('mpCfgGamePeriod', 'setupGamePeriod');
         let mpPer = document.getElementById('mpCfgGamePeriod');
@@ -5117,6 +5380,13 @@ function wodMpHostHandleRemoteCmd(ev) {
     d = { fromSlot: d.fromSlot, cmd: wodMpSanitizeRemoteCmd(d.cmd) };
     if(!d.cmd) return;
     if(wodMpIsSlotEliminated(d.fromSlot))return;
+    // (while the host applies a guest's order, that guest's orders may wait for the money as the host's own do:
+    // js/production.js wodOwnerPlans)
+    const planWas = wodPlanGuest;
+    wodPlanGuest = d.fromSlot | 0;
+    try { wodMpHostApplyRemoteCmd(d); } finally { wodPlanGuest = planWas; }
+}
+function wodMpHostApplyRemoteCmd(d) {
     if(d.cmd.kind === 'forfeit') {
         let slot = d.fromSlot | 0;
         if(!slot) return;
@@ -5236,8 +5506,20 @@ function wodMpHostHandleRemoteCmd(ev) {
         // (a town, or a dock for ships)
         let city = gameData.cities.find(c => c.q === d.cmd.cq && c.r === d.cmd.cr) || wodDockAtHex(d.cmd.cq, d.cmd.cr);
         if(!city || city.owner !== d.fromSlot) return;
+        // (a town that is training, or has orders waiting: a unit joins its line, as the guest's second click before its
+        // first order showed there; js/production.js)
+        if(wodIsQueueMode(mode) && wodTrainShouldQueue(city, d.fromSlot, mode)) { wodAddTrainOrder(city, mode, d.fromSlot); return; }
         if(!cityEligibleForBuildPlacementForOwner(city, mode, d.fromSlot)) return;
         wodApplyBuildAtCityForOwner(city, mode, d.fromSlot);
+    } else if(d.cmd.kind === 'unplan') {
+        // A guest cancels one of its buildings that wait for the money (js/production.js).
+        if(typeof d.cmd.mode === 'string') wodHostCancelPlan(d.fromSlot, d.cmd.mode, d.cmd.x, d.cmd.y);
+    } else if(d.cmd.kind === 'queue' || d.cmd.kind === 'unqueue') {
+        // An order joins (or leaves) the line at a town or dock of that seat (js/production.js, training queue).
+        const place = gameData.cities.find(c => c.q === d.cmd.cq && c.r === d.cmd.cr) || wodDockAtHex(d.cmd.cq, d.cmd.cr);
+        if(!place || place.owner !== d.fromSlot) return;
+        if(d.cmd.kind === 'unqueue') { if(Number.isInteger(d.cmd.i)) wodCancelTrainOrder(place, d.cmd.i, d.fromSlot); return; }
+        if(typeof d.cmd.mode === 'string' && wodIsQueueMode(d.cmd.mode)) wodAddTrainOrder(place, d.cmd.mode, d.fromSlot);
     } else if(d.cmd.kind === 'repeat') {
         // Repeat training at a town or dock of that seat (js/production.js); mode null stops it.
         const place = gameData.cities.find(c => c.q === d.cmd.cq && c.r === d.cmd.cr) || wodDockAtHex(d.cmd.cq, d.cmd.cr);
@@ -5766,6 +6048,7 @@ function wodCaptureSoloPreviewSnapshot() {
             aiCount: gameData._mapGenLockedAiCount != null ? gameData._mapGenLockedAiCount : gameData.aiCount,
             mapGenSeed: gameData._mapGenSeed || 0,
             citiesPerPlayer: wodCitiesPerPlayerSetting(),
+            sitesPerKind: wodResourcesPerPlayerSetting(),
             mapBalance: wodMapBalanceSetting(),
             sym: wodSymSnapshotInfo(),
             hexList: hexList,
@@ -5790,6 +6073,8 @@ function wodRestoreSoloPreviewSnapshot(newRadius, requestedShape) {
     if(snap.aiCount != null && snap.aiCount !== gameData.aiCount) return false;
     // The preview was made for another towns-per-player setting: generate again.
     if(snap.citiesPerPlayer != null && snap.citiesPerPlayer !== wodCitiesPerPlayerSetting()) return false;
+    // ... or for another number of deposits
+    if(snap.sitesPerKind != null && snap.sitesPerKind !== wodResourcesPerPlayerSetting()) return false;
     // ... or for the other Balance setting
     if(snap.mapBalance != null && snap.mapBalance !== wodMapBalanceSetting()) return false;
 
@@ -5812,13 +6097,14 @@ function wodRestoreSoloPreviewSnapshot(newRadius, requestedShape) {
     let startMoney = parseInt(document.getElementById('setupMoney').value, 10) || 10000;
     let owners = wodOwnersListActiveForProcgen();
     let locO = (!gameData.mp || !gameData.mp.enabled) ? 1 : (gameData.mp.localSlot || 1);
+    let startMp = wodMatchStartAmount('manpower');
     gameData.money = startMoney;
-    gameData.manpower = 5000;
+    gameData.manpower = startMp;
     gameData.aiMoneyByOwner = {};
     gameData.aiManpowerByOwner = {};
     for(let owner of owners) {
         gameData.aiMoneyByOwner[owner] = owner === locO ? 0 : startMoney;
-        gameData.aiManpowerByOwner[owner] = owner === locO ? 0 : 5000;
+        gameData.aiManpowerByOwner[owner] = owner === locO ? 0 : startMp;
     }
     gameData._landIncomeCacheDirty = true;
     gameData._wodProcgenBorderFirstApplied = true;

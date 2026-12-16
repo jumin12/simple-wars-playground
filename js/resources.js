@@ -4,7 +4,8 @@
 // Part of the game script; loaded by index.html in a fixed order (see the list there).
 //
 // Every faction starts with three empty resource sites in its own land: an ore deposit, a clay deposit and a salt
-// deposit. A site does nothing until its owner builds on it: a mine on ore, a brickworks on clay, a salt works on
+// deposit. Since 2026-12-15 a skirmish or multiplayer match can give every side two or three of each instead
+// (Resources per player in the map setup; the bigger the map, the more it allows: wodSitesPerKind). A site does nothing until its owner builds on it: a mine on ore, a brickworks on clay, a salt works on
 // salt. A working site sends a convoy to the nearest of its owner's towns every WOD_SITE_CONVOY_SECONDS:
 // money from a mine, bricks from a brickworks, manpower from a salt works. What a convoy carries is paid when it reaches
 // the town. On the way an armed enemy that comes close takes it, cargo and all.
@@ -213,15 +214,25 @@ function wodPickResourceSiteCells(owner, kinds = WOD_SITE_KINDS) {
     }
     return picks;
 }
+/** Deposits of each kind every side starts with this match: 1, or what the map setup asked for (gameData.sitesPerKind,
+ *  1-3). Campaign battles, missions (the tutorial is one) and the menu's background battle keep one of each. */
+function wodSitesPerKind() {
+    if(gameData._campaignRun || gameData.mission || gameData._launchingMission || gameData.menuAttractMode) return 1;
+    const v = gameData.sitesPerKind | 0;
+    return v >= 2 ? Math.min(3, v) : 1;
+}
 function wodMakeResourceSite(kind, h, home) {
     return { id: 'site_' + kind + '_' + h.q + '_' + h.r, kind, q: h.q, r: h.r, x: h.x, y: h.y, home: home | 0, built: 0, cd: WOD_SITE_CONVOY_SECONDS * .5, road: null };
 }
-/** Places one site of each kind in the land of every faction that has a town and lacks that kind. */
+/** Places sites in the land of every faction that has a town until it has wodSitesPerKind() of each kind. */
 function wodPlaceResourceSitesForOwners(owners) {
-    const list = wodResourceSites();
+    const list = wodResourceSites(), per = wodSitesPerKind();
     let added = 0;
     for(const owner of owners) {
-        const missing = WOD_SITE_KINDS.filter(kind => !list.some(s => s.kind === kind && (s.home === owner || wodSiteTileOwner(s) === owner)));
+        const have = WOD_SITE_KINDS.map(kind => list.filter(s => s.kind === kind && (s.home === owner || wodSiteTileOwner(s) === owner)).length);
+        // (round by round: the first of every kind before any second one, so a side short of room still gets one of each)
+        const missing = [];
+        for(let round = 0; round < per; round++) WOD_SITE_KINDS.forEach((kind, i) => { if(have[i] <= round) missing.push(kind); });
         if(!missing.length) continue;
         for(const p of wodPickResourceSiteCells(owner, missing)) {
             const h = wodHexAt(p.q, p.r);
@@ -274,7 +285,8 @@ function wodSymMirrorResourceSites(ownerIds) {
     return true;
 }
 /** Called at every match start once the map, towns and borders are final: makes sure every faction with a town has
- *  its three sites (a map made in the editor keeps exactly the sites its author placed), and a lumber stock. */
+ *  its sites, wodSitesPerKind() of each kind (a map made in the editor keeps exactly the sites its author placed), and a
+ *  lumber stock. */
 function wodEnsureResourceSites() {
     if(!Array.isArray(gameData.resourceSites)) gameData.resourceSites = [];
     const owners = [...new Set(gameData.cities.map(c => c.owner).filter(o => o > 0))].sort((a, b) => a - b);
@@ -303,10 +315,12 @@ function wodNormalizeStartLumber(raw) {
     }
     return Object.keys(out).length ? out : null;
 }
-/** Lumber a side starts the match with: the loaded map's own figure, else WOD_LUMBER_START. */
+/** Bricks a side starts the match with: the loaded map's own figure, else the setup's Starting bricks
+ *  (gameData._matchStartBricks, set when the match starts), else WOD_LUMBER_START. */
 function wodStartLumberFor(owner) {
     const m = !(gameData.mp && gameData.mp.enabled) ? gameData._matchStartLumber : null;
-    return m && m[owner] != null ? m[owner] : WOD_LUMBER_START;
+    if(m && m[owner] != null) return m[owner];
+    return gameData._matchStartBricks > 0 ? gameData._matchStartBricks : WOD_LUMBER_START;
 }
 /** A new match: every site empty again, lumber stocks set afresh. */
 function wodResetResourceSitesForMatch() {
@@ -325,7 +339,7 @@ function wodSitePlacementError(site, owner, mode, opts = {}) {
     if(!h || h.owner !== owner) return 'This site is not on your land.';
     if(site.built > 0 && wodSiteActive(site)) return 'This site already has a ' + def.building.toLowerCase() + '.';
     if(!opts.prepaid && wodSiteConstructionJob(site)) return 'Construction is already underway here.';
-    if(!opts.prepaid && !opts.editor) {
+    if(!opts.prepaid && !opts.editor && !wodOwnerPlans(owner)) {
         const price = wodSiteModePrice(def.mode);
         if(wodPlayerTreasury(owner) < price) return 'Not enough money for a ' + def.building.toLowerCase() + ': needs $' + formatFullCount(price) + ' (you have $' + formatFullCount(Math.floor(wodPlayerTreasury(owner))) + ').';
         const short = wodLumberShortText(def.mode, owner);
@@ -338,9 +352,9 @@ function wodPlaceSiteBuilding(site, owner, opts = {}) {
     const def = wodSiteDef(site?.kind);
     if(!def || wodSitePlacementError(site, owner, def.mode, opts)) return false;
     if(!opts.prepaid && !opts.editor) {
-        wodDeductPlayerMoney(owner, wodSiteModePrice(def.mode));
-        wodDeductPlayerLumber(owner, wodBuildLumberCost(def.mode));
-        return wodQueueProduction(def.mode, owner, { q: site.q, r: site.r, x: site.x, y: site.y, siteId: site.id });
+        const pay = wodPayOrPlan(owner, wodSiteModePrice(def.mode), wodBuildLumberCost(def.mode));
+        if(!pay) { if(owner === wodLocalPlayerOwner()) showNotification(WOD_PLAN_FULL_TEXT); return false; }
+        return wodQueueProduction(def.mode, owner, Object.assign({ q: site.q, r: site.r, x: site.x, y: site.y, siteId: site.id }, pay));
     }
     site.built = owner;
     site.road = null;   // (a new building plans its own road, for its first convoy)
@@ -568,10 +582,21 @@ function wodAddResourcePop(at, owner, cargo, value) {
     pops.push({ x: at.x, y: at.y, text, color: WOD_RESOURCE_POP_COLORS[cargo] || '#fff', t: 0, stack });
     if(pops.length > 40) pops.splice(0, pops.length - 40);
 }
+/** Any short note rising from a place on the map, such as "+1 Infantry" when an order is placed there
+ *  (js/production.js wodAddOrderPop), with an optional smaller second line. Only the local player's are made. */
+function wodAddTextPop(at, text, color, sub) {
+    if(!at || !Number.isFinite(at.x) || !text) return;
+    const pops = gameData._resourcePops || (gameData._resourcePops = []);
+    const stack = pops.filter(p => Math.hypot(p.x - at.x, p.y - at.y) < 4 && p.t < .9).length;
+    // (timed by the clock, not the match: a guest's game does not step the match, and the note shows while paused too)
+    pops.push({ x: at.x, y: at.y, text, color: color || '#fff', t: 0, stack, sub: sub || '', born: performance.now(), place: at });
+    if(pops.length > 40) pops.splice(0, pops.length - 40);
+}
 function wodStepResourcePops(dt) {
     const pops = gameData._resourcePops;
     if(!pops?.length) return;
     for(let i = pops.length - 1; i >= 0; i--) {
+        if(pops[i].born) continue;
         pops[i].t += dt;
         if(pops[i].t >= WOD_RESOURCE_POP_SECONDS) pops.splice(i, 1);
     }
@@ -584,15 +609,28 @@ function wodDrawResourcePops(ctx) {
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.font = '800 ' + size + 'px system-ui, sans-serif';
     ctx.lineJoin = 'round';
+    const now = performance.now();
+    for(let i = pops.length - 1; i >= 0; i--) if(pops[i].born && now - pops[i].born >= WOD_RESOURCE_POP_SECONDS * 1000) pops.splice(i, 1);
     for(const p of pops) {
+        if(p.born) p.t = (now - p.born) / 1000;
         const k = p.t / WOD_RESOURCE_POP_SECONDS;
-        const y = p.y - (gameData.hexRadius || 20) * 1.15 - k * 26 / Math.sqrt(z) - p.stack * size * 1.1;
+        // (a note for an order rises from over the town's strip: js/render.js)
+        const base = p.place && typeof wodProductionStripAnchorY === 'function' ? wodProductionStripAnchorY(p.place) - (WOD_STRIP_H + 4) * wodStripScale() - size * .6 : p.y - (gameData.hexRadius || 20) * 1.15;
+        const y = base - k * 26 / Math.sqrt(z) - p.stack * size * (p.sub ? 1.9 : 1.1);
         ctx.globalAlpha = k < .15 ? k / .15 : k > .7 ? Math.max(0, (1 - k) / .3) : 1;
         ctx.lineWidth = Math.max(2.5, size * .26);
         ctx.strokeStyle = 'rgba(12,16,22,.9)';
         ctx.strokeText(p.text, p.x, y);
         ctx.fillStyle = p.color;
         ctx.fillText(p.text, p.x, y);
+        if(p.sub) {
+            ctx.font = '700 ' + size * .72 + 'px system-ui, sans-serif';
+            ctx.lineWidth = Math.max(2, size * .2);
+            ctx.strokeText(p.sub, p.x, y + size * .95);
+            ctx.fillStyle = '#ffb36b';
+            ctx.fillText(p.sub, p.x, y + size * .95);
+            ctx.font = '800 ' + size + 'px system-ui, sans-serif';
+        }
     }
     ctx.restore();
 }
@@ -649,6 +687,28 @@ function wodBuildLumberBreakdownHtml(owner) {
 // ---------- drawing ----------
 /** Each resource has its own colour on the map, in the key and in the "+N" over a town: gold money, brick red bricks, green manpower. */
 const WOD_SITE_COLORS = { ore: '#f2c94c', wood: '#e0805a', grain: '#8fd18b' };
+/** Map previews (skirmish setup, the lobby): every deposit as a small mark in its resource's colour, a diamond for ore,
+ *  a square for clay and a circle for salt, as in the key over the preview (.wod-site-mark, css/game.css). */
+function wodDrawPreviewSites(ctx, sites, cx, cy, scale) {
+    const r = Math.max(3.4, (gameData.hexRadius || 20) * scale * 1.3);
+    ctx.save();
+    ctx.lineJoin = 'round';
+    ctx.lineWidth = Math.max(1.2, r * .4);
+    ctx.strokeStyle = 'rgba(12, 12, 12, .85)';
+    for(const s of sites) {
+        if(!s || s.x == null || s.y == null) continue;
+        const x = cx + s.x * scale, y = cy + s.y * scale;
+        ctx.fillStyle = WOD_SITE_COLORS[s.kind] || '#ffffff';
+        ctx.beginPath();
+        if(s.kind === 'ore') { const d = r * 1.2; ctx.moveTo(x, y - d); ctx.lineTo(x + d, y); ctx.lineTo(x, y + d); ctx.lineTo(x - d, y); ctx.closePath(); }
+        else if(s.kind === 'wood') ctx.rect(x - r * .85, y - r * .85, r * 1.7, r * 1.7);
+        else ctx.arc(x, y, r * .95, 0, Math.PI * 2);
+        // (the dark edge first, then the colour over its inner half)
+        ctx.stroke();
+        ctx.fill();
+    }
+    ctx.restore();
+}
 /** Site art in the map pack in use. kind: a deposit ('ore', 'wood', 'grain') or a building ('mine', 'lumbercamp', 'farmstead'). */
 function wodDrawSiteArt(ctx, kind, x, y, color, scale, era) {
     era = era || wodGetRenderPeriod();
@@ -769,7 +829,8 @@ function wodMpApplyResourceSites(list) {
         if(!n || !WOD_SITE_DEFS[n.kind]) continue;
         const s = byId.get(n.id) || {};
         s.id = n.id; s.kind = n.kind; s.q = n.q; s.r = n.r; s.x = n.x; s.y = n.y; s.built = n.built | 0; s.cd = n.cd;
-        if(s.home == null) s.home = 0;
+        if(n.home != null) s.home = n.home | 0;
+        else if(s.home == null) s.home = 0;
         next.push(s);
     }
     gameData.resourceSites = next;

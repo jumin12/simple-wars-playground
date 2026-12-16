@@ -5,12 +5,14 @@
 // names on the Credits screen (the Supporter Pack lets a player put one there), and taking one out. Play stats: how many
 // play, how new players get on, what they play and how matches end (from games that share anonymous usage stats).
 // Daily quests: the last eight days' leaderboards, who won each day's gold and whether it reached them.
-// Feedback: what players wrote in the box their game shows when they quit it (server/feedback.js), to copy and delete.
+// Feedback: what players wrote in the box their game shows when they quit it (server/feedback.js), to copy and delete;
+// a signed-in player can be sent a message and up to 1,000 gold, which their game shows in a popup on the main menu
+// (admin_note: server/admin.js; js/feedback.js wodNotesShow).
 // The panel's text can be selected and copied (css/admin.css), unlike the rest of the game.
 // Part of the game script; loaded by index.html in a fixed order (see the list there).
 
 const WOD_ADMIN_PAGE = 100;
-const WodAdmin = { view: 'clans', query: { players: '', clans: '' }, more: { players: WOD_ADMIN_PAGE, clans: WOD_ADMIN_PAGE }, total: { players: 0, clans: 0 }, playerSort: 'recent', quests: null, questAll: {}, players: null, clans: null, clan: null, log: null, shop: null, shopKind: 'all', shopSort: 'bought', credits: null, stats: null, feedback: null, feedbackLimit: 200, status: '', statusKind: '', renaming: null };
+const WodAdmin = { view: 'clans', query: { players: '', clans: '' }, more: { players: WOD_ADMIN_PAGE, clans: WOD_ADMIN_PAGE }, total: { players: 0, clans: 0 }, playerSort: 'recent', quests: null, questAll: {}, players: null, clans: null, clan: null, log: null, shop: null, shopKind: 'all', shopSort: 'bought', credits: null, stats: null, feedback: null, feedbackLimit: 200, status: '', statusKind: '', renaming: null, noting: null };
 function wodAdminEsc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
 function wodAdminIs() { return typeof WodMultiplayer !== 'undefined' && !!WodMultiplayer.api && !!WodMultiplayer.api.admin && !!WodMultiplayer.api.registered; }
 function wodAdminSend(msg) {
@@ -66,6 +68,7 @@ function wodAdminOnMessage(m) {
         case 'admin_done':
             wodAdminSetStatus(m.msg, 'ok');
             A.renaming = null;
+            if(m.noteId) A.noting = null;
             if(m.disbanded && A.clan && A.clan.id === m.clanId) A.clan = null;
             wodAdminRefresh();
             break;
@@ -376,6 +379,23 @@ function wodAdminFeedbackFacts(e) {
         e.platform === 'steam' ? 'Steam' : e.platform === 'browser' ? 'browser' : 'unknown platform', l ? l[1] + ' (' + e.lang + ')' : e.lang || '',
         (e.minutes >= 1 ? wodAdminHours(e.minutes * 60000) : 'under a minute') + ' in the game'].filter(Boolean);
 }
+// (what was sent to a player before, newest first: when, the gold, whether it reached their game and whether they read it)
+function wodAdminNotesHtml(list) {
+    if(!list || !list.length) return '';
+    return '<ul class="adm-fb-notes">' + list.slice().reverse().map(o => '<li><span class="adm-row-meta">Sent ' + wodAdminEsc(wodAdminFeedbackWhen(o.at)) +
+        (o.gold ? ' · ' + o.gold.toLocaleString('en-US') + ' gold' + (o.paid ? '' : ', not paid yet') : '') + ' · ' +
+        (o.seen ? 'read' : o.sent ? 'reached their game, not read yet' : 'waiting for them to play online') + '</span>' +
+        (o.text ? '<span class="adm-fb-note-text" data-no-i18n>' + wodAdminEsc(o.text) + '</span>' : '') + '</li>').join('') + '</ul>';
+}
+// (the form for a message and gold, under the player's feedback; what is typed is kept while the view redraws)
+function wodAdminNoteFormHtml(e) {
+    const n = WodAdmin.noting || {}, name = e.name || e.playerId;
+    return '<form class="adm-note" novalidate data-adm-note-form data-adm-id="' + wodAdminEsc(e.playerId) + '" data-adm-name="' + wodAdminEsc(name) + '">' +
+        '<label class="adm-note-field"><span>Message to <span data-no-i18n>' + wodAdminEsc(name) + '</span>, shown in a popup on their main menu</span>' +
+        '<textarea class="adm-input adm-note-text" maxlength="1000" rows="4" aria-label="Message">' + wodAdminEsc(n.text || '') + '</textarea></label>' +
+        '<label class="adm-note-field adm-note-gold"><span>Gold to give (0 to 1,000)</span><input type="number" class="adm-input" min="0" max="1000" step="1" inputmode="numeric" value="' + wodAdminEsc(n.gold == null ? '' : n.gold) + '" placeholder="0" aria-label="Gold"></label>' +
+        '<div class="adm-row-actions"><button type="submit" class="wod-editor-btn">Send</button><button type="button" class="wod-editor-btn" data-adm-cancel>Cancel</button></div></form>';
+}
 /** One message as plain text (Copy, Copy all): its date and player, the facts, then the text. */
 function wodAdminFeedbackPlain(e) { return wodAdminFeedbackWhen(e.at) + ' · ' + wodAdminFeedbackWho(e) + '\n' + wodAdminFeedbackFacts(e).join(' · ') + '\n\n' + e.text; }
 function wodAdminFeedbackHtml() {
@@ -392,8 +412,11 @@ function wodAdminFeedbackHtml() {
                 : '<span class="adm-name adm-fb-anon">anonymous</span>') + '<span class="adm-row-meta">' + wodAdminEsc(wodAdminFeedbackWhen(e.at)) + '</span></div>' +
             '<div class="adm-row-meta">' + wodAdminEsc(wodAdminFeedbackFacts(e).join(' · ')) + '</div>' +
             '<p class="adm-fb-text" data-no-i18n>' + wodAdminEsc(e.text) + '</p>' +
+            (e.playerId ? wodAdminNotesHtml((r.notes || {})[e.playerId]) : '') +
             '<div class="adm-row-actions"><button type="button" class="wod-editor-btn" data-adm-fb-copy="' + wodAdminEsc(e.id) + '">Copy</button>' +
-            '<button type="button" class="wod-editor-btn clan-danger" data-adm-fb-delete="' + wodAdminEsc(e.id) + '">Delete</button></div></li>').join('') + '</ul>' +
+            (e.playerId ? '<button type="button" class="wod-editor-btn" data-adm-fb-note="' + wodAdminEsc(e.id) + '">Message or gold</button>' : '') +
+            '<button type="button" class="wod-editor-btn clan-danger" data-adm-fb-delete="' + wodAdminEsc(e.id) + '">Delete</button></div>' +
+            (e.playerId && WodAdmin.noting && WodAdmin.noting.id === e.id ? wodAdminNoteFormHtml(e) : '') + '</li>').join('') + '</ul>' +
         (some ? '<button type="button" class="wod-editor-btn adm-more" data-adm-fb-more>Show ' + n(Math.min(total - list.length, WOD_ADMIN_FEEDBACK_PAGE)) + ' more</button>' : '');
 }
 /** Puts text on the clipboard: the clipboard API, else a hidden text box and the copy command (a page or a browser that
@@ -426,6 +449,13 @@ function wodAdminRender() {
     pane.innerHTML = html + '</div>';
     const rename = pane.querySelector('[data-adm-rename-form] input');
     if(rename) { rename.oninput = () => { if(WodAdmin.renaming) WodAdmin.renaming.value = rename.value; }; if(document.activeElement === document.body) rename.focus(); }
+    const note = pane.querySelector('[data-adm-note-form]');
+    if(note) {
+        const text = note.querySelector('textarea'), gold = note.querySelector('input');
+        text.oninput = () => { if(WodAdmin.noting) WodAdmin.noting.text = text.value; };
+        gold.oninput = () => { if(WodAdmin.noting) WodAdmin.noting.gold = gold.value; };
+        if(document.activeElement === document.body) text.focus();
+    }
     pane.onclick = wodAdminOnClick;
     pane.onsubmit = wodAdminOnSubmit;
 }
@@ -451,6 +481,14 @@ async function wodAdminOnClick(ev) {
         return;
     }
     if(d.admFbDelete) { wodAdminSend({ t: 'admin_feedback_delete', id: d.admFbDelete }); return; }
+    if(d.admFbNote) {
+        A.noting = A.noting && A.noting.id === d.admFbNote ? null : { id: d.admFbNote, text: '', gold: '' };
+        wodAdminSetStatus('');
+        wodAdminRender();
+        const box = document.querySelector('#mpPaneAdmin [data-adm-note-form] textarea');
+        if(box) box.focus();
+        return;
+    }
     if('admFbClear' in d) {
         const list = (A.feedback && A.feedback.entries) || [], total = Math.max(list.length, (A.feedback && A.feedback.total) | 0);
         if(await wodAdminConfirm('Delete all feedback?', (total === 1 ? 'The message is' : 'All ' + total.toLocaleString('en-US') + ' messages are') + ' deleted for good. Copy them first to keep them. A message that came in after this list was loaded is kept.', 'Delete all'))
@@ -469,7 +507,7 @@ async function wodAdminOnClick(ev) {
         return;
     }
     if(d.admRename) { A.renaming = { kind: d.admRename, id: d.admId, value: d.admName || '' }; wodAdminRender(); const input = document.querySelector('#mpPaneAdmin [data-adm-rename-form] input'); if(input) { input.focus(); input.select(); } return; }
-    if('admCancel' in d) { A.renaming = null; wodAdminRender(); return; }
+    if('admCancel' in d) { A.renaming = null; A.noting = null; wodAdminRender(); return; }
     if(d.admOpenClan) { A.view = 'clans'; A.renaming = null; A.clan = { id: d.admOpenClan, name: '…', members: 0, memberList: [] }; wodAdminSetStatus(''); wodAdminRender(); wodAdminSend({ t: 'admin_clan', clanId: d.admOpenClan }); if(!A.clans) wodAdminSend({ t: 'admin_clans', limit: A.more.clans, query: A.query.clans }); return; }
     if('admCloseClan' in d) { A.clan = null; A.renaming = null; wodAdminRender(); return; }
     const clan = A.clan;
@@ -490,9 +528,20 @@ async function wodAdminOnClick(ev) {
             wodAdminSend({ t: 'admin_disband', clanId: d.admDisband });
     }
 }
-function wodAdminOnSubmit(ev) {
+async function wodAdminOnSubmit(ev) {
     ev.preventDefault();
     const form = ev.target, A = WodAdmin, input = form.querySelector('input');
+    // (a message and gold for a player: at least one; gold asks first, as it cannot be taken back)
+    if(form.hasAttribute('data-adm-note-form')) {
+        const pid = form.getAttribute('data-adm-id'), name = form.getAttribute('data-adm-name') || pid;
+        const text = form.querySelector('textarea').value.trim(), raw = input.value.trim(), gold = raw === '' ? 0 : Number(raw);
+        const fail = msg => { wodAdminSetStatus(msg, 'error'); wodAdminRender(); };
+        if(!Number.isInteger(gold) || gold < 0 || gold > 1000) return fail('Gold must be a whole number from 0 to 1,000.');
+        if(!text && !gold) return fail('Write a message or give some gold.');
+        if(gold && !(await wodAdminConfirm('Give ' + gold.toLocaleString('en-US') + ' gold to ' + name + '?', (text ? 'It goes to their game with your message' : 'It goes to their game') + ' and cannot be taken back.', 'Give gold'))) return;
+        wodAdminSend({ t: 'admin_note', playerId: pid, text, gold });
+        return;
+    }
     if(form.hasAttribute('data-adm-search')) {
         A.query[A.view] = input ? input.value.trim() : '';
         A.more[A.view] = WOD_ADMIN_PAGE;

@@ -343,14 +343,6 @@ function wodApplyPeriodUiLabels() {
     wodUpdateShopUnitLabels();
     // (the cards were rebuilt: their keys go back on, and Settings, Controls names them as this period does)
     if(typeof wodKeybindRenderAll === 'function') wodKeybindRenderAll();
-    wodSetChipPrefix('ui-tanks', f.hudHeavy);
-    wodSetChipPrefix('ui-ships', f.hudShips);
-    wodSetChipPrefix('ui-casualties', f.hudInfantryLost);
-    wodSetChipPrefix('ui-tank-casualties', f.hudHeavyLost);
-    wodSetChipPrefix('ui-ship-casualties', f.hudShipsLost);
-    wodSetChipPrefix('ui-enemy-casualties', f.hudInfantryKills);
-    wodSetChipPrefix('ui-tank-kills', f.hudHeavyKills);
-    wodSetChipPrefix('ui-ship-kills', f.hudShipsKills);
     if(typeof renderPlayerSummary === 'function') renderPlayerSummary();
 }
 function wodInitMissionPeriodBinding() {

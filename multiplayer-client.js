@@ -437,6 +437,8 @@
           else if (/^credits_/.test(String(msg.t || ''))) emit('Credits', msg);
           // The relay's answer to a player's feedback (js/feedback.js): feedback_ok or feedback_error, with its cid.
           else if (msg.t === 'feedback_ok' || msg.t === 'feedback_error') emit('Feedback', msg);
+          // A message (and gold) an admin left this player (js/feedback.js shows it on the main menu).
+          else if (msg.t === 'player_note') emit('PlayerNote', msg);
           break;
       }
     };
@@ -663,6 +665,12 @@
       send(Object.assign({}, entry || {}, { t: 'feedback' }));
       return true;
     },
+    /** The player closed the popup of an admin's message (js/feedback.js): the admin sees it was read. */
+    playerNoteSeen(id) {
+      if (!api.socketOpen || !ws || ws.readyState !== 1) return false;
+      send({ t: 'player_note_seen', id: String(id || '') });
+      return true;
+    },
     /** A map ping in the match (kind: look, attack, defend or danger). False when the relay can't route pings. */
     sendMapPing(kind, x, y) {
       if (!api.mapPings) return false;
@@ -689,6 +697,8 @@
         mapEarnings: true,
         // (and the gold for finishing a day at the top of the daily quest leaderboard: quest_prize)
         questPrizes: true,
+        // (and a message and gold an admin left this player: player_note)
+        playerNotes: true,
         playerId: p.playerId != null ? String(p.playerId) : '',
         displayName: p.displayName != null ? String(p.displayName) : '',
         unitSkin: p.unitSkin != null ? String(p.unitSkin) : 'nato',

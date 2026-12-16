@@ -5,11 +5,14 @@
 // Shop view says what players buy with gold and which gold packs they buy; the Credits view lists the supporters' names
 // and can take one out; the Play stats view counts how many play, how new players get on and how matches end
 // (server/play-stats.js); the Feedback view shows what players wrote when they quit the game, and deletes one message
-// or all of them (server/feedback.js).
+// or all of them (server/feedback.js); from a signed-in player's message the admin can leave that player a message and
+// up to 1,000 gold (admin_note: server/profiles.js keeps it, index.js deliverAdminNotes hands it to their game, which
+// shows it on the main menu).
 // Only an admin is told they are one (registered.admin), so only they see the Admin tab (js/admin.js); every admin_
 // message is checked here again, so a game that sends one without being an admin is refused. Each change is logged
 // (the hosting service's log, and the last hundred in the Admin tab).
 const { nameMatchKey } = require('./names');
+const { cleanText } = require('./feedback');
 
 function parseAdminIds(raw, sanitizePlayerId) {
     return new Set(String(raw || '').split(/[\s,;]+/).map(sanitizePlayerId).filter(Boolean));
@@ -17,7 +20,7 @@ function parseAdminIds(raw, sanitizePlayerId) {
 
 function createAdmin(ctx) {
     const { adminIds, profiles, clans, sanitizePlayerId, knownPlayerNames, validateDisplayNameForPlayer, displayNameKey,
-        playerNameFlagged, shopReport, credits, questHistory, feedback, playStatsReport, isOnline, onPlayerRenamed, onClanChanged, onClanDisbanded, onMemberRemoved, log = console.log, now = Date.now } = ctx;
+        playerNameFlagged, shopReport, credits, questHistory, feedback, playStatsReport, isOnline, onPlayerRenamed, onClanChanged, onClanDisbanded, onMemberRemoved, onAdminNote = () => {}, log = console.log, now = Date.now } = ctx;
     const history = [];
     const isAdmin = pid => !!pid && adminIds.has(pid);
     const nameOf = pid => String(profiles.getProfile(pid)?.profile.mpDisplayName || knownPlayerNames().get(pid) || pid);
@@ -119,7 +122,15 @@ function createAdmin(ctx) {
         // that came by then, the ones the admin was shown)
         if(t === 'admin_feedback' || t === 'admin_feedback_delete' || t === 'admin_feedback_clear') {
             if(!feedback) return { t: 'admin_error', msg: 'Feedback is not available.' };
-            if(t === 'admin_feedback') return { t: 'admin_feedback', ...feedback.list(msg.limit) };
+            // (with what was sent to each signed-in player in the list: the newest five of their notes)
+            if(t === 'admin_feedback') {
+                const r = feedback.list(msg.limit), notes = {};
+                for(const e of r.entries) if(e.playerId && !notes[e.playerId]) {
+                    const list = profiles.adminNotesFor(e.playerId);
+                    if(list.length) notes[e.playerId] = list.slice(-5).map(o => ({ id: o.id, at: o.at, text: o.text, gold: o.gold, paid: o.paid, sent: o.sent, seen: o.seen }));
+                }
+                return { t: 'admin_feedback', ...r, notes };
+            }
             if(t === 'admin_feedback_delete') {
                 const id = String(msg.id || '').slice(0, 40);
                 if(!feedback.remove(id)) return { t: 'admin_error', msg: 'That message is already gone.' };
@@ -129,6 +140,19 @@ function createAdmin(ctx) {
             const r = feedback.clear(msg.until);
             record(by, 'cleared feedback', r.removed + ' messages', r.left ? r.left + ' newer ones kept' : '');
             return reply((r.removed === 1 ? 'Deleted 1 message.' : 'Deleted ' + r.removed + ' messages.') + (r.left ? ' ' + (r.left === 1 ? '1 newer message came in and was kept.' : r.left + ' newer messages came in and were kept.') : ''));
+        }
+        // (a message and gold for a player: at least one of them; the gold a whole number up to 1,000)
+        if(t === 'admin_note') {
+            if(!pid || !profiles.peekProfile(pid)) return { t: 'admin_error', msg: 'No player has that ID.' };
+            const text = cleanText(msg.text), gold = Number(msg.gold || 0);
+            if(!Number.isInteger(gold) || gold < 0 || gold > profiles.ADMIN_NOTE_GOLD_MAX) return { t: 'admin_error', msg: 'Gold must be a whole number from 0 to ' + profiles.ADMIN_NOTE_GOLD_MAX.toLocaleString('en-US') + '.' };
+            if(!text && !gold) return { t: 'admin_error', msg: 'Write a message or give some gold.' };
+            const note = profiles.addAdminNote(pid, { text, gold });
+            if(!note) return { t: 'admin_error', msg: 'No player has that ID.' };
+            record(by, gold ? (text ? 'sent a message and gold' : 'gave gold') : 'sent a message', pid, nameOf(pid) + (gold ? ', ' + gold + ' gold' : '') + (text ? ': ' + (text.length > 80 ? text.slice(0, 80) + '…' : text).replace(/\s+/g, ' ') : ''));
+            onAdminNote(pid);
+            const what = gold ? (text ? 'the message and ' + gold + ' gold' : gold + ' gold') : 'the message';
+            return reply('Sent ' + what + ' to ' + nameOf(pid) + '. ' + (isOnline(pid) ? 'They see it on the main menu.' : 'They see it on the main menu the next time they play online.'), { playerId: pid, noteId: note.id });
         }
         if(t === 'admin_credit_remove') {
             if(!credits) return { t: 'admin_error', msg: 'Credits are not available.' };

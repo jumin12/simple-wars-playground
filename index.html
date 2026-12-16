@@ -8,15 +8,15 @@
     <link rel="icon" type="image/png" href="branding/favicon-32.png" sizes="32x32">
     <link rel="icon" type="image/png" href="branding/favicon-192.png" sizes="192x192">
     <link rel="apple-touch-icon" href="branding/favicon-192.png">
-    <link rel="stylesheet" href="css/game.css?v=3557a57a5d">
+    <link rel="stylesheet" href="css/game.css?v=954f06d39f">
     <link rel="stylesheet" href="css/tutorial.css?v=6caf28b53f">
     <link rel="stylesheet" href="css/mp-chat.css?v=956505d769">
     <link rel="stylesheet" href="css/profile.css?v=2e6946471f">
     <link rel="stylesheet" href="css/keybinds.css?v=4a32d028e3">
     <link rel="stylesheet" href="css/map-library.css?v=7c1b1180d9">
     <link rel="stylesheet" href="css/clans.css?v=523ea9670c">
-    <link rel="stylesheet" href="css/admin.css?v=c198cc56ed">
-    <link rel="stylesheet" href="css/feedback.css?v=0bf96efa60">
+    <link rel="stylesheet" href="css/admin.css?v=1ac07d7a41">
+    <link rel="stylesheet" href="css/feedback.css?v=7e2bb6e1c0">
     <link rel="stylesheet" href="css/saves.css?v=75b8b98e34">
 <link rel="stylesheet" href="commerce-shop.css?v=778f1f8dcd">
     <link rel="stylesheet" href="campaign-ui.css?v=93eb7d26bc">
@@ -297,6 +297,11 @@
                         <section class="wod-setup-mapview" aria-label="Map preview">
                             <div class="wod-preview-shell">
                                 <canvas id="mapPreview"></canvas>
+                                <div class="wod-preview-key" id="mapPreviewKey" hidden>
+                                    <span class="wod-preview-key-item"><i class="wod-site-mark wod-site-mark--ore" aria-hidden="true"></i>Ore</span>
+                                    <span class="wod-preview-key-item"><i class="wod-site-mark wod-site-mark--wood" aria-hidden="true"></i>Clay</span>
+                                    <span class="wod-preview-key-item"><i class="wod-site-mark wod-site-mark--grain" aria-hidden="true"></i>Salt</span>
+                                </div>
                                 <div id="mapPreviewBusy" class="wod-preview-busy hidden" aria-hidden="true">
                                     <div class="wod-load-spinner" aria-hidden="true"></div>
                                     <span>Generating map…</span>
@@ -323,9 +328,39 @@
                             </div>
                             <p class="wod-setup-hint" id="setupVictoryModeDetail"></p>
                             <div class="setup-row">
-                                <label for="setupMoney">Starting money</label>
-                                <input type="number" id="setupMoney" value="10000" step="250" min="0">
+                                <label for="setupMoneySlider">Starting money</label>
+                                <span class="wod-money-pick">
+                                    <span class="wod-money-track">
+                                        <input type="range" id="setupMoneySlider" min="1" max="5" step="1" value="3" aria-describedby="setupStartDetail">
+                                        <span class="wod-money-pegs" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+                                    </span>
+                                    <output id="setupMoneyValue" for="setupMoneySlider">$10,000</output>
+                                </span>
+                                <input type="hidden" id="setupMoney" value="10000">
                             </div>
+                            <div class="setup-row">
+                                <label for="setupManpowerSlider">Starting manpower</label>
+                                <span class="wod-money-pick">
+                                    <span class="wod-money-track">
+                                        <input type="range" id="setupManpowerSlider" min="1" max="5" step="1" value="3" aria-describedby="setupStartDetail">
+                                        <span class="wod-money-pegs" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+                                    </span>
+                                    <output id="setupManpowerValue" for="setupManpowerSlider">5,000</output>
+                                </span>
+                                <input type="hidden" id="setupManpower" value="5000">
+                            </div>
+                            <div class="setup-row">
+                                <label for="setupBricksSlider">Starting bricks</label>
+                                <span class="wod-money-pick">
+                                    <span class="wod-money-track">
+                                        <input type="range" id="setupBricksSlider" min="1" max="5" step="1" value="3" aria-describedby="setupStartDetail">
+                                        <span class="wod-money-pegs" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+                                    </span>
+                                    <output id="setupBricksValue" for="setupBricksSlider">600</output>
+                                </span>
+                                <input type="hidden" id="setupBricks" value="600">
+                            </div>
+                            <p class="wod-setup-hint" id="setupStartDetail">You and every AI start with the same money, manpower and bricks.</p>
                             <div class="setup-row">
                                 <label for="setupFogOfWar">Fog of war</label>
                                 <span class="wod-switch-wrap">
@@ -375,6 +410,14 @@
                                 </select>
                             </div>
                             <div class="setup-row">
+                                <label for="setupResourcesPerPlayer">Resources per player</label>
+                                <select id="setupResourcesPerPlayer" title="Ore, clay and salt deposits every player starts with on generated maps">
+                                    <option value="1" selected>1 of each</option>
+                                    <option value="2">2 of each</option>
+                                    <option value="3">3 of each</option>
+                                </select>
+                            </div>
+                            <div class="setup-row">
                                 <label for="setupMapBalance">Balance</label>
                                 <span class="wod-switch-wrap">
                                     <span class="wod-switch-state" id="setupMapBalanceState" aria-hidden="true">On</span>
@@ -402,13 +445,21 @@
                                 </span>
                             </div>
                             <div class="setup-row">
-                                <label for="setupAI">AI opponents</label>
+                                <label for="setupAI" id="setupAILabel">AI opponents</label>
                                 <select id="setupAI">
                                     <option value="1" selected>1</option>
                                     <option value="2">2</option>
                                     <option value="3">3</option>
                                 </select>
                             </div>
+                            <div class="setup-row" id="setupTeamModeRow">
+                                <label id="setupTeamModeLabel">Game mode</label>
+                                <div id="setupTeamMode" class="mp-seg" role="group" aria-labelledby="setupTeamModeLabel">
+                                    <button type="button" class="mp-seg-btn on" data-team-mode="0" aria-pressed="true" title="Every side plays for itself.">Free for all</button>
+                                    <button type="button" class="mp-seg-btn" data-team-mode="1" aria-pressed="false" title="Teammates share what they see, can't attack each other and win together.">Teams</button>
+                                </div>
+                            </div>
+                            <p class="wod-setup-hint" id="setupTeamModeDetail" hidden></p>
                             <div class="setup-row">
                                 <label for="setupAiDifficulty">AI difficulty</label>
                                 <select id="setupAiDifficulty" title="How strong the computer plays. One setting covers skirmish, missions and the campaign. Easy and Normal get the same money and manpower as you; Hard gets 10% more and Brutal 25% more from their towns. No level sees through fog.">
@@ -620,7 +671,11 @@
                     </header>
                     <div class="wod-screen-body mp-gl-grid">
                         <section class="mp-gl-col mp-gl-col--players" aria-label="Players">
-                            <h3 class="mp-gl-seats-head">Players <span id="mpGlSeatCapLabel" class="mp-gl-seat-cap"></span></h3>
+                            <!-- the heading, and on its right the Game mode switch (Free for all / Teams) -->
+                            <div class="mp-gl-seats-bar">
+                                <h3 class="mp-gl-seats-head">Players <span id="mpGlSeatCapLabel" class="mp-gl-seat-cap"></span></h3>
+                                <div id="mpGlTeamMode" class="mp-team-mode"></div>
+                            </div>
                             <div id="mpGlSlots"></div>
                             <!-- Under the seats: the room chat and the match settings, one tab at a time (js/mp-chat.js).
                                  Everyone sees both; only the host can change the settings. -->
@@ -670,6 +725,11 @@
                             </div>
                             <div class="wod-preview-shell mp-gl-preview">
                                 <canvas id="mpLobbyMapPreview" width="360" height="200"></canvas>
+                                <div class="wod-preview-key" id="mpLobbyMapPreviewKey" hidden>
+                                    <span class="wod-preview-key-item"><i class="wod-site-mark wod-site-mark--ore" aria-hidden="true"></i>Ore</span>
+                                    <span class="wod-preview-key-item"><i class="wod-site-mark wod-site-mark--wood" aria-hidden="true"></i>Clay</span>
+                                    <span class="wod-preview-key-item"><i class="wod-site-mark wod-site-mark--grain" aria-hidden="true"></i>Salt</span>
+                                </div>
                                 <div id="mpLobbyMapPreviewBusy" class="wod-preview-busy hidden" aria-hidden="true">
                                     <div class="wod-load-spinner" aria-hidden="true"></div>
                                     <span>Generating map…</span>
@@ -719,6 +779,13 @@
                         <option value="4">4</option>
                     </select>
                 </div>
+                <div class="setup-row"><label for="mpCfgResourcesPerPlayer">Resources per player</label>
+                    <select id="mpCfgResourcesPerPlayer" style="flex:1" title="Ore, clay and salt deposits every player starts with on generated maps">
+                                        <option value="1" selected>1 of each</option>
+                                        <option value="2">2 of each</option>
+                                        <option value="3">3 of each</option>
+                    </select>
+                </div>
                 <div class="setup-row"><label for="mpCfgMapBalance">Balance</label>
                     <span class="wod-switch-wrap">
                         <span class="wod-switch-state" id="mpCfgMapBalanceState" aria-hidden="true">On</span>
@@ -766,9 +833,40 @@
                         <option value="modern" selected>Modern</option>
                     </select>
                 </div>
-                <div class="setup-row"><label>Starting money</label>
-                    <input type="number" id="mpCfgMoney" value="1000" step="100" style="flex:1">
+                <div class="setup-row">
+                    <label for="mpCfgMoneySlider">Starting money</label>
+                    <span class="wod-money-pick">
+                        <span class="wod-money-track">
+                            <input type="range" id="mpCfgMoneySlider" min="1" max="5" step="1" value="3" aria-describedby="mpCfgStartDetail">
+                            <span class="wod-money-pegs" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+                        </span>
+                        <output id="mpCfgMoneyValue" for="mpCfgMoneySlider">$10,000</output>
+                    </span>
+                    <input type="hidden" id="mpCfgMoney" value="10000">
                 </div>
+                <div class="setup-row">
+                    <label for="mpCfgManpowerSlider">Starting manpower</label>
+                    <span class="wod-money-pick">
+                        <span class="wod-money-track">
+                            <input type="range" id="mpCfgManpowerSlider" min="1" max="5" step="1" value="3" aria-describedby="mpCfgStartDetail">
+                            <span class="wod-money-pegs" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+                        </span>
+                        <output id="mpCfgManpowerValue" for="mpCfgManpowerSlider">5,000</output>
+                    </span>
+                    <input type="hidden" id="mpCfgManpower" value="5000">
+                </div>
+                <div class="setup-row">
+                    <label for="mpCfgBricksSlider">Starting bricks</label>
+                    <span class="wod-money-pick">
+                        <span class="wod-money-track">
+                            <input type="range" id="mpCfgBricksSlider" min="1" max="5" step="1" value="3" aria-describedby="mpCfgStartDetail">
+                            <span class="wod-money-pegs" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+                        </span>
+                        <output id="mpCfgBricksValue" for="mpCfgBricksSlider">600</output>
+                    </span>
+                    <input type="hidden" id="mpCfgBricks" value="600">
+                </div>
+                <p class="wod-setup-hint" id="mpCfgStartDetail" style="text-align:left">Every player and AI starts with the same money, manpower and bricks.</p>
                 <div class="setup-row"><label>Your faction color</label>
                     <select id="mpCfgPlayerColor" style="flex:1">
                         <option value="#298e5c" selected>Green</option>
@@ -1131,7 +1229,8 @@
                                 <tr><th scope="row">Retreat</th><td>Press Retreat on the unit card, or <kbd data-keybind-label="retreat">R</kbd>.</td></tr>
                                 <tr><th scope="row">Order buttons</th><td>The unit card's Move, Waypoint and Formation buttons work with the mouse too: while one is on, a left-click or left-drag gives that order. (With Formation on, a right-click on an enemy draws a line there instead of attacking.)</td></tr>
                                 <tr><th scope="row">Transports</th><td>Select a land unit and right-click your empty transport to board it. Select a loaded transport and right-click the shore to land.</td></tr>
-                                <tr><th scope="row">Groups</th><td>To save the selected units as a group, hold Ctrl and press one of the group keys: the number keys 1 to 0, unless you change them. Press the key alone, or click the group's button, to select them again.</td></tr>
+                                <tr><th scope="row">Groups</th><td>To save the selected units as a group, hold Shift and press one of the group keys: the number keys 1 to 0, unless you change them. Shift adds them to the units already in that group, and Ctrl with the key replaces the group (a web browser may use Ctrl and a number to switch its tabs). Press the key alone, or click the group's button, to select the group. Press it twice to move the camera to it.</td></tr>
+                                <tr><th scope="row">Training queue</th><td>A town trains one unit at a time. Choose a unit and click a town that is already training: the order joins its line and starts when the town is free, paid for when it starts. Hold Shift while you click to place more orders. Select the town to see its line, and click an order there to cancel it. Cities trains too: click a unit in a town's Train row, or Shift-click it for 5.</td></tr>
                                 <tr><th scope="row">Menus</th><td><kbd data-keybind-label="menuBuildings">B</kbd> opens or closes Buildings.<br><kbd data-keybind-label="menuUnits">U</kbd> opens or closes Units.<br><kbd data-keybind-label="menuTrade">T</kbd> opens or closes Trade.</td></tr>
                                 <tr><th scope="row">Build and train</th><td>Every building and unit has its own key, shown in the corner of its card. Pressing it does the same as clicking the card.</td></tr>
                                 <tr><th scope="row">Camera</th><td><kbd data-keybind-label="panUp">W</kbd> <kbd data-keybind-label="panLeft">A</kbd> <kbd data-keybind-label="panDown">S</kbd> <kbd data-keybind-label="panRight">D</kbd> or the arrow keys pan the map. You can also drag with the middle mouse button, or with the right button when no units are selected. The mouse wheel zooms.</td></tr>
@@ -1181,6 +1280,7 @@
                     <p>Land income adds up: 500 tiles bring in $2 a second, so taking ground pays even before you take another town.</p>
                     <h4>Resource sites</h4>
                     <p>Every side starts with three resource sites on its own land: an ore deposit, a clay deposit and a salt deposit. Each has a colored ring and a sign (a coin, a brick or a heap of salt), and they are listed in the map key. The Resources button among the map layers shows or hides them, along with the convoy roads.</p>
+                    <p>A skirmish or multiplayer map can give every side two or three of each instead, on any map size: choose Resources per player in the map settings. The map preview marks every deposit: a gold diamond for ore, a brick red square for clay and a green circle for salt.</p>
                     <ul>
                         <li>A site gives nothing until you build on it: a mine on ore, a brickworks on clay and a salt works on salt. Open Buildings, choose one, and the sites it can go on light up; click one.</li>
                         <li>Every 24 seconds a working site sends a convoy along its trade links to one of your towns. A convoy from a mine carries $240, from a brickworks 120 bricks, and from a salt works 240 manpower. A number rises over the town when it arrives.</li>
@@ -1209,7 +1309,8 @@
                     <ul>
                         <li>Open <strong>Units</strong>, choose a unit, then click one of your towns that can train it. Press <kbd>Esc</kbd> to cancel.</li>
                         <li>Warships, transports and supply ships are trained at your docks instead. Choose one and click a dock, or click a dock to open its card and train from there. Marines train in a town with an admiralty.</li>
-                        <li>You pay the full cost at once. The unit appears beside the town when its training time is up, or as soon as there is room beside the town; you never lose a paid unit for lack of space.</li>
+                        <li>You can also train from Cities: under each town is a Train row with the units it can train and their prices. Click one to order it, or Shift-click it to order 5, as many as you can afford.</li>
+                        <li>You pay the full cost when the training starts. An order you can't pay for yet waits in the town's line and starts as soon as you have the money and manpower. The unit appears beside the town when its training time is up, or as soon as there is room beside the town; you never lose a paid unit for lack of space.</li>
                         <li>Each town handles one order at a time: one unit or one building.</li>
                         <li>To have a town train the same unit again and again, switch on Keep training there in the bar at the top before you click the town. It starts the next one whenever it is free and you can afford it. Select the town to stop it.</li>
                         <li>Press the small <strong>i</strong> on any unit or building button to see its details before you buy.</li>
@@ -1237,6 +1338,8 @@
                         <li>Factories, granaries and admiralties count as the town's one order. Forts, hospitals, bridges, docks, mines, brickworks and salt works are built out on the map and don't. A dock trains one ship at a time, apart from its town.</li>
                         <li>Forts and hospitals go on your own land, but not on water, mountains or town tiles.</li>
                         <li>A clock beside the town or site counts down the seconds left. Pausing stops it.</li>
+                        <li>You can place a fort, hospital, bridge, dock, mine, brickworks or salt works before you have the money for it. It shows faintly with a pause sign beside it, and building starts once you can pay, in the order you placed them. Point at the pause sign to see what it needs, and click it to cancel. Up to 10 can wait at once.</li>
+                        <li>A factory, granary or admiralty you can't pay for yet waits in the town's line like a unit.</li>
                         <li><strong>A town under attack pauses its order</strong> until the danger passes, and you keep what you paid. A town is under attack while there is fighting on its tiles (enemy fire from outside counts, warships too), while an enemy holds or stands on any of its tiles, or while it is cut off. You can't start a new order there until it clears.</li>
                         <li>If you lose the town before the order is finished, the order is lost. A fort, hospital, mine, brickworks or salt works still being built is lost, with no refund, if the enemy takes its tile; a bridge is refunded if you lose both banks.</li>
                     </ul>
@@ -1426,12 +1529,12 @@
                     <h3><span class="help-guide-num">12</span>The battle report</h3>
                     <p>Press <strong>Stats</strong> in the top bar, or the Stats tab on a phone, during a match. The report has four tabs:</p>
                     <ul>
-                        <li><strong>Players</strong>: every side's land share and standing, and the AI difficulty.</li>
-                        <li><strong>Economy</strong>: your treasury, income, upkeep and production orders.</li>
+                        <li><strong>Players</strong>: a card for every side with its land share, towns, buildings of every kind (mines, brickworks and salt works included), units of every kind, convoys and battle record, and the AI difficulty.</li>
+                        <li><strong>Economy</strong>: your treasury, income, upkeep, buildings, convoys and production orders.</li>
                         <li><strong>Forces</strong>: your personnel, the make-up of your army and its supply status.</li>
                         <li><strong>Combat</strong>: losses, enemy casualties and territory changes.</li>
                     </ul>
-                    <p>With fog of war on, you see each enemy's land total but only the units, towns and forts you have spotted; their money, production and losses stay hidden until the match ends. When the match ends, the results show the full report for every side and the gold you earned.</p>
+                    <p>With fog of war on, you see each enemy's land total but only the units, towns, buildings and convoys you have spotted; their money, production and losses stay hidden until the match ends. When the match ends, the results show the full report for every side and the gold you earned.</p>
                 </section>
 
                 <section id="helpGuide-multiplayer" class="help-guide-section" tabindex="-1">
@@ -1445,6 +1548,7 @@
                         <li><strong>Friends</strong>: send a friend request using someone's player ID. Once they accept, you can invite each other to lobbies.</li>
                         <li><strong>Rankings</strong>: compare players by wins, kills, losses and defeats, worldwide or among friends. Switch to Clans to rank clans by clan-war results (wins, 1v1 and 2v2 wins, defeats, kills, losses) or by their members' combined multiplayer stats.</li>
                     </ul>
+                    <p><strong>Team games.</strong> In the lobby, the switch beside the Players heading sets Free for all or Teams. In a team game every seat is on team 1 or team 2, and the host clicks a seat's team to move it to the other team. A computer seat can be your teammate. Teammates share what they see, can't attack each other and win together, and on a balanced map they start next to each other. A skirmish can be a team game too: with two or three AI, choose Teams under Players in the setup, and click a side's team number to move it.</p>
                     <p>In a multiplayer match, Alt+click the map (or press Ping beside Chat and pick a kind) to ping a spot for your allies: Look here, Attack here, Defend here or Danger. In a free-for-all every player sees your pings. An arrow at the edge of the screen points to a ping out of view; click it to look there.</p>
                     <p>Multiplayer always runs at normal speed and can't be paused. If your connection drops, you have about 20 seconds to reconnect; after that the AI commands your forces until you return. Leaving or surrendering counts as a defeat. If your surrender ends the battle, your units leave the map and your towns and land become neutral; if others are still fighting, the AI takes over your side and you can watch.</p>
                     <p><strong>Your profile.</strong> Your progress, gold and unlocks are saved in this browser. Choose Sign in with Steam under Multiplayer → Your profile to restore them on other devices. Your display name must be unique, and your player ID is what friends use to add you. Lifetime statistics are kept separately for single player and multiplayer.</p>
@@ -2501,7 +2605,7 @@
         <div id="citiesMenu" class="overlay esc-menu cities-menu hidden">
             <div class="panel cities-menu-panel">
                 <h2>Cities</h2>
-                <p class="cities-menu-sub">Your towns, their buildings and income. Build straight from the list.</p>
+                <p class="cities-menu-sub">Each town's income, buildings and orders. Train and build straight from the list.</p>
                 <div class="cities-chart-wrap" id="citiesChartWrap">
                     <div class="cities-empty">No owned cities.</div>
                 </div>
@@ -2546,45 +2650,15 @@
                             <div id="wodStatsOpponents"></div>
                         </section>
                         <section id="report-page-economy" class="stats-m-page" data-stats-page="economy" role="tabpanel" aria-labelledby="report-tab-economy" hidden>
-                            <div class="report-page-heading"><h3>Your economy</h3><p>Available resources, income and production orders.</p></div>
-                            <section class="battle-section"><h3>Cash flow</h3><div class="battle-stat-grid">
-                                <div class="resource-chip report-metric">Treasury <span class="chip-value" id="ui-money">$0</span></div>
-                                <div class="resource-chip report-metric">Total income <span class="chip-value" id="ui-income">+$0/s</span></div>
-                                <div class="resource-chip report-metric">Land income <span class="chip-value" id="ui-land-income">+$0/s</span></div>
-                                <div class="resource-chip report-metric expense">Army upkeep <span class="chip-value" id="ui-expenses">−$0/s</span></div>
-                            </div></section>
+                            <div class="report-page-heading"><h3>Your economy</h3><p>Money, manpower and bricks, your buildings, and what your towns are making.</p></div>
                             <div id="wodStatsEconomyDetail" class="battle-details"></div>
                         </section>
                         <section id="report-page-forces" class="stats-m-page" data-stats-page="forces" role="tabpanel" aria-labelledby="report-tab-forces" hidden>
-                            <div class="report-page-heading"><h3>Your forces</h3><p>Personnel, army composition and supply status.</p></div>
-                            <section class="battle-section"><h3>Personnel &amp; equipment</h3><div class="battle-stat-grid">
-                                <div class="resource-chip report-metric">Manpower reserve <span class="chip-value" id="ui-manpower">0</span></div>
-                                <div class="resource-chip report-metric">Manpower income <span class="chip-value" id="ui-manpower-income">+0 MP/s</span></div>
-                                <div class="resource-chip report-metric">Field personnel <span class="chip-value" id="ui-troops">0</span></div>
-                                <div class="resource-chip report-metric"><span id="ui-motorized-equipment-label">Trucks in service</span><span class="chip-value" id="ui-motorized-equipment">0</span></div>
-                                <div class="resource-chip report-metric"><span id="ui-motorized-personnel-label">Motorized infantry personnel</span><span class="chip-value" id="ui-motorized-personnel">0</span></div>
-                                <div class="resource-chip report-metric"><span id="ui-mountaineer-personnel-label">Mountaineer personnel</span><span class="chip-value" id="ui-mountaineer-personnel">0</span></div>
-                                <div class="resource-chip report-metric">Armor vehicles <span class="chip-value" id="ui-tanks">0</span></div>
-                                <div class="resource-chip report-metric"><span id="ui-warships-label">Warships</span><span class="chip-value" id="ui-ships">0</span></div>
-                                <div class="resource-chip report-metric">Transports <span class="chip-value" id="ui-transports">0</span></div>
-                                <div class="resource-chip report-metric"><span id="ui-supply-ships-label">Supply ships</span><span class="chip-value" id="ui-supply-ships">0</span></div>
-                            </div></section>
+                            <div class="report-page-heading"><h3>Your forces</h3><p>Personnel, army composition, ranks, unit groups and supply.</p></div>
                             <div id="wodStatsForcesDetail" class="battle-details"></div>
                         </section>
                         <section id="report-page-combat" class="stats-m-page" data-stats-page="combat" role="tabpanel" aria-labelledby="report-tab-combat" hidden>
                             <div class="report-page-heading"><h3>Your combat record</h3><p>Losses, enemy casualties and territory changes this match.</p></div>
-                            <div class="report-two-sections">
-                                <section class="battle-section"><h3>Your losses</h3><div class="battle-stat-grid">
-                                    <div class="resource-chip report-metric expense">Personnel lost <span class="chip-value" id="ui-casualties">0</span></div>
-                                    <div class="resource-chip report-metric expense">Armor lost <span class="chip-value" id="ui-tank-casualties">0</span></div>
-                                    <div class="resource-chip report-metric expense">Vessels lost <span class="chip-value" id="ui-ship-casualties">0</span></div>
-                                </div></section>
-                                <section class="battle-section"><h3>Enemy casualties</h3><div class="battle-stat-grid">
-                                    <div class="resource-chip report-metric">Personnel <span class="chip-value" id="ui-enemy-casualties">0</span></div>
-                                    <div class="resource-chip report-metric">Armor destroyed <span class="chip-value" id="ui-tank-kills">0</span></div>
-                                    <div class="resource-chip report-metric">Vessels sunk <span class="chip-value" id="ui-ship-kills">0</span></div>
-                                </div></section>
-                            </div>
                             <div id="wodStatsCombatDetail" class="battle-details"></div>
                         </section>
                     </div>
@@ -2731,30 +2805,30 @@
 <script src="hd-relief.js?v=6e7d9a7607"></script>
 <link rel="stylesheet" href="board-art.css?v=8c5d282b68">
 <script src="commerce-client.js?v=c4c8ef20e9"></script>
-<script src="multiplayer-client.js?v=7a8a969fca"></script>
+<script src="multiplayer-client.js?v=6c9cccf09b"></script>
     <script src="ancient-civ-emblems.js?v=5c7b33e5a1"></script>
     <script src="music-player.js?v=b4fbba5985"></script>
     <script src="battle-audio.js?v=a7356989e2"></script>
     <script src="campaign-ui.js?v=1654292d2f"></script>
     <!-- Game script, in load order: functions and constants per area first, js/main.js (startup) last. -->
-    <script src="js/changelog.js?v=1a4e638533"></script>
+    <script src="js/changelog.js?v=4cdfd240e6"></script>
     <script src="js/i18n.js?v=654651ac0c"></script>
-    <script src="js/core.js?v=698f60dc07"></script>
-    <script src="js/world.js?v=6795cc9fcc"></script>
+    <script src="js/core.js?v=cc4e068dcf"></script>
+    <script src="js/world.js?v=efa00a6e1c"></script>
     <script src="js/units.js?v=a444244a67"></script>
-    <script src="js/eras.js?v=991ecb4f07"></script>
-    <script src="js/mapgen-sym.js?v=8dabd40e18"></script>
-    <script src="js/mapgen.js?v=12befd1e23"></script>
+    <script src="js/eras.js?v=03701cd566"></script>
+    <script src="js/mapgen-sym.js?v=5a66363e16"></script>
+    <script src="js/mapgen.js?v=0391b91c45"></script>
     <script src="js/workers.js?v=7c5e70aa64"></script>
     <script src="js/territory.js?v=2d26bc73c0"></script>
     <script src="js/movement.js?v=95a79e7de8"></script>
     <script src="js/orders.js?v=d1940ccd04"></script>
     <script src="js/deploy.js?v=40921b8a9e"></script>
     <script src="js/economy.js?v=242cac153d"></script>
-    <script src="js/production.js?v=c505a1adf3"></script>
-    <script src="js/resources.js?v=92a1330684"></script>
-    <script src="js/trade.js?v=9cd8832a7a"></script>
-    <script src="js/sim.js?v=69a6e89159"></script>
+    <script src="js/production.js?v=c0ef28b078"></script>
+    <script src="js/resources.js?v=8992ad7d96"></script>
+    <script src="js/trade.js?v=b90de8aeab"></script>
+    <script src="js/sim.js?v=0729e06f04"></script>
     <script src="js/fog.js?v=1202a9511b"></script>
     <!-- The AI, by concern (js/ai/brain.js explains the parts and the engine's entry points). -->
     <script src="js/ai/brain.js?v=77a01c4d7a"></script>
@@ -2768,36 +2842,36 @@
     <script src="js/ai/medical.js?v=17bb024335"></script>
     <script src="js/ai/field-command.js?v=af48537539"></script>
     <script src="js/render-terrain.js?v=63a9c73ee3"></script>
-    <script src="js/render-units.js?v=175f463a55"></script>
+    <script src="js/render-units.js?v=ef6a0dfbdb"></script>
     <script src="js/render-orders.js?v=dd9c691ac4"></script>
-    <script src="js/render.js?v=a68f5a8e21"></script>
-    <script src="js/ui.js?v=27773cc2bc"></script>
+    <script src="js/render.js?v=ccbac62dff"></script>
+    <script src="js/ui.js?v=cf9fedd37e"></script>
     <script src="js/report.js?v=e021dcb488"></script>
-    <script src="js/keybinds.js?v=12ea3f5132"></script>
-    <script src="js/input.js?v=1601eff63b"></script>
+    <script src="js/keybinds.js?v=1ed53024d6"></script>
+    <script src="js/input.js?v=c96bd11671"></script>
     <script src="js/saves.js?v=8c50d638cc"></script>
-    <script src="js/game-saves.js?v=316d249671"></script>
+    <script src="js/game-saves.js?v=b70fe195fe"></script>
     <script src="js/progress.js?v=532f6e148a"></script>
     <script src="js/shop.js?v=1a35316925"></script>
     <script src="js/audio.js?v=e47e9ed124"></script>
     <script src="js/missions.js?v=8d4a7b6443"></script>
     <script src="js/campaign.js?v=892213fb8e"></script>
-    <script src="js/multiplayer.js?v=456d5ae879"></script>
+    <script src="js/multiplayer.js?v=f4e697a746"></script>
     <script src="js/clans.js?v=e195d12c05"></script>
-    <script src="js/admin.js?v=818ebb22f1"></script>
+    <script src="js/admin.js?v=60fe1754ac"></script>
     <script src="js/mp-chat.js?v=cc4082fca5"></script>
     <script src="js/mp-ping.js?v=b2754a6369"></script>
     <script src="js/quests.js?v=bb1ad81cfc"></script>
     <script src="js/play-stats.js?v=aa29ee9cf9"></script>
-    <script src="js/feedback.js?v=c6dc343cba"></script>
+    <script src="js/feedback.js?v=87ef9fb5b0"></script>
     <script src="js/replay.js?v=4cef2b1243"></script>
     <script src="js/profile.js?v=abbb9059d6"></script>
     <script src="js/credits.js?v=a3f2a76368"></script>
     <script src="js/map-library.js?v=5a21fb25d2"></script>
-    <script src="js/game.js?v=183bcbe08c"></script>
+    <script src="js/game.js?v=9f630dd72b"></script>
     <script src="js/dev.js?v=1fec22765c"></script>
-    <script src="js/tutorial.js?v=f9aefe5ae1"></script>
-    <script src="js/main.js?v=01cfd33e2a"></script>
+    <script src="js/tutorial.js?v=da649b7488"></script>
+    <script src="js/main.js?v=7eae93294e"></script>
     <script src="map-editor.js?v=82b4198e31"></script>
 </body>
 </html>

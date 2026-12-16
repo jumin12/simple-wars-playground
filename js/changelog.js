@@ -7,6 +7,62 @@
 // check (wodClientBuild in js/game.js, multiplayer-client.js, server/index.js): after changing it, run
 // scripts/stamp-assets.js, which also writes the relay's copy (server/game-build.json).
 const WOD_CHANGELOG = [
+    {at:"2026-12-16T22:05:00Z",title:"Team games, queues and unit groups",sections:[
+        {title:"Team games",items:[
+            "Multiplayer lobbies have a new switch beside the Players heading: Free for all, or Teams. In a team game every seat is on team 1 or team 2, and the host clicks a seat's team to move it to the other team.",
+            "Teammates share what they see, can't attack each other and win together: when one of them takes the last enemy town, the whole team wins. A computer seat can be your teammate, so two players can take on two AI, or you and an AI can take on two AI.",
+            "On a balanced map teammates start next to each other. The match opens with a banner that names your teammates, and the Players tab in Stats lists them right after you.",
+            "Skirmish has Teams too. With two or three AI, choose Teams under Players and an AI can be your teammate: you and an AI against two AI, for example, or you alone against three. Click a side's team number to move it to the other team."
+        ]},
+        {title:"Map settings",items:[
+            "A new map setting, Resources per player, gives every player 1, 2 or 3 deposits of each kind: ore, clay and salt. One of each is still the default, and any map size can have up to three. Find it in skirmish setup and in the multiplayer lobby's map settings.",
+            "On a balanced map every player's deposits are the same distances from their towns.",
+            "The map preview shows every ore, clay and salt deposit, with a key in its corner. This works in skirmish setup and in the multiplayer lobby, for guests too.",
+            "Starting money, manpower and bricks are now sliders with five steps each, in skirmish setup and in the lobby's Match rules. Money runs from $2,500 to $40,000, manpower from 2,000 to 20,000 and bricks from 300 to 2,400. The middle step is the default ($10,000, 5,000 manpower and 600 bricks), and every player and AI starts with the same.",
+            "A new multiplayer lobby, and every clan war, starts on a medium map with 2 cities and 1 of each resource per player, $10,000, 5,000 manpower and 600 bricks, whatever the skirmish setup last showed. The host can still change them."
+        ]},
+        {title:"Queues",items:[
+            "A town or a dock now takes more than one order. Choose a unit and click a town that is already training: the order joins its line, up to 5 waiting, and starts as soon as the town is free. Hold Shift while you click to place several orders in a row.",
+            "An order in a line is paid for when it starts, so nothing is spent before then. When you are short of money or manpower, the line waits for them.",
+            "A strip over each busy town shows what it is making, in a ring that fills with the seconds left, and then what waits in its line. A town whose line waits for money or manpower shows a pause sign. Select a town to see its line, and click an order there to cancel it.",
+            "Each building and unit card shows how many of its kind are being made or waiting, with a bar along its foot for the one closest to done. Right-click a card to cancel the last order of its kind that is still waiting.",
+            "Hold Shift while you click a unit's card, or press its key, to order 5 of them at the next town you click. You can also press ×5 on the bar at the top while you choose a town. If you can't pay for 5, you get as many as you can afford.",
+            "While you choose a town, the town under the pointer says whether the order starts now or how many orders it waits behind, and about how long that takes.",
+            "Placing an order no longer shows a message at the top of the screen. A short note rises from the town instead, such as +1 Infantry.",
+            "A factory, a granary or an admiralty can wait in a town's line too. It is built when the town is free, and armor or motorized infantry can wait behind a factory in the same line.",
+            "While you choose where an order goes, every town that can take it is circled in yellow, including towns that are training and still have room in their line.",
+            "In the Cities list, a busy town still shows its build buttons. A building you order there joins the town's line."
+        ]},
+        {title:"Order now, pay later",items:[
+            "Every town in the Cities list has a Train row with the units it can train and their prices. Click one to order it, or Shift-click it to order 5, as many as you can afford. Warships, transports and supply ships go to the town's dock.",
+            "You can order before you have the money. A unit, factory, granary or admiralty you can't pay for yet joins the town's line, even when the town is free, and starts as soon as you can pay. In the Cities list its price shows in amber.",
+            "A fort, hospital, bridge, dock, mine, brickworks or salt works can be placed without the money too. It shows faintly on the map with a pause sign beside it, and building starts once you can pay, in the order you placed them. Up to 10 can wait at once.",
+            "Point at a pause sign to see what the building needs, and click it to cancel. Right-clicking the building's card cancels the last one you placed. Nothing is paid until building starts, and Stats and the Cities list count the buildings still waiting."
+        ]},
+        {title:"Unit groups",items:[
+            "Hold Shift and press a number to save the selected units as a group, or to add them to that group. Ctrl and a number still replaces a group, but a web browser may use Ctrl and a number to switch its tabs.",
+            "Press a group's number twice, or click its button twice, to move the camera to the group."
+        ]},
+        {title:"Tutorial",items:[
+            "New steps teach the training queue, ordering 5 at once, unit groups, placing a building before you have the money for it, and training from the Cities list. The factory step says that a factory can wait its turn in a busy town."
+        ]},
+        {title:"Army styles and eras",items:[
+            "The battle behind the main menu now shows both armies in the era the menu is in. One side wears your army style and the other the computer's. Before, both sides wore the computer's style, so they could look modern while fighting with swords.",
+            "In a match, the computer's armies now wear their army style in the match's era too. If the computer has the modern counters, an ancient battle shows them as ancient troops that fight the ancient way.",
+            "Every unit fights the way it looks. Your own army style stays as you chose it, so modern counters in an ancient battle fire guns."
+        ]},
+        {title:"Cities and Stats",items:[
+            "The Cities list now shows each town's docks and the mines, brickworks and salt works that send their convoys to it. Towns under siege and towns with a dock are marked.",
+            "A new Orders column shows what each town is making and the seconds left, what waits in its line and what it keeps training.",
+            "Build buttons in the Cities list show the price in money and bricks. When you can't build there, point at the button to see why.",
+            "A strip at the top of the Cities list adds up all your towns: money and manpower per second, bricks, buildings and the deposits you work. While it is open, the list updates every second.",
+            "In Stats, Economy has its own sections for money, manpower and bricks. Infrastructure counts every kind of building you hold, and Orders lists each unit and building being made, waiting or kept training, with its town.",
+            "Forces shows how many units hold each rank and lists your unit groups. Convoys and trade counts trade links, convoys on the road by what they carry, convoys delivered, enemy convoys captured and your convoys the enemy took. Admiralties now count among buildings completed.",
+            "Every side's card under Players lists all its buildings: factories, granaries, admiralties, docks, forts, hospitals, bridges, mines, brickworks and salt works, and how many are being built or waiting for money.",
+            "Each card has a Convoys section too: convoys on the road and what they carry, convoys delivered and what they brought, convoys captured and lost, and trade links. With fog of war on, an enemy's card counts only what you have spotted.",
+            "The number of ships in Forces no longer shows its name twice."
+        ]}
+    ]},
     {at:"2026-12-14T20:00:00Z",title:"Bricks and salt, an easier tutorial and missions",sections:[
         {title:"Bricks and salt",items:[
             "Lumber is now bricks, made from clay. Timber is now a clay deposit and the lumber camp on it a brickworks. Grass and forest cover every map, so the old names made it look as if you could build on any of it. Prices and amounts are the same.",

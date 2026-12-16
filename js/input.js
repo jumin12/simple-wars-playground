@@ -831,6 +831,8 @@ function finishGameTouchEnd(touch) {
                 wodHandleProductionPlacementClick(worldPos);
                 return;
             }
+            const plan = wodPlanAt(worldPos, wodLocalPlayerOwner(), true);
+            if(plan) { wodCancelPlan(plan); return; }
             let pickSel = wodPickCityOrUnitForMapSelection(worldPos);
             if(pickSel.city) { wodReplaceMapSelection(pickSel.city); return; }
             if(pickSel.dock) return;
@@ -865,6 +867,8 @@ function finishGameTouchEnd(touch) {
                 wodHandleProductionPlacementClick(worldPos);
                 return;
             }
+            const plan = wodPlanAt(worldPos, wodLocalPlayerOwner(), true);
+            if(plan) { wodCancelPlan(plan); return; }
             let pickSel = wodPickCityOrUnitForMapSelection(worldPos);
             if(pickSel.city) { wodReplaceMapSelection(pickSel.city); return; }
             if(pickSel.unit) { wodReplaceMapSelection(pickSel.unit); return; }
@@ -935,6 +939,10 @@ function wodApplyWheelZoomBatch() {
     gameData.camera.y = worldY * gameData.camera.zoom - my;
     wodBumpCamInteract(200);
 }
+// Unit groups: a group's key (1 to 0 unless changed) selects it, and pressed twice quickly moves the camera to it; Shift
+// and the key adds the selected units to the group, Ctrl and the key replaces the group (js/main.js). A web browser may
+// keep Ctrl and a number for its own tabs, so Shift is the one the bar names. The Groups bar's buttons do the same.
+let wodGroupLastPick = { n: null, at: 0 }, wodGroupPicks = 0; // (wodGroupPicks: the tutorial's groups step counts them)
 function wodSelectControlGroup(number) {
     let ids = new Set((gameData.controlGroups || {})[number] || []);
     for(let e of gameData.selection) e.selected = false;
@@ -942,6 +950,33 @@ function wodSelectControlGroup(number) {
     for(let u of gameData.selection) u.selected = true;
     wodPlayUnitSelectionSound(gameData.selection);
     syncInfoCardPanel(); wodRefreshCommandHud(true);
+    if(gameData.selection.length) wodGroupPicks++;
+    const now = performance.now(), again = wodGroupLastPick.n === String(number) && now - wodGroupLastPick.at < 450;
+    wodGroupLastPick = { n: String(number), at: again ? 0 : now };
+    if(again) wodCenterCameraOnUnits(gameData.selection);
+}
+/** Moves the camera to the middle of these units (a group's key pressed twice). */
+function wodCenterCameraOnUnits(units) {
+    if(!units || !units.length) return;
+    let x = 0, y = 0;
+    for(const u of units) { x += u.x; y += u.y; }
+    x /= units.length; y /= units.length;
+    const z = gameData.camera.zoom || 1, vw = canvas.clientWidth || UI.wrapper.clientWidth || 1, vh = canvas.clientHeight || UI.wrapper.clientHeight || 1;
+    gameData.camera.x = x * z - vw / 2;
+    gameData.camera.y = y * z - vh / 2;
+    wodBumpCamInteract(200);
+}
+/** Saves the selected units as group `number` (Ctrl and its key), or adds them to it (Shift and its key). */
+function wodSaveControlGroup(number, add) {
+    const members = gameData.selection.filter(u => u.owner === wodLocalPlayerOwner() && u.hp > 0 && gameData.entities.includes(u) && u.type !== 'convoy');
+    if(add && !members.length) return;
+    for(const u of members) ensureUnitId(u);
+    if(!gameData.controlGroups) gameData.controlGroups = {};
+    const ids = members.map(u => u.uid);
+    gameData.controlGroups[number] = add ? [...new Set([...(gameData.controlGroups[number] || []), ...ids])] : ids;
+    wodRefreshCommandHud(true);
+    const n = gameData.controlGroups[number].length;
+    if(n) showNotification('Group ' + number + ' saved · ' + n + (n === 1 ? ' unit' : ' units'), 'success', { quick: true });
 }
 function wodSaveTouchControlGroup() {
     const units=gameData.selection.filter(u=>u.owner===wodLocalPlayerOwner()&&u.hp>0&&gameData.entities.includes(u)&&u.type!=='convoy');
@@ -992,7 +1027,7 @@ function wodRefreshCommandHud(force) {
     if(!hud) {
         hud = document.createElement('div'); hud.id = 'wodCommandHud';
         hud.style.cssText = 'position:absolute;left:12px;bottom:70px;max-width:min(410px,70vw);overflow:auto;pointer-events:auto;z-index:25;font-size:12px;color:white;background:#142333e8;border-radius:8px;padding:8px';
-        hud.innerHTML = '<div class="command-group-head"><span class="command-hint--desktop" style="color:#b4c5d6">Groups · Ctrl + number to save · number to select</span><span class="command-hint--touch">Unit groups</span><button type="button" class="command-save-group" data-save-control-group>Save group</button></div><div data-group-buttons></div><div data-reserve-count></div><div data-production-countdown style="margin-top:5px"></div>';
+        hud.innerHTML = '<div class="command-group-head"><span class="command-hint--desktop" style="color:#b4c5d6">Groups · Shift + number to save · number to select</span><span class="command-hint--touch">Unit groups</span><button type="button" class="command-save-group" data-save-control-group>Save group</button></div><div data-group-buttons></div><div data-reserve-count></div><div data-production-countdown style="margin-top:5px"></div>';
         hud.addEventListener('click', e => {
             if(e.target.closest('[data-save-control-group]')){wodSaveTouchControlGroup();return;}
             let b = e.target.closest('[data-control-group]');
@@ -1015,7 +1050,7 @@ function wodRefreshCommandHud(force) {
         groups[n] = groups[n].filter(id => alive.has(id));
         if(!groups[n].length) { delete groups[n]; continue; }
         let active = gameData.selection.length === groups[n].length && gameData.selection.every(u => groups[n].includes(u.uid));
-        controls += '<button type="button" data-control-group="' + n + '" style="margin:2px;padding:6px;border:1px solid ' + (active ? '#f1c40f' : '#607080') + ';border-radius:4px;background:#263c50;color:white" title="Select group ' + n + '; Ctrl+' + n + ' replaces it">' + '<strong style="display:block;font-size:16px">' + n + '</strong><span style="display:block;font-size:10px;color:#b4c5d6;margin-top:2px">' + groups[n].length + ' units</span></button>';
+        controls += '<button type="button" data-control-group="' + n + '" style="margin:2px;padding:6px;border:1px solid ' + (active ? '#f1c40f' : '#607080') + ';border-radius:4px;background:#263c50;color:white" title="Select group ' + n + '. Click it twice to go there.">' + '<strong style="display:block;font-size:16px">' + n + '</strong><span style="display:block;font-size:10px;color:#b4c5d6;margin-top:2px">' + groups[n].length + ' units</span></button>';
     }
     let jobs = (gameData.constructionJobs || []).filter(j => j.owner === lo);
     hud.toggleAttribute('data-has-groups',!!controls);
@@ -1024,7 +1059,7 @@ function wodRefreshCommandHud(force) {
     let groupButtons = hud.querySelector('[data-group-buttons]');
     if(groupButtons._markup !== controls) { groupButtons.innerHTML = controls; groupButtons._markup = controls; }
     hud.querySelector('[data-reserve-count]').textContent = gameData._campaignRun ? 'Reserve reinforcements: ' + wodCampaignReserveUnits().length : '';
-    hud.querySelector('[data-production-countdown]').textContent = jobs.slice(0,4).map(j => wodProductionLabel(j.mode) + (j.rosterId ? ' reinforcements ' : ' ') + Math.ceil(j.remaining) + 's').join(' · ') + (jobs.length > 4 ? ' · +' + (jobs.length - 4) : '');
+    hud.querySelector('[data-production-countdown]').textContent = jobs.slice(0,4).map(j => wodProductionLabel(j.mode) + (j.unpaid ? ' waits for money' : (j.rosterId ? ' reinforcements ' : ' ') + Math.ceil(j.remaining) + 's')).join(' · ') + (jobs.length > 4 ? ' · +' + (jobs.length - 4) : '');
     if(gameData._campaignRun) {
         UI.inGameUI.querySelectorAll('button[onclick^="buyUnit"]').forEach(btn => {
             let type = /buyUnit\('([^']+)'\)/.exec(btn.getAttribute('onclick'))?.[1];

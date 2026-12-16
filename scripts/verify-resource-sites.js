@@ -77,8 +77,18 @@ const STEP = `(s => { for(let i = 0; i < s / .05; i++) { wodBeginSimPfBudget(8);
             gameData.money = 50000; gameData.lumberByOwner[P] = 600;
             o.enemyLand = wodSitePlacementError(theirs('ore'), P, 'mine');
             o.wrongKind = wodSitePlacementError(mine('ore'), P, 'farmstead');
-            gameData.money = 100; o.noMoney = wodSitePlacementError(mine('ore'), P, 'mine');
-            gameData.money = 50000; gameData.lumberByOwner[P] = 10; o.noLumber = wodSitePlacementError(mine('ore'), P, 'mine');
+            // (the player may place one without the money and it waits for it, js/production.js wodPayOrPlan; the
+            // computer still pays first)
+            gameData.money = 100; o.playerNoMoney = wodSitePlacementError(mine('ore'), P, 'mine');
+            const aiMoney = wodPlayerTreasury(E), aiBricks = wodPlayerLumber(E);
+            // (an ore deposit with nothing on it, the computer's for a moment: the computer may have built on all its own)
+            const tile = wodHexAt(mine('ore').q, mine('ore').r), tileWas = tile.owner, free = mine('ore');
+            tile.owner = E;
+            gameData.aiMoneyByOwner[E] = 100; o.noMoney = wodSitePlacementError(free, E, 'mine');
+            gameData.aiMoneyByOwner[E] = 50000; gameData.lumberByOwner[E] = 10; o.noLumber = wodSitePlacementError(free, E, 'mine');
+            tile.owner = tileWas;
+            gameData.aiMoneyByOwner[E] = aiMoney; gameData.lumberByOwner[E] = aiBricks;
+            gameData.money = 50000; gameData.lumberByOwner[P] = 10;
             const town = gameData.cities.find(c => c.owner === P && !c.hasFactory && !wodCityProductionJob(c));
             o.factoryNoLumber = cityEligibleForBuildPlacementForOwner(town, 'factory', P);
             o.granaryNoLumber = cityEligibleForBuildPlacementForOwner(town, 'farm', P);
@@ -100,8 +110,9 @@ const STEP = `(s => { for(let i = 0; i < s / .05; i++) { wodBeginSimPfBudget(8);
         console.log('rules', JSON.stringify(rules));
         assert.match(rules.enemyLand, /not on your land/, 'no building on an enemy site');
         assert.match(rules.wrongKind, /A salt works needs a salt deposit/, 'a salt works cannot go on ore');
-        assert.match(rules.noMoney, /Not enough money/, 'a mine needs its money');
-        assert.match(rules.noLumber, /bricks/i, 'a mine needs its bricks');
+        assert.ok(!rules.playerNoMoney, 'the player may place a mine before the money is there (it waits for it)');
+        assert.match(rules.noMoney, /Not enough money/, 'the computer\'s mine needs its money first');
+        assert.match(rules.noLumber, /bricks/i, 'and its bricks');
         assert.equal(rules.factoryNoLumber, false, 'a factory needs lumber');
         assert.equal(rules.granaryNoLumber, false, 'a granary needs lumber');
         if(rules.fortNoLumber !== null) assert.equal(rules.fortNoLumber, false, 'a fort needs lumber');
@@ -513,7 +524,7 @@ const STEP = `(s => { for(let i = 0; i < s / .05; i++) { wodBeginSimPfBudget(8);
         await page.waitForFunction(() => gameState === 'PLAYING' && wodTutorial && wodTutorial.ready, null, { timeout: 120000 });
         const tutorial = await page.evaluate(() => {
             const t = wodTutorial, ids = t.steps.map(s => s.id), o = {};
-            o.order = ids.slice(ids.indexOf('factory'), ids.indexOf('factory') + 4);
+            o.order = ids.slice(ids.indexOf('factory'), ids.indexOf('factory') + 6);
             o.sites = gameData.resourceSites.map(s => s.kind + ':' + wodSiteTileOwner(s) + ':' + (s.built || 0)).sort();
             o.lumber = Math.round(wodPlayerLumber(1));
             const goStep = id => wodTutorialGoTo(t, ids.indexOf(id));
@@ -529,10 +540,12 @@ const STEP = `(s => { for(let i = 0; i < s / .05; i++) { wodBeginSimPfBudget(8);
             return o;
         });
         // (the step moves on by itself once its goal is met)
-        await page.waitForFunction(() => wodTutorial.steps[wodTutorial.index].id === 'convoys', null, { timeout: 10000 });
+        // (then the salt works placed before the money, 2026-12-16, and its reading step: skipped here to the convoys)
+        await page.waitForFunction(() => wodTutorial.steps[wodTutorial.index].id === 'plan', null, { timeout: 10000 });
+        await page.evaluate(() => { const t = wodTutorial; wodTutorialGoTo(t, t.steps.findIndex(s => s.id === 'convoys')); });
         const convoyStep = await page.evaluate(() => ({ text: document.getElementById('wodTutPanel')?.textContent || '', spot: !!wodTutorial.steps[wodTutorial.index].worldTarget() }));
         console.log('tutorial', JSON.stringify(tutorial), convoyStep.spot);
-        assert.deepEqual(tutorial.order, ['factory', 'mine', 'convoys', 'trade'], 'the mine, convoy and trade steps follow the factory');
+        assert.deepEqual(tutorial.order, ['factory', 'mine', 'plan', 'waiting', 'convoys', 'trade'], 'the mine, a building ordered before the money, convoy and trade steps follow the factory');
         assert.deepEqual(tutorial.sites, ['grain:1:0', 'ore:1:0', 'ore:2:2', 'wood:1:0'], 'three empty sites of the player\'s and a working enemy mine');
         assert.ok(tutorial.lumber >= 600, 'the player has lumber');
         assert.equal(tutorial.at, 'mine');

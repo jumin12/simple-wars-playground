@@ -178,14 +178,15 @@ function wodKeyToggleProductionMenu(pane) {
 }
 /** Chooses a building or unit as its card does (the card in the menu of the layout in use). A card that is hidden
  *  (not in this period or mode) or disabled does nothing. */
-function wodKeyChooseProduction(mode) {
+function wodKeyChooseProduction(mode, shift) {
     const pcRoot = document.getElementById('wodPcProdRoot');
     const scope = wodKeyShown(pcRoot) ? pcRoot : document;
     const btns = [...scope.querySelectorAll('.wod-prod-grid .build-btn[data-production-mode="' + mode + '"]')];
     const btn = btns.find(b => !b.disabled && !b.hidden && b.style.display !== 'none' && !(b.closest('.unit-recruit-tile') || b).hidden
         && (b.closest('.unit-recruit-tile') || b).style.display !== 'none');
     if(!btn) return false;
-    btn.click();
+    // (Shift with a unit's key orders 5, as Shift on its card does)
+    btn.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, shiftKey: !!shift }));
     return true;
 }
 /** A key press in a match that one of these actions takes; true when it acted (js/main.js keydown). */
@@ -199,7 +200,7 @@ function wodKeybindGameKey(ev) {
     if(wodKeyIs(ev, 'menuUnits')) return wodKeyToggleProductionMenu('units');
     if(wodKeyIs(ev, 'menuTrade')) { if(typeof toggleWodTradePanel !== 'function') return false; toggleWodTradePanel(); return true; }
     const prod = wodKeyActionFor(ev, 'build_') || wodKeyActionFor(ev, 'train_');
-    if(prod) return wodKeyChooseProduction(prod.slice(6));
+    if(prod) return wodKeyChooseProduction(prod.slice(6), ev.shiftKey);
     return false;
 }
 

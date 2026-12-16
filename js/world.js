@@ -444,7 +444,7 @@ function wodEmitUnitFall(unit, eventId, life, x, y) {
     fx.kind = 'fall'; fx.eventId = id; fx.unit = unit; fx.seed = seed; fx.ur = unit.radius || 10;
     fx.x = atX; fx.y = atY;
     fx.life = life > 0 ? Math.min(life, WOD_UNIT_FALL_SECONDS) : WOD_UNIT_FALL_SECONDS; fx.maxLife = WOD_UNIT_FALL_SECONDS;
-    fx.period = gameData._combatFxPeriod || wodGetRenderPeriod();
+    fx.period = wodUnitFightEra(unit);
     if(!wodCombatFxPush(fx)) gameData._combatFxPool.push(fx);
 }
 /** The few fields a guest or a replay needs to draw a fall (wodEmitUnitFall). */
@@ -935,6 +935,7 @@ function wodRefreshCombatCamBounds() {
     let camT = gameData.camera.y / camZ;
     let pad = Math.max(72, 120 / camZ);
     gameData._combatFxPeriod = wodGetRenderPeriod();
+    if(gameData._combatFxEras) gameData._combatFxEras.clear();
     gameData._combatCamBounds = {
         l: camL - pad,
         r: camL + viewW / camZ + pad,
@@ -1014,8 +1015,21 @@ function wodEmitCombatShot(attacker, target) {
 //             off and thins; skirmish: chasseurs fire loose single shots; broadside: ships of the line
 // Effects only: what a unit hits and when is the same in every era.
 const WOD_ERA_FX_INTERVAL = { melee: 1.1, charge: 1.6, arrows: 1.5, javelins: 1.8, volley: 3.2, skirmish: 0.9, broadside: 4.2 };
-function wodCombatFxStyle(unit, period) {
+// A unit fights in the era it is drawn in: its army style's own era (wodSkinEra), or the battlefield's for the looks that
+// follow the era. So it always fights the way it looks, also when its army style is from another era than the battlefield.
+function wodUnitFightEra(unit, period) {
     period = period || gameData._combatFxPeriod || wodGetRenderPeriod();
+    if(!unit || typeof getEffectiveUnitSkin !== 'function') return period;
+    // (the style follows the owner: kept per owner until the next frame, as the combat step asks for every shot)
+    const plain = !unit.skinOverride && !unit._skinPreview;
+    const cache = plain ? (gameData._combatFxEras || (gameData._combatFxEras = new Map())) : null, key = unit.owner + '|' + period;
+    if(cache && cache.has(key)) return cache.get(key);
+    const era = wodSkinEra(getEffectiveUnitSkin(unit)) || period;
+    if(cache) cache.set(key, era);
+    return era;
+}
+function wodCombatFxStyle(unit, period) {
+    period = wodUnitFightEra(unit, period);
     if(!unit || period === 'modern' || WOD_PERIOD_IDS.indexOf(period) < 0) return 'tracer';
     const t = unit.type;
     if(wodIsNavalUnit(unit)) return period === 'napoleonic' ? 'broadside' : 'arrows';
@@ -1042,7 +1056,7 @@ function wodCombatFxMakeRoom() {
     return true;
 }
 function wodEmitEraCombatFx(attacker, target, style) {
-    const period = gameData._combatFxPeriod || wodGetRenderPeriod();
+    const period = wodUnitFightEra(attacker);
     // (seeds from a counter, not Math.random: the scatter of arrows and smoke takes nothing from any random sequence)
     const seed = gameData._combatFxSeq = ((gameData._combatFxSeq | 0) + 1) & 0xffff;
     if(style === 'melee' || style === 'charge') wodEmitMeleeClash(attacker, target, style === 'charge', period, seed);

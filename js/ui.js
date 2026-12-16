@@ -956,9 +956,10 @@ function drawCombatBurstIcon(ctx, x, y, size) {
 }
 /** The "fighting" icon above units and besieged towns: crossed swords in the ancient and medieval eras, which fought
  *  hand to hand; the burst of gunfire from the Napoleonic era on (and with the modern and WW2 skins). */
-function drawCombatEraIcon(ctx, x, y, size) {
+function drawCombatEraIcon(ctx, x, y, size, unit) {
     const playing = gameState === 'PLAYING' || gameState === 'PAUSED';
-    const period = playing && gameData._combatFxPeriod || wodGetRenderPeriod();
+    // (above a unit: the era it fights in, which is the era it is drawn in)
+    const period = unit && typeof wodUnitFightEra === 'function' ? wodUnitFightEra(unit) : playing && gameData._combatFxPeriod || wodGetRenderPeriod();
     if(period === 'ancient' || period === 'medieval') drawCrossedSwordsIcon(ctx, x, y, size);
     else drawCombatBurstIcon(ctx, x, y, size);
 }
@@ -1058,12 +1059,34 @@ function wodRenderFactionStats(complete=false) {
     for(const u of gameData.entities)if(u.owner>0)owners.add(u.owner);
     const group=(title,rows)=>`<section class="battle-faction-group"><h4>${title}</h4><dl>${rows.map(([label,value,type])=>`<div${type?' data-stats-unit-type="'+type+'"':''}><dt>${label}</dt><dd>${value}</dd></div>`).join('')}</dl></section>`;
     const num=wodStatNumber,money=wodStatMoney;
-    return `<div class="battle-factions">${[...owners].filter(o=>o>0).sort((a,b)=>a===local?-1:b===local?1:a-b).map(owner=>{
+    // (you first, then your teammates in a team game, then the rest)
+    const rank=o=>o===local?0:wodAreAllies(o,local)?1:2;
+    return `<div class="battle-factions">${[...owners].filter(o=>o>0).sort((a,b)=>rank(a)-rank(b)||a-b).map(owner=>{
                 const r=wodFactionBattleStats(owner,complete,land),m=r.metrics,color=wodFactionColor(owner)||'#94a3b8';
+                // (under fog of war an enemy's buildings and convoys count only where you can see them, like its towns)
+                const seen=x=>!r.fog||wodOwnerCanSee(local,x),mine=list=>(list||[]).filter(x=>x.owner===r.owner&&seen(x)).length;
+                const sites=mode=>(gameData.resourceSites||[]).filter(s=>s.built===r.owner&&wodSiteActive(s)&&wodSiteDef(s.kind).mode===mode&&seen(s)).length;
+                const convoys=gameData.entities.filter(u=>u.type==='convoy'&&u.hp>0&&u.owner===r.owner&&seen(u)),carrying=k=>num(convoys.filter(u=>wodConvoyCargo(u)===k).length);
+                const hidden=v=>r.fog?'Unknown':v;
                 const holdings=group('TERRITORY & HOLDINGS',[
-                    [r.fog?'Spotted towns':'Towns',num(r.cities.length)],[r.fog?'Spotted forts':'Forts',num(r.forts.length)],
-                    ['Land gained',r.fog?'Unknown':num(m.landGained)],['Land lost',r.fog?'Unknown':num(m.landLost)],
-                    ['Towns captured',r.fog?'Unknown':num(m.citiesCaptured)]
+                    [r.fog?'Spotted towns':'Towns',num(r.cities.length)],['Towns under siege',num(r.cities.filter(isCitySiegeBlockedForProduction).length)],
+                    ['Land gained',hidden(num(m.landGained))],['Land lost',hidden(num(m.landLost))],
+                    ['Towns captured',hidden(num(m.citiesCaptured))]
+                ]);
+                const buildings=group(r.fog?'SPOTTED BUILDINGS':'BUILDINGS',[
+                    ['Factories',num(r.cities.filter(c=>c.hasFactory).length)],['Granaries',num(r.cities.filter(c=>c.hasFarm).length)],['Admiralties',num(r.cities.filter(c=>c.hasHarbor).length)],
+                    ['Docks',num(mine(gameData.docks))],['Forts',num(r.forts.length)],['Hospitals',num(mine(gameData.hospitals))],['Bridges',num(mine(gameData.bridges))],
+                    ['Mines',num(sites('mine'))],['Brickworks',num(sites('lumbercamp'))],['Salt works',num(sites('farmstead'))],
+                    ['Being built',hidden(num(r.jobs.filter(j=>!j.unpaid&&!WOD_UNIT_TYPE_KEYS.includes(j.mode)).length))],
+                    ['Waiting for money',hidden(num(r.jobs.filter(j=>j.unpaid).length))]
+                ]);
+                const convoyGroup=group(r.fog?'SPOTTED CONVOYS':'CONVOYS & TRADE',[
+                    [r.fog?'Convoys in sight':'Convoys on the road',num(convoys.length)],
+                    ['Carrying money',carrying('money')],['Carrying bricks',carrying('lumber')],['Carrying manpower',carrying('manpower')],
+                    ['Convoys delivered',hidden(num(m.convoysDelivered))],['Money delivered',hidden(money(m.convoyMoney||0))],
+                    ['Bricks delivered',hidden(num(m.convoyLumber))],['Manpower delivered',hidden(num(m.convoyManpower))],
+                    ['Enemy convoys captured',hidden(num(m.convoysCaptured))],['Convoys lost to the enemy',hidden(num(m.convoysLost))],
+                    ['Trade links',hidden(num((gameData.tradeLinks||[]).filter(l=>l.owner===r.owner).length))]
                 ]);
                 const army=group(r.fog?'SPOTTED FORCES':'ARMY IN THE FIELD',[
                     [r.fog?'Visible units':'Field units',num(r.units.length)],
@@ -1073,8 +1096,8 @@ function wodRenderFactionStats(complete=false) {
                 ]);
                 const specialists=group('EQUIPMENT & SPECIALISTS',[
                     [wodMotorizedEquipment().label+' in service',num(r.motorizedEquipment)],
-                    [wodSpecialistLabel('motorized')+' personnel',num(r.motorizedPersonnel)],
-                    [wodSpecialistLabel('mountaineer')+' personnel',num(r.mountaineerPersonnel)],
+                    ['Personnel in '+wodSpecialistLabel('motorized'),num(r.motorizedPersonnel)],
+                    ['Personnel in '+wodSpecialistLabel('mountaineer'),num(r.mountaineerPersonnel)],
                     [wodMotorizedEquipment().label+' lost',r.fog?'Unknown':num(m['own'+wodMotorizedEquipment().kind+'Losses'])],
                     [wodMotorizedEquipment().label+' destroyed',r.fog?'Unknown':num(m['enemy'+wodMotorizedEquipment().kind+'Kills'])],
                     [wodSpecialistLabel('motorized')+' personnel lost',r.fog?'Unknown':num(m.ownMotorizedLosses)],
@@ -1084,8 +1107,8 @@ function wodRenderFactionStats(complete=false) {
                 ]);
                 const economy=group('ECONOMY & RESERVES',[
                     ['Treasury',money(r.money)],['Net income',r.fog?'Unknown':formatDollarRate(r.net)],['Manpower reserve',num(r.pool)],
-                    ['Factories',r.fog?'Unknown':num(r.cities.filter(c=>c.hasFactory).length)],['Admiralties',r.fog?'Unknown':num(r.cities.filter(c=>c.hasHarbor).length)],['Docks',r.fog?'Unknown':num(wodOwnerDocks(r.owner).length)],
-                    ['Production orders',r.fog?'Unknown':num(r.jobs.length)]
+                    ['Bricks',r.fog?'Unknown':num(Math.floor(wodPlayerLumber(r.owner)))],
+                    ['Production orders',r.fog?'Unknown':num(r.jobs.length)],['Waiting in town lines',r.fog?'Unknown':num((gameData.trainQueue||[]).filter(o=>o.owner===r.owner).length)]
                 ]);
                 const combat=group('COMBAT RECORD',[
                     ['Personnel killed',num(r.kills)],['Personnel lost',num(r.casualties)],
@@ -1104,38 +1127,73 @@ function wodRenderFactionStats(complete=false) {
                     ['Money spent',money(m.moneySpent)],['Personnel restored',num(m.personnelRestored)]
                 ]):'';
                 return `<article class="battle-faction${owner===local?' battle-faction--local':''}" data-stats-owner="${owner}" style="--side:${color}">
-                    <header><i></i><h3>${wodBattleOwnerLabel(owner)}</h3><span>${owner===local?'Your faction':r.fog?'Spotted forces':'Faction totals'}</span></header>
+                    <header><i></i><h3>${wodBattleOwnerLabel(owner)}</h3><span>${owner===local?'Your faction':wodAreAllies(owner,local)?'Your teammate':r.fog?'Spotted forces':'Faction totals'}</span></header>
                     <div class="battle-land"><strong data-land-tiles="${owner}">${num(r.land)}</strong><span>land tiles <b>${r.share.toFixed(1)}%</b></span></div>
                     <div class="battle-share" role="img" aria-label="${r.share.toFixed(1)} percent of land"><i style="width:${r.share}%"></i></div>
-                    <div class="battle-faction-groups">${holdings+army+specialists+economy+combat+attrition+final}</div>
-                    ${r.fog?'<p class="battle-note">Only spotted forces are shown. Enemy reserves, production and losses remain hidden; land totals are public.</p>':''}
+                    <div class="battle-faction-groups">${holdings+buildings+army+convoyGroup+economy+specialists+combat+attrition+final}</div>
+                    ${r.fog?'<p class="battle-note">Only what you have spotted is shown. Enemy reserves, production and losses stay hidden. Land totals are public.</p>':''}
                 </article>`;
             }).join('')}</div>`;
 }
+const WOD_UNIT_TYPE_KEYS=['light','motorized','mountaineer','marine','heavy','ship','transport','supply'];
+const WOD_STATS_GROUPS_NONE='No groups yet. Select units and press Shift and a number to save them as a group.';
+const WOD_STATS_ORDERS_NONE='No orders right now.';
+/** Where an order is: its town's name, or the dock's town. */
+function wodStatsOrderPlace(job) {
+    if(job.cq==null)return job.mode&&wodIsSiteMode(job.mode)?wodSiteDef(Object.keys(WOD_SITE_DEFS).find(k=>WOD_SITE_DEFS[k].mode===job.mode)).deposit:'';
+    const town=gameData.cities.find(c=>c.q===job.cq&&c.r===job.cr);if(town)return town.name||'';
+    const dock=(gameData.docks||[]).find(d=>d.q===job.cq&&d.r===job.cr);if(!dock)return '';
+    const near=gameData.cities.filter(c=>c.owner===dock.owner).sort((a,b)=>wodCellDist(a,dock)-wodCellDist(b,dock))[0];
+    return near?wodProductionLabel('dock')+' · '+near.name:wodProductionLabel('dock');
+}
+function wodStatsPlaceName(place) {
+    if(!place)return '';
+    if(!place.isDock)return place.name||'';
+    const near=gameData.cities.filter(c=>c.owner===place.owner).sort((a,b)=>wodCellDist(a,place)-wodCellDist(b,place))[0];
+    return near?wodProductionLabel('dock')+' · '+near.name:wodProductionLabel('dock');
+}
+/** Everything one side has ordered: what is being made now, what waits in a town's line and what a town keeps training. */
+function wodStatsOrderTiles(owner) {
+    const stat=wodStatTiles,out=[];
+    for(const j of (gameData.constructionJobs||[]).filter(j=>j.owner===owner))
+        out.push(stat(wodProductionLabel(j.mode),j.unpaid?'Waits for money':Math.max(0,Math.ceil(j.remaining))+'s',j.rosterId?'Reserve reinforcement':wodStatsOrderPlace(j)));
+    for(const o of (gameData.trainQueue||[]).filter(o=>o.owner===owner))out.push(stat(wodProductionLabel(o.mode),'Waiting',wodStatsPlaceName(wodRepeatPlace(o.key))));
+    for(const r of (gameData.repeatTrain||[]).filter(r=>r.owner===owner))out.push(stat(wodProductionLabel(r.mode),'Keep training',wodStatsPlaceName(wodRepeatPlace(r.key))));
+    return out.join('')||'<p class="battle-note">'+WOD_STATS_ORDERS_NONE+'</p>';
+}
 function wodRefreshBattleStats() {
     const root=UI.statsMenu;if(!root||root.classList.contains('hidden'))return;
-    const r=wodFactionBattleStats(wodLocalPlayerOwner()),m=r.metrics,stat=wodStatTiles,num=wodStatNumber,tm=wodTradeLastMinute(r.owner);
+    const r=wodFactionBattleStats(wodLocalPlayerOwner()),m=r.metrics,stat=wodStatTiles,num=wodStatNumber,money=wodStatMoney,tm=wodTradeLastMinute(r.owner),f=wodActivePeriodFlavor();
+    const bricks=Math.floor(wodPlayerLumber(r.owner)),brickRate=wodFormatLumberRate(wodOwnerCommandLumber(r.owner)),docks=wodOwnerDocks(r.owner).length;
+    const sites=gameData.resourceSites||[],idle=sites.filter(s=>wodSiteTileOwner(s)===r.owner&&!(s.built===r.owner&&wodSiteActive(s))).length;
+    const hospitals=(gameData.hospitals||[]).filter(h=>h.owner===r.owner).length,links=(gameData.tradeLinks||[]).filter(l=>l.owner===r.owner).length;
     document.getElementById('wodStatsIdentity').innerHTML=`<strong style="--side:${wodFactionColor(r.owner)||'#94a3b8'}"><i></i>${wodBattleOwnerLabel(r.owner)} · Your faction</strong><span>${wodPeriodLabel(wodGetMatchPeriod())} · ${formatGameDurationForSummary(wodBattleLedger().seconds)}</span>`;
-    document.getElementById('wodStatsOverview').innerHTML=stat('Land controlled',num(r.land),r.share.toFixed(1)+'% of all land')+stat('Field units',r.units.length,num(r.manpower)+' personnel')+stat('Towns',r.cities.length,r.forts.length+' forts')+stat('Net income',formatDollarRate(r.net),formatGameDurationForSummary(wodBattleLedger().seconds)+' battle time');
-    for(const [id,value] of Object.entries({'ui-money':wodStatMoney(r.money),'ui-income':formatDollarRate(r.income),'ui-land-income':formatDollarRate(getOwnerLandIncome(r.owner)),'ui-expenses':formatDollarRate(-r.upkeep),'ui-manpower':num(r.pool),'ui-manpower-income':formatManpowerRate(r.mpGrowth),'ui-troops':num(r.manpower),'ui-motorized-equipment-label':wodMotorizedEquipment().label+' in service','ui-motorized-equipment':num(r.motorizedEquipment),'ui-motorized-personnel-label':wodSpecialistLabel('motorized')+' personnel','ui-motorized-personnel':num(r.motorizedPersonnel),'ui-mountaineer-personnel-label':wodSpecialistLabel('mountaineer')+' personnel','ui-mountaineer-personnel':num(r.mountaineerPersonnel),'ui-tanks':num(r.tanks),'ui-warships-label':wodProductionLabel('ship'),'ui-supply-ships-label':wodProductionLabel('supply'),'ui-ships':r.byType.ship,'ui-transports':r.byType.transport,'ui-supply-ships':r.byType.supply,
-        'ui-casualties':num(r.casualties),'ui-tank-casualties':num(r.tankLosses),'ui-ship-casualties':num(r.shipLosses),'ui-enemy-casualties':num(r.kills),'ui-tank-kills':num(r.tankKills),'ui-ship-kills':num(r.shipKills)})) {
-        const el=document.getElementById(id);if(el)el.textContent=value;
-    }
-    const jobs=r.jobs.filter(j=>['light','motorized','mountaineer','marine','heavy','ship','transport','supply'].includes(j.mode));
+    document.getElementById('wodStatsOverview').innerHTML=stat('Land controlled',num(r.land),r.share.toFixed(1)+'% of all land')+stat('Field units',r.units.length,num(r.manpower)+' personnel')+stat('Towns',r.cities.length,docks+' docks · '+r.forts.length+' forts')+stat('Net income',formatDollarRate(r.net),num(bricks)+' bricks · '+brickRate);
+    const jobs=r.jobs.filter(j=>WOD_UNIT_TYPE_KEYS.includes(j.mode)),road=gameData.entities.filter(e=>e.type==='convoy'&&e.hp>0&&e.owner===r.owner);
     document.getElementById('wodStatsEconomyDetail').innerHTML=
-        wodStatSection('Revenue & reserves',stat('Net cash flow',formatDollarRate(r.net))+stat('Town income',formatDollarRate(r.cities.reduce((n,c)=>n+getCityIncome(c),0)))+stat('Manpower growth',formatManpowerRate(r.mpGrowth))+stat('Bricks in stock',num(Math.floor(wodPlayerLumber(r.owner))))+stat('Brick income',wodFormatLumberRate(wodOwnerCommandLumber(r.owner)))+stat('Money by convoy in the last minute','$'+num(tm.money))+stat('Manpower by convoy in the last minute',num(tm.manpower))+stat('Bricks by convoy in the last minute',num(tm.lumber))+stat('Bricks spent',num(m.lumberSpent||0))+stat('Gross revenue earned',wodStatMoney(Math.max(0,gameData._sessionIncomeAcc?.byOwner?.[r.owner]||0)))+stat('Money spent',wodStatMoney(m.moneySpent))+stat('Recruitment manpower',num(m.manpowerCommitted))+stat('Replacement loss value',wodStatMoney(getOwnerCasualtyReplacementCost(r.owner))))+
-        wodStatSection('Infrastructure & production',stat('Factories',r.cities.filter(c=>c.hasFactory).length)+stat('Admiralties',r.cities.filter(c=>c.hasHarbor).length)+stat('Docks',wodOwnerDocks(r.owner).length)+stat('Granaries',r.cities.filter(c=>c.hasFarm).length)+stat('Mines',wodOwnerSiteCount(r.owner,'mine'))+stat('Brickworks',wodOwnerSiteCount(r.owner,'lumbercamp'))+stat('Salt works',wodOwnerSiteCount(r.owner,'farmstead'))+stat('Forts',r.forts.length)+stat('Bridges',(gameData.bridges||[]).filter(b=>b.owner===r.owner).length)+stat('Units mobilizing',jobs.length)+stat('Structures building',r.jobs.length-jobs.length)+stat('Towns under siege',r.cities.filter(isCitySiegeBlockedForProduction).length))+
-        wodStatSection('Construction completed',['factoriesBuilt','harborsBuilt','farmsBuilt','fortsBuilt','hospitalsBuilt','bridgesBuilt','minesBuilt','lumberCampsBuilt','farmsteadsBuilt'].map(k=>stat(({factoriesBuilt:'Factories',harborsBuilt:'Docks',farmsBuilt:'Granaries',fortsBuilt:'Forts',hospitalsBuilt:'Hospitals',bridgesBuilt:'Bridges',minesBuilt:'Mines',lumberCampsBuilt:'Brickworks',farmsteadsBuilt:'Salt works'})[k],num(m[k]||0))).join(''))+
-        wodStatSection('Convoys',stat('Money delivered','$'+num(m.convoyMoney||0))+stat('Bricks delivered',num(m.convoyLumber||0))+stat('Manpower delivered',num(m.convoyManpower||0))+stat('On the road',gameData.entities.filter(e=>e.type==='convoy'&&e.hp>0&&e.owner===r.owner).length))+
-        wodStatSection('Orders in progress',r.jobs.length?r.jobs.map(j=>stat(wodProductionLabel(j.mode),Math.ceil(j.remaining)+'s',j.rosterId?'Reserve reinforcement':'In production')).join(''):'<p class="battle-note">No production orders queued.</p>');
-    const built=['light','motorized','mountaineer','marine','heavy','ship','transport','supply'].map(t=>stat(wodProductionLabel(t),num(m['unitsBuilt'+({light:'Light',motorized:'Motorized',mountaineer:'Mountaineer',marine:'Marine',heavy:'Heavy',ship:'Ship',transport:'Transport',supply:'Supply'})[t]]))).join('');
+        wodStatSection('Money',stat('Treasury',money(r.money))+stat('Total income',formatDollarRate(r.income))+stat('Town income',formatDollarRate(r.cities.reduce((n,c)=>n+getCityIncome(c),0)))+stat('Land income',formatDollarRate(getOwnerLandIncome(r.owner)))+stat('Army upkeep',formatDollarRate(-r.upkeep))+stat('Net cash flow',formatDollarRate(r.net))+stat('Money by convoy in the last minute','$'+num(tm.money))+stat('Gross revenue earned',money(Math.max(0,gameData._sessionIncomeAcc?.byOwner?.[r.owner]||0)))+stat('Money spent',money(m.moneySpent))+stat('Replacement loss value',money(getOwnerCasualtyReplacementCost(r.owner))))+
+        wodStatSection('Manpower',stat('Manpower reserve',num(r.pool))+stat('Manpower growth',formatManpowerRate(r.mpGrowth))+stat('Manpower by convoy in the last minute',num(tm.manpower))+stat('Recruitment manpower',num(m.manpowerCommitted)))+
+        wodStatSection('Bricks',stat('Bricks in stock',num(bricks))+stat('Brick income',brickRate)+stat('Bricks by convoy in the last minute',num(tm.lumber))+stat('Bricks spent',num(m.lumberSpent||0)))+
+        wodStatSection('Infrastructure',stat('Factories',r.cities.filter(c=>c.hasFactory).length)+stat('Granaries',r.cities.filter(c=>c.hasFarm).length)+stat('Admiralties',r.cities.filter(c=>c.hasHarbor).length)+stat('Docks',docks)+stat('Hospitals',hospitals)+stat('Forts',r.forts.length)+stat('Bridges',(gameData.bridges||[]).filter(b=>b.owner===r.owner).length)+stat('Mines',wodOwnerSiteCount(r.owner,'mine'))+stat('Brickworks',wodOwnerSiteCount(r.owner,'lumbercamp'))+stat('Salt works',wodOwnerSiteCount(r.owner,'farmstead'))+stat('Deposits not worked yet',idle)+stat('Towns under siege',r.cities.filter(isCitySiegeBlockedForProduction).length))+
+        wodStatSection('Orders',stat('Units training',jobs.length)+stat('Structures building',r.jobs.filter(j=>!j.unpaid).length-jobs.length)+stat('Buildings waiting for money',r.jobs.filter(j=>j.unpaid).length)+stat('Waiting in town lines',(gameData.trainQueue||[]).filter(o=>o.owner===r.owner).length)+stat('Towns that keep training',(gameData.repeatTrain||[]).filter(o=>o.owner===r.owner).length)+wodStatsOrderTiles(r.owner))+
+        wodStatSection('Construction completed',[['factoriesBuilt','Factories'],['farmsBuilt','Granaries'],['admiraltiesBuilt','Admiralties'],['harborsBuilt','Docks'],['fortsBuilt','Forts'],['hospitalsBuilt','Hospitals'],['bridgesBuilt','Bridges'],['minesBuilt','Mines'],['lumberCampsBuilt','Brickworks'],['farmsteadsBuilt','Salt works']].map(([k,label])=>stat(label,num(m[k]||0))).join(''))+
+        wodStatSection('Convoys and trade',stat('Trade links',links)+stat('Convoys delivered',num(m.convoysDelivered||0))+stat('Money delivered','$'+num(m.convoyMoney||0))+stat('Bricks delivered',num(m.convoyLumber||0))+stat('Manpower delivered',num(m.convoyManpower||0))+stat('On the road',road.length,num(road.filter(u=>wodConvoyCargo(u)==='money').length)+' money · '+num(road.filter(u=>wodConvoyCargo(u)==='lumber').length)+' bricks · '+num(road.filter(u=>wodConvoyCargo(u)==='manpower').length)+' manpower')+stat('Enemy convoys captured',num(m.convoysCaptured||0))+stat('Convoys lost to the enemy',num(m.convoysLost||0)));
+    const built=WOD_UNIT_TYPE_KEYS.map(t=>stat(wodProductionLabel(t),num(m['unitsBuilt'+t[0].toUpperCase()+t.slice(1)]))).join('');
+    const field=r.units.filter(u=>!(u.hp<=0));
+    const ranks=WOD_UNIT_RANKS.map((rank,i)=>stat(rank.name,field.filter(u=>wodUnitRankLevel(u)===i).length,rank.bonus||'No bonus')).join('');
+    const alive=new Map(gameData.entities.filter(u=>u.hp>0&&u.owner===r.owner).map(u=>[u.uid,u]));
+    const groups=Object.keys(gameData.controlGroups||{}).sort((a,b)=>a-b).map(k=>[k,(gameData.controlGroups[k]||[]).map(id=>alive.get(id)).filter(Boolean)]).filter(([,us])=>us.length);
     document.getElementById('wodStatsForcesDetail').innerHTML=
-        wodStatSection('Army composition',['light','motorized','mountaineer','marine','heavy','ship','transport','supply'].map(t=>stat(wodProductionLabel(t),r.byType[t])).join('')+stat('Convoys',gameData.entities.filter(u=>u.owner===r.owner&&u.type==='convoy'&&u.hp>0).length))+
-        wodStatSection('Equipment & specialist personnel',stat(wodMotorizedEquipment().label+' in service',num(r.motorizedEquipment))+stat(wodSpecialistLabel('motorized')+' personnel',num(r.motorizedPersonnel))+stat(wodSpecialistLabel('mountaineer')+' personnel',num(r.mountaineerPersonnel)))+
+        wodStatSection('Personnel and equipment',stat('Manpower reserve',num(r.pool))+stat('Manpower income',formatManpowerRate(r.mpGrowth))+stat('Field personnel',num(r.manpower))+stat((f.heavyCount||'Tanks')+' in service',num(r.tanks))+stat(wodMotorizedEquipment().label+' in service',num(r.motorizedEquipment))+stat('Personnel in '+wodSpecialistLabel('motorized'),num(r.motorizedPersonnel))+stat('Personnel in '+wodSpecialistLabel('mountaineer'),num(r.mountaineerPersonnel)))+
+        wodStatSection('Army composition',WOD_UNIT_TYPE_KEYS.map(t=>stat(wodProductionLabel(t),r.byType[t])).join('')+stat('Convoys',gameData.entities.filter(u=>u.owner===r.owner&&u.type==='convoy'&&u.hp>0).length))+
+        wodStatSection('Ranks',ranks,'Units gain experience in battle. Each rank past Regular adds damage.')+
+        wodStatSection('Unit groups',groups.length?groups.map(([k,us])=>stat('Group '+k,us.length,wodCityOrderListText(us.map(u=>u.type)))).join(''):'<p class="battle-note">'+WOD_STATS_GROUPS_NONE+'</p>')+
         wodStatSection('Readiness & supply',stat('Average strength',r.readiness.toFixed(1)+'%')+stat('In combat',r.fighting)+stat('Marching',r.moving)+stat('Recovering',r.healing)+stat('Out of supply',r.cut)+stat('Embarked troops',r.embarked)+stat('Transport passengers',r.cargo)+stat('Personnel restored',num(m.personnelRestored)))+
         wodStatSection('Units mobilized this battle',built,'Starting armies and units placed in the map editor are not counted.');
     document.getElementById('wodStatsCombatDetail').innerHTML=
-        wodStatSection('Combat record',stat('Units destroyed',num(m.unitsDestroyed))+stat('Units lost',num(m.unitsLost))+stat('Damage dealt',num(m.damageDealt,1))+stat('Combat damage received',num(m.combatDamageTaken,1))+stat('Other damage received',num(m.otherDamageTaken,1))+stat('Enemy armor destroyed',num(r.tankKills))+stat('Enemy vessels sunk',num(r.shipKills))+stat('Towns captured',num(m.citiesCaptured)))+
+        '<div class="report-two-sections">'+wodStatSection('Your losses',stat(f.hudInfantryLost||'Personnel lost',num(r.casualties))+stat(f.hudHeavyLost||'Armor lost',num(r.tankLosses))+stat(f.hudShipsLost||'Vessels lost',num(r.shipLosses))+stat('Units lost',num(m.unitsLost)))+
+        wodStatSection('Enemy casualties',stat(f.hudInfantryKills||'Personnel',num(r.kills))+stat(f.hudHeavyKills||'Armor destroyed',num(r.tankKills))+stat(f.hudShipsKills||'Vessels sunk',num(r.shipKills))+stat('Units destroyed',num(m.unitsDestroyed)))+'</div>'+
+        wodStatSection('Combat record',stat('Damage dealt',num(m.damageDealt,1))+stat('Combat damage received',num(m.combatDamageTaken,1))+stat('Other damage received',num(m.otherDamageTaken,1))+stat('Towns captured',num(m.citiesCaptured))+stat('Enemy convoys captured',num(m.convoysCaptured||0)))+
         wodStatSection('Specialist & equipment losses',stat(wodMotorizedEquipment().label+' lost',num(m['own'+wodMotorizedEquipment().kind+'Losses']))+stat('Enemy '+wodMotorizedEquipment().label.toLowerCase()+' destroyed',num(m['enemy'+wodMotorizedEquipment().kind+'Kills']))+stat(wodSpecialistLabel('motorized')+' personnel lost',num(m.ownMotorizedLosses))+stat(wodSpecialistLabel('motorized')+' personnel killed',num(m.enemyMotorizedKills))+stat(wodSpecialistLabel('mountaineer')+' lost',num(m.ownMountaineerLosses))+stat(wodSpecialistLabel('mountaineer')+' killed',num(m.enemyMountaineerKills)))+
         wodStatSection('Attrition losses',stat(wodMotorizedEquipment().label+' lost',num(m['attrition'+wodMotorizedEquipment().label+'Lost']))+stat(wodSpecialistLabel('mountaineer')+' lost',num(m.attritionMountaineerPersonnelLost))+stat('Personnel lost',num(m.attritionPersonnelLost))+stat('Armor lost',num(m.attritionArmorLost))+stat('Units lost',num(m.attritionUnitsLost))+stat('Vessels lost',num(m.attritionVesselsLost))+stat('Attrition damage',num(m.attritionDamage,1))+stat('Land supply damage',num(m.supplyAttritionDamage,1))+stat('Water attrition damage',num(m.waterAttritionDamage,1))+stat('Unpaid upkeep damage',num(m.unpaidAttritionDamage,1)))+
         wodStatSection('Territory movement',stat('Land tiles gained',num(m.landGained))+stat('Land tiles lost',num(m.landLost))+stat('Current land',num(r.land))+stat('Land share',r.share.toFixed(1)+'%'));
@@ -1543,7 +1601,7 @@ function syncInfoCardPanel() {
             if(mpBd.bonus > 0) cityEffects.push({ label: 'Manpower bonus', stats: formatManpowerRate(mpBd.bonus), detail: 'Extra manpower growth.' });
             const repeat = sel.owner === lo ? wodRepeatAt(sel, lo) : null;
             wodSetInfoEffectsHtml(els, (repeat ? '<div class="info-repeat"><span class="info-repeat-text">Keeps training ' + wodEscapeHtmlLite(wodProductionLabel(repeat.mode)) +
-                '</span><button type="button" class="cities-build-btn" data-repeat-stop>Stop</button></div>' : '') + cityEffects.map(wodFmtInfoEffectMarkup).join(''));
+                '</span><button type="button" class="cities-build-btn" data-repeat-stop>Stop</button></div>' : '') + (sel.owner === lo ? wodTrainQueueHtml(sel, lo) : '') + cityEffects.map(wodFmtInfoEffectMarkup).join(''));
         } else {
             els.emblem.innerText = '';
             els.emblem.dataset.unitType = sel.type || 'light';
@@ -1907,6 +1965,21 @@ function wodBannerDrop() {
     if(B.cur){B.cur.el.remove();B.cur=null;}
     const s=document.getElementById('wodToastStack');if(s&&s.classList.contains('is-match'))s.hidden=true;
 }
+/** Short notes (an order's "Marching", say) give way when you start choosing where to build or train (2026-12-15): the
+ *  pick bar pushes them down, and in the tutorial they ended up over the middle of the map, on the towns you were about
+ *  to click. Reports and warnings stay. */
+function wodBannerDropQuick() {
+    const B=wodBanners;
+    wodBannerSyncClickThrough();
+    B.queue=B.queue.filter(i=>!i.quick||i.tone==='warning');
+    if(B.cur&&B.cur.item.quick&&B.cur.item.tone!=='warning'){wodBannerDrop();B.checkedAt=0;wodBannerTick();}
+}
+/** While you choose where to build or train, a click on a banner goes through to the map under it: the pick bar pushes
+ *  banners down, and over the tutorial's card that is the middle of the map, where the towns to click are. */
+function wodBannerSyncClickThrough() {
+    const s=document.getElementById('wodToastStack'),on=!!(gameData&&gameData.buildMode)&&gameState==='PLAYING';
+    if(s&&s.classList.contains('is-click-through')!==on)s.classList.toggle('is-click-through',on);
+}
 /** How long the banner on screen stays: long enough to read, at least 3 seconds; at most 4 when others are waiting. */
 function wodBannerNeed(c) {
     const it=c.item,len=it.msg.length+it.title.length;
@@ -1915,6 +1988,7 @@ function wodBannerNeed(c) {
 }
 function wodBannerTick() {
     const B=wodBanners,now=performance.now(),dt=B.last?Math.min(1000,now-B.last):0;B.last=now;
+    wodBannerSyncClickThrough();
     if(!wodBannerInMatch()){if(B.cur||B.queue.length)wodClearBanners();return;}
     const held=wodBannerHeld(),stack=wodToastStack();
     if(B.cur&&!B.cur.el.isConnected)wodBannerDrop(); // (taken off the page by other code)
@@ -2068,6 +2142,15 @@ document.addEventListener('click',ev=>{
     const sel=gameData.selection.length===1?gameData.selection[0]:null;
     if(sel&&sel.id&&!sel.isDock)wodStopRepeatTraining(sel);
     _infoCardUiThrottle.s=null;syncInfoCardPanel();
+});
+// (the cancel button on an order waiting in a town's line, or a dock's: js/production.js, training queue)
+document.addEventListener('click',ev=>{
+    const b=ev.target&&ev.target.closest&&ev.target.closest('[data-queue-cancel]');
+    if(!b)return;
+    const dockCard=b.closest('#wodDockCard'),sel=gameData.selection.length===1?gameData.selection[0]:null;
+    const place=dockCard?wodDockById(dockCard.dataset.dock):sel&&sel.id&&!sel.isDock?sel:null;
+    if(place)wodUnqueueTraining(place,+b.dataset.queueCancel);
+    if(dockCard)wodRefreshDockCard();else{_infoCardUiThrottle.s=null;syncInfoCardPanel();}
 });
 // The skull beside a unit's name on its card disbands it: a first press arms it (red for three seconds), a second press
 // disbands. Only the player's own units, not convoys or a loaded transport.

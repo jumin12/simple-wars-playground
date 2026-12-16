@@ -6621,6 +6621,18 @@ html, body, * {
 .wod-train-pick-switch input:checked + .wod-switch { background: #27ae60; }
 .wod-train-pick-switch input:checked + .wod-switch::after { transform: translateX(13px); background: #fff; }
 .wod-train-pick-switch input:focus-visible + .wod-switch { outline: 2px solid #f1c40f; outline-offset: 2px; }
+.wod-train-pick-hint { color: #b4c5d6; font-size: 11px; }
+@media (hover: none), (pointer: coarse) { .wod-train-pick-hint { display: none; } }
+/* While you choose where to build or train, banners let clicks through to the map (js/ui.js wodBannerSyncClickThrough) */
+#wodToastStack.is-click-through, #wodToastStack.is-click-through * { pointer-events: none !important; }
+/* How many orders a click places (js/production.js wodSyncTrainPickBar): ×1 or ×5 */
+.wod-train-pick-count { display: inline-flex; border: 1px solid #79a7bc; border-radius: 6px; overflow: hidden; }
+.wod-train-pick-count button { min-width: 38px; min-height: 26px; padding: 0 8px; border: 0; background: rgba(9, 24, 33, .55); color: #dcecf5; font: 700 13px/1 "Segoe UI", Arial, sans-serif; cursor: pointer; }
+.wod-train-pick-count button + button { border-left: 1px solid #79a7bc; }
+.wod-train-pick-count button[aria-pressed="true"] { background: #f1c40f; color: #182731; }
+.wod-train-pick-count button:focus-visible { outline: 2px solid #f1c40f; outline-offset: -3px; }
+.wod-train-pick-count.is-off { opacity: .45; }
+@media (pointer: coarse) { .wod-train-pick-count button { min-width: 44px; min-height: 36px; } }
 /* A town's or dock's card: the unit it keeps training, with Stop. */
 .info-repeat {
     display: flex;
@@ -6637,6 +6649,32 @@ html, body, * {
     font-weight: 700;
 }
 .info-repeat .cities-build-btn { flex: 0 0 auto; padding: 3px 12px; }
+/* A town's or dock's card: the orders waiting in its line, each a button that cancels it (js/production.js). */
+.info-queue {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 5px 8px;
+    margin: 0 0 6px;
+    padding: 5px 6px 5px 10px;
+    border-radius: 6px;
+    border: 1px solid rgba(241, 196, 15, 0.35);
+    background: rgba(16, 30, 43, 0.55);
+    color: #f6e7a8;
+    font-size: 12px;
+}
+.info-queue-head { font-weight: 700; }
+.info-queue-list { display: flex; flex-wrap: wrap; gap: 4px; }
+.info-queue-chip {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 2px 6px 2px 8px; border-radius: 10px;
+    border: 1px solid #607080; background: #263c50; color: #fff;
+    font: inherit; font-size: 11px; cursor: pointer;
+}
+.info-queue-chip:hover, .info-queue-chip:focus-visible { border-color: #e74c3c; background: #4a2a2a; }
+.info-queue-x { color: #e8a39a; font-weight: 700; }
+.info-queue-wait { flex: 0 0 100%; color: #d9c58a; font-size: 11px; font-style: italic; }
+.wod-dock-card .info-queue { margin: 6px 0; }
 /* In a match (js/ui.js wodBannerShow) one banner at a time, placed by the script where it covers no part of the
    interface, and every banner can be clicked. */
 .wod-toast-stack.is-match { position: fixed; transform: none; }
@@ -11961,6 +11999,27 @@ body.wod-esc-open #wodDeployBanner {
 .mp-seg-btn:disabled { opacity: .28; cursor: not-allowed; }
 .mp-seg-btn:focus-visible { outline: 2px solid #d4af37; outline-offset: 1px; }
 .mp-seg-note { margin: 0; font-size: 12px; color: rgba(236, 240, 241, .62); line-height: 1.4; }
+/* Team games (js/multiplayer.js wodMpRenderTeamModeControl): the Game mode switch, and each seat's team */
+.mp-gl-seats-bar { display: flex; align-items: center; justify-content: space-between; gap: 6px 10px; flex-wrap: wrap; }
+.mp-gl-seats-bar .mp-gl-seats-head { margin: 0; }
+.mp-team-mode { display: flex; margin-left: auto; }
+.mp-team-mode[hidden] { display: none; }
+.mp-team-mode .mp-seg { padding: 2px; gap: 2px; }
+.mp-team-mode .mp-seg-btn { height: 24px; min-width: 0; padding: 0 9px; font-size: 12px; white-space: nowrap; }
+.mp-team-mode.mp-seat-counters--readonly .mp-seg-btn:disabled:not(.on) { opacity: .45; }
+.mp-team-mode.mp-seat-counters--readonly .mp-seg-btn.on:disabled { opacity: 1; cursor: default; }
+.mp-gl-team {
+    height: 30px; padding: 0 10px; border-radius: 8px; cursor: pointer; white-space: nowrap;
+    font-size: 12px; font-weight: 800; letter-spacing: .02em;
+    border: 1px solid var(--team-edge); background: var(--team-bg); color: var(--team-fg);
+}
+.mp-gl-team--1 { --team-edge: rgba(76, 178, 230, .6); --team-bg: rgba(76, 178, 230, .16); --team-fg: #9ad6f5; }
+.mp-gl-team--2 { --team-edge: rgba(239, 157, 57, .6); --team-bg: rgba(239, 157, 57, .16); --team-fg: #f5c58a; }
+.mp-gl-team:hover:not(:disabled) { filter: brightness(1.25); }
+.mp-gl-team:disabled { cursor: default; }
+.mp-gl-team-num { display: none; }
+.mp-gl-team:focus-visible { outline: 2px solid #d4af37; outline-offset: 1px; }
+@media (pointer: coarse) { .mp-gl-team { height: 40px; padding: 0 14px; } }
 .mp-host-label-note { font-weight: 400; opacity: .7; text-transform: none; letter-spacing: 0; }
 .mp-gl-layout-row .mp-gl-regen { align-self: flex-start; }
 @media (max-width: 520px) {
@@ -12894,6 +12953,25 @@ html.wod-rtl body time[datetime] { direction: rtl; unicode-bidi: isolate; }
 #inGameUI .wod-prod-grid .build-btn.is-short .production-cost {
     color: #ff8f80;
 }
+/* A card with orders of its kind being made or waiting (js/production.js wodSyncProductionCardCounts): their number in
+   a yellow badge on its corner, a bar along its foot for the one closest to done, and a yellow rim. */
+#inGameUI .wod-prod-grid .unit-recruit-tile > .build-btn.build-btn.is-making { border-color: rgba(241, 196, 15, .8); border-left-color: var(--prod-edge); }
+#inGameUI .wod-prod-grid .build-btn > .production-count {
+    position: absolute; top: -7px; left: -7px; z-index: 2; min-width: 20px; height: 20px; padding: 0 5px; box-sizing: border-box;
+    border: 2px solid #142636; border-radius: 10px; background: #f1c40f; color: #182731;
+    font: 800 11px/16px "Segoe UI", Arial, sans-serif; text-align: center; cursor: help;
+}
+#inGameUI .wod-prod-grid .build-btn > .production-progress {
+    position: absolute; left: 3px; right: 3px; bottom: 2px; height: 3px; border-radius: 2px; overflow: hidden;
+    background: rgba(255, 255, 255, .12); pointer-events: none;
+}
+#inGameUI .wod-prod-grid .build-btn > .production-progress > i {
+    display: block; height: 100%; background: #f1c40f; transform-origin: left center; transform: scaleX(0); transition: transform .25s linear;
+}
+#inGameUI .wod-prod-grid .build-btn > .production-progress.is-waiting { background: rgba(217, 164, 65, .35); }
+@media (prefers-reduced-motion: reduce) { #inGameUI .wod-prod-grid .build-btn > .production-progress > i { transition: none; } }
+/* On phones the cards scroll in a box that cuts off what pokes past its edge: room for the badge on the top row */
+#inGameUI #buildUnitsBarMobile, #inGameUI #buildStructuresBarMobile { padding: 7px 7px 0; }
 #inGameUI .wod-prod-grid .build-btn .production-meta {
     font: 400 11px/1.25 "Segoe UI", Arial, sans-serif;
     color: #a9bfcc;
@@ -13509,6 +13587,12 @@ body:has(#savesPanel.wod-saves-ingame:not(.hidden)) #escMenu { visibility: hidde
         #mpGameLobbyScreen .wod-clan-badge--seat .wod-clan-badge-name { white-space: normal; overflow-wrap: anywhere; }
         #mpGameLobbyScreen .mp-gl-seat-dd .wod-dd-btn { min-width: 0; }
         #mpGameLobbyScreen .mp-gl-seat-actions { gap: 5px; }
+        /* (a team game: the team button shows only its number, in its team's color; the seat count beside the heading
+           makes way for the Game mode switch, and the Match settings tab still shows it) */
+        #mpGameLobbyScreen .mp-gl-team { padding: 0 10px; }
+        #mpGameLobbyScreen .mp-gl-team-full { display: none; }
+        #mpGameLobbyScreen .mp-gl-team-num { display: inline; }
+        #mpGameLobbyScreen .mp-gl-seats-bar:has(.mp-team-mode:not([hidden])) .mp-gl-seat-cap { display: none; }
     }
 }
 /* ---- Screen sizes (v17.8): Missions with nothing to list. The message box shrinks and scrolls, so Back and Saved games stay on screen on a short window ---- */
@@ -13535,3 +13619,77 @@ body:has(#savesPanel.wod-saves-ingame:not(.hidden)) #escMenu { visibility: hidde
 @media (max-width: 760px) and (max-height: 520px) and (orientation: landscape) {
     #inGameUI .wod-m-objective-rule { -webkit-line-clamp: 2; line-height: 1.2; }
 }
+/* ---- v18.1: the resource key on map previews, Teams in skirmish setup, the starting money steps ---- */
+/* (the marks are drawn by wodDrawPreviewSites, js/resources.js: a diamond for ore, a square for clay, a circle for salt) */
+.wod-preview-key {
+    position: absolute; left: 8px; bottom: 8px; z-index: 1; display: flex; flex-wrap: wrap; gap: 4px 10px;
+    padding: 3px 8px; border-radius: 7px; background: rgba(8, 14, 20, .74); pointer-events: none;
+    font-size: 11.5px; font-weight: 600; line-height: 1.5; color: rgba(236, 240, 241, .92);
+}
+.wod-preview-key[hidden] { display: none; }
+.wod-preview-key-item { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.wod-site-mark { display: inline-block; flex: 0 0 auto; width: 9px; height: 9px; box-sizing: border-box; border: 1.5px solid rgba(12, 12, 12, .85); }
+.wod-site-mark--ore { width: 8px; height: 8px; background: #f2c94c; transform: rotate(45deg); }
+.wod-site-mark--wood { background: #e0805a; }
+.wod-site-mark--grain { background: #8fd18b; border-radius: 50%; }
+#setupPanel #setupTeamModeRow[hidden] { display: none; }
+#setupPanel #setupTeamMode { justify-self: stretch; display: flex; }
+#setupPanel #setupTeamMode .mp-seg-btn { flex: 1 1 0; min-width: 0; height: 28px; white-space: nowrap; }
+#setupPanel .wod-setup-hint[hidden] { display: none; }
+#setupPanel .wod-roster-line--mate { background: rgba(76, 178, 230, .08); }
+#setupPanel .wod-roster-team { flex: 0 0 auto; min-width: 26px; height: 24px; padding: 0 7px; font-size: 12px; }
+@media (pointer: coarse) { #setupPanel .wod-roster-team { height: 36px; } }
+.wod-money-pick { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.wod-money-track { position: relative; flex: 1 1 auto; min-width: 90px; display: flex; flex-direction: column; }
+/* Drawn by hand so the thumb is exactly 16px wide on every platform: its centre then travels from 8px to the
+   width minus 8px, and the notches below (2px wide, padding 7px, spread evenly) sit right under each stop.
+   --wod-step (0 to 1, set by wodShowStartStep) fills the track up to the thumb. */
+.wod-money-track input[type="range"] { --wod-step: .5; -webkit-appearance: none; appearance: none; box-sizing: border-box; flex: 0 0 auto; width: 100%; max-width: none; height: 18px; margin: 0; padding: 0; border: 0; border-radius: 0; box-shadow: none; background: transparent; cursor: pointer; }
+.wod-money-track input[type="range"]::-webkit-slider-runnable-track { height: 6px; border-radius: 3px; background: linear-gradient(to right, #d4af37 0, #d4af37 calc(8px + (100% - 16px) * var(--wod-step)), rgba(236, 240, 241, .22) calc(8px + (100% - 16px) * var(--wod-step))); }
+.wod-money-track input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; box-sizing: border-box; width: 16px; height: 16px; margin-top: -5px; border-radius: 50%; background: #f1d36b; border: 2px solid #b8921f; box-shadow: 0 1px 3px rgba(0, 0, 0, .55); }
+.wod-money-track input[type="range"]::-moz-range-track { height: 6px; border-radius: 3px; background: rgba(236, 240, 241, .22); }
+.wod-money-track input[type="range"]::-moz-range-progress { height: 6px; border-radius: 3px; background: #d4af37; }
+.wod-money-track input[type="range"]::-moz-range-thumb { box-sizing: border-box; width: 16px; height: 16px; border-radius: 50%; background: #f1d36b; border: 2px solid #b8921f; box-shadow: 0 1px 3px rgba(0, 0, 0, .55); }
+.wod-money-track input[type="range"]:hover::-webkit-slider-thumb { background: #ffe58a; }
+.wod-money-track input[type="range"]:disabled { cursor: default; opacity: .5; }
+.wod-money-track input[type="range"]:focus-visible { outline: 2px solid var(--wod-gold-bright, #f1c40f); outline-offset: 2px; }
+/* five pegs under the track, one at each step (the native thumb is 16px wide, so the end pegs sit 7px in) */
+.wod-money-pegs { display: flex; justify-content: space-between; padding: 0 7px; margin-top: 1px; }
+.wod-money-pegs i { width: 2px; height: 6px; border-radius: 1px; background: rgba(236, 240, 241, .5); }
+.wod-money-pick output { flex: 0 0 auto; min-width: 4.7em; text-align: right; font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--wod-gold-bright, #f1c40f); }
+/* (the three sliders in Match rules are one width, flush right, so they line up whatever the label's length) */
+#mpHostRulesDlg .wod-money-pick { flex: 0 1 216px; margin-left: auto; }
+#mpHostRulesDlg #mpCfgStartDetail { margin: -6px 0 12px; font-size: 13px; line-height: 1.45; color: var(--wod-text-muted, rgba(236, 240, 241, .7)); }
+
+/* ---------- Cities tab (2026-12-15): summary strip, town tags, orders, two-line build buttons ---------- */
+#citiesMenu .cities-summary { display: flex; flex-wrap: wrap; gap: 6px; margin: 2px 0 10px; }
+#citiesMenu .cities-sum { display: inline-flex; align-items: baseline; gap: 6px; padding: 5px 9px; border-radius: 8px; background: rgba(0, 0, 0, .26); border: 1px solid rgba(255, 255, 255, .08); font-size: .74rem; color: #aebdc9; }
+#citiesMenu .cities-sum strong { color: #f4dc9e; font-size: .84rem; font-variant-numeric: tabular-nums; }
+#citiesMenu .cities-cell-name { min-width: 0; }
+#citiesMenu .cities-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+#citiesMenu .cities-tag { padding: 1px 6px; border-radius: 999px; font-size: .62rem; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; cursor: help; }
+#citiesMenu .cities-tag--siege { background: rgba(231, 76, 60, .22); color: #ff8f80; border: 1px solid rgba(231, 76, 60, .6); }
+#citiesMenu .cities-tag--port { background: rgba(52, 152, 219, .18); color: #8cc8f0; border: 1px solid rgba(52, 152, 219, .5); }
+#citiesMenu .cities-bldg.is-site { background: linear-gradient(180deg, #e9c46a, #c99a2e); border-color: rgba(212, 175, 55, .85); color: #2a2110; }
+#citiesMenu .cities-orders { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; min-width: 120px; }
+#citiesMenu .cities-order { font-size: .74rem; color: #c9d4dc; line-height: 1.3; }
+#citiesMenu .cities-order--now { color: #f1c40f; font-weight: 700; font-variant-numeric: tabular-nums; }
+#citiesMenu .cities-order--keep { color: #7dcea0; }
+#citiesMenu .cities-order--none { color: #7f8c8d; }
+#citiesMenu .cities-build-btn { display: inline-flex; flex-direction: column; align-items: flex-start; gap: 1px; text-align: left; }
+#citiesMenu .cities-build-cost { font-size: .66rem; font-weight: 600; color: #aebdc9; font-variant-numeric: tabular-nums; }
+#citiesMenu .cities-complete { color: #7f8c8d; font-size: .76rem; font-weight: 700; }
+#citiesMenu .cities-card .cities-orders { margin-bottom: 8px; }
+#citiesMenu .cities-chart tbody.cities-town tr { background: rgba(0, 0, 0, .18); }
+#citiesMenu .cities-chart tbody.cities-town:nth-of-type(even) tr { background: rgba(255, 255, 255, .03); }
+#citiesMenu .cities-chart tbody.cities-town:hover tr { background: rgba(241, 196, 15, .08); }
+#citiesMenu .cities-chart tbody.cities-town--selected tr, #citiesMenu .cities-chart tbody.cities-town--selected:hover tr { background: rgba(46, 204, 113, .14); outline: none; }
+#citiesMenu .cities-chart tr.cities-row td { border-bottom: 0; padding-bottom: 4px; }
+#citiesMenu .cities-chart tr.cities-train-row td { padding-top: 2px; }
+#citiesMenu .cities-train { display: flex; align-items: center; gap: 10px; }
+#citiesMenu .cities-train-label { flex: 0 0 auto; min-width: 44px; color: rgba(241, 196, 15, .92); font-size: .62rem; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; }
+#citiesMenu .cities-train-btns { display: flex; flex-wrap: wrap; gap: 5px; min-width: 0; }
+#citiesMenu .cities-train-btn { padding: 4px 8px; }
+#citiesMenu .cities-build-btn.is-wait .cities-build-cost { color: #f0c36a; }
+#citiesMenu .cities-card .cities-train { align-items: flex-start; margin-bottom: 8px; }
+#citiesMenu .cities-card .cities-train-label { padding-top: 6px; }

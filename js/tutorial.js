@@ -189,15 +189,29 @@ function wodTutorialSteps() {
                   : 'Open <b>Units</b> at the bottom of the screen and press <b>Infantry</b>.'),
           enter: t => { t.light0 = wodTutorialOwnArmy().filter(u => u.type === 'light').length; },
           done: t => wodTutorialPlayerJob('light') || wodTutorialOwnArmy().filter(u => u.type === 'light').length > t.light0 },
+        // (the training queue, 2026-12-15: an order for a busy town waits in its line; Shift keeps the pick open, so the
+        // same town clicked twice lines up the second order even after the first one is done; Shift held on the Infantry
+        // card orders 5 at the next town clicked, as many as the player can afford)
+        { id: 'queue', title: 'Line up more troops',
+          worldTarget: () => gameData.buildMode === 'light' ? wodTutorialBusyTown() || wodTutorialNearestOwnTown() : null, radius: 2.4,
+          target: () => wodTutorialProductionTarget('units', "button[onclick=\"buyUnit('light')\"]"),
+          // (each bold part a whole sentence: the page is translated one text piece at a time)
+          text: () => wodTutorialTouch()
+              ? '<b>A town trains one unit at a time, and more orders can wait their turn.</b> Tap Infantry, then tap a town that is training. The order joins its line. The strip over the town shows what it is making and what waits next. To order 5 at once, tap ×5 on the bar at the top before you tap the town.'
+              : '<b>A town trains one unit at a time, and more orders can wait their turn.</b> Press Infantry, hold Shift and click a town that is training, or the same town twice. The strip over the town shows what it is making and what waits next, and the number on the card counts your orders. To order 5 at once, press ×5 on the bar at the top, or hold Shift as you press Infantry.',
+          enter: t => { t.queued0 = wodTrainQueued; },
+          done: t => wodTrainQueued > t.queued0 },
         { id: 'factory', title: 'Build a factory',
           worldTarget: () => gameData.buildMode === 'factory' ? wodTutorialNearestOwnTown() : null, radius: 2.4,
           target: () => wodTutorialProductionTarget('structures', 'button[onclick="beginFactoryBuild()"]'),
           text: () => gameData.buildMode === 'factory'
               ? (wodTutorialTouch()
-                  ? 'Now <b>tap one of your towns</b> to build the factory there. A town works on one order at a time, so pick one that is not training troops. A factory takes 60 seconds.'
-                  : 'Now <b>click one of your towns</b> to build the factory there. A town works on one order at a time, so pick one that is not training troops. A factory takes 60 seconds.')
+                  ? 'Now <b>tap one of your towns</b> to build the factory there. If the town is training troops, the factory waits its turn in the town\'s line. A factory takes 60 seconds.'
+                  : 'Now <b>click one of your towns</b> to build the factory there. If the town is training troops, the factory waits its turn in the town\'s line. A factory takes 60 seconds.')
               : 'A factory adds money every second and lets its town train armor and motorized infantry. Open <b>Buildings</b> and press <b>Factory</b>.',
-          done: () => wodTutorialPlayerJob('factory') || gameData.cities.some(c => c.owner === WOD_TUTORIAL_PLAYER && c.hasFactory) },
+          // (a factory waiting in a town's line counts: js/production.js, training queue)
+          done: () => wodTutorialPlayerJob('factory') || gameData.cities.some(c => c.owner === WOD_TUTORIAL_PLAYER && c.hasFactory) ||
+              (gameData.trainQueue || []).some(o => o.owner === WOD_TUTORIAL_PLAYER && o.mode === 'factory') },
         { id: 'mine', title: 'Build a mine',
           worldTarget: () => gameData.buildMode === 'mine' ? wodTutorialSite('ore') : null, radius: 1.3,
           target: () => wodTutorialProductionTarget('structures', 'button[onclick="beginMineBuild()"]'),
@@ -208,6 +222,33 @@ function wodTutorialSteps() {
                   : 'Now <b>click the ore deposit</b> near Fort Dawn (circled). The mine costs money and bricks and takes 40 seconds.')
               : 'Your land has three resource sites near Fort Dawn: an ore deposit, a clay deposit and a salt deposit. A mine on ore sends money, a brickworks on clay sends bricks, and a salt works on salt sends manpower. Open <b>Buildings</b> and press <b>Mine</b>.',
           done: () => wodTutorialPlayerJob('mine') || !!wodTutorialSite('ore')?.built },
+        // (orders before the money, 2026-12-16: a building placed before the player can pay for it waits on the map as a
+        // faint outline with a pause sign and starts on its own once the money and bricks are there, js/production.js
+        // wodPayOrPlan. After the factory and the mine the money is usually short, so the salt works shows it.)
+        { id: 'plan', title: 'Order now, pay later',
+          worldTarget: () => gameData.buildMode === 'farmstead' ? wodTutorialSite('grain') : null, radius: 1.3,
+          target: () => wodTutorialProductionTarget('structures', 'button[onclick="beginFarmsteadBuild()"]'),
+          enter: () => { const s = wodTutorialSite('grain'); if(s) wodTutorialCenterCamera(s); },
+          // (each bold part a whole sentence: the page is translated one text piece at a time)
+          text: () => gameData.buildMode === 'farmstead'
+              ? (wodTutorialTouch()
+                  ? '<b>Now tap the salt deposit near Fort Dawn (circled).</b> If you can\'t pay for the salt works yet, it is placed anyway and waits for the money.'
+                  : '<b>Now click the salt deposit near Fort Dawn (circled).</b> If you can\'t pay for the salt works yet, it is placed anyway and waits for the money.')
+              : '<b>You can order a building before you have the money for it.</b> It waits on the map and starts on its own once you can pay. Open Buildings and press Salt works.',
+          done: () => wodTutorialPlayerJob('farmstead') || !!wodTutorialSite('grain')?.built },
+        { id: 'waiting', info: true, title: 'Waiting for money', worldTarget: () => wodTutorialSite('grain'), radius: 1.6,
+          // (the site shows below the middle of the screen, clear of the panel at the top)
+          enter: () => { const s = wodTutorialSite('grain'); if(s) wodTutorialCenterCamera({ x: s.x, y: s.y - 170 / (gameData.camera.zoom || 1) }); },
+          // (whole texts, not joined: the page is translated one text piece at a time)
+          text: () => {
+              const j = (gameData.constructionJobs || []).find(j => j.owner === WOD_TUTORIAL_PLAYER && j.mode === 'farmstead');
+              if(j && j.unpaid) return wodTutorialTouch()
+                  ? '<b>Your salt works waits here until you can pay for it.</b> It shows as a faint outline with a pause sign and starts on its own once the money and bricks are there. Tap the pause sign to cancel it. Up to 10 buildings can wait at once, and troops you can\'t pay for yet wait in their town\'s line the same way.'
+                  : '<b>Your salt works waits here until you can pay for it.</b> It shows as a faint outline with a pause sign and starts on its own once the money and bricks are there. Click the pause sign to cancel it. Up to 10 buildings can wait at once, and troops you can\'t pay for yet wait in their town\'s line the same way.';
+              if(j || wodTutorialSite('grain')?.built)
+                  return '<b>You had the money, so your salt works is being built.</b> A building you can\'t pay for yet shows as a faint outline with a pause sign and starts on its own once the money is there. Up to 10 buildings can wait at once, and troops you can\'t pay for yet wait in their town\'s line the same way.';
+              return '<b>A building you order before you can pay for it waits on the map.</b> It shows as a faint outline with a pause sign and starts on its own once the money is there. Up to 10 buildings can wait at once, and troops you can\'t pay for yet wait in their town\'s line the same way.';
+          } },
         { id: 'convoys', info: true, title: 'Convoys', worldTarget: () => wodTutorialSite('enemyMine'), radius: 1.6,
           // (the mine shows below the middle of the screen, clear of this step's long panel at the top)
           enter: () => { const s = wodTutorialSite('enemyMine'); if(s) wodTutorialCenterCamera({ x: s.x, y: s.y - 170 / (gameData.camera.zoom || 1) }); },
@@ -220,9 +261,36 @@ function wodTutorialSteps() {
                   : '<b>The ship button at the top opens Trade, with your convoys, your roads and what each road has brought in.</b>',
               // (re-routes, ships, docks and marines are left to the Guide since 2026-12-14: none of them are in this battle)
               ' Its Exchange swaps money, bricks and manpower when you run short of one, at a poor rate. Ships, docks and marines are explained in the Guide in Tutorial &amp; help.'].join('') },
+        // (training from the Cities list, 2026-12-16: this panel stays over the Cities list for the step, wodTutorialCovered,
+        // and the step ends once an order is placed there and the list is closed again)
+        { id: 'cities', title: 'Train from the Cities list',
+          target: t => !wodTutorialCitiesOpen() ? ['#wodCitiesBtn', '[data-wod-mtab="cities"]']
+              : wodCitiesTrainOrders > t.cityOrders0 ? ['#citiesMenu .cities-menu-actions .menu-btn']
+              : ['#citiesChartWrap [data-city-train][data-mode="light"]:not([disabled])', '#citiesChartWrap [data-city-train]:not([disabled])'],
+          enter: t => { t.cityOrders0 = wodCitiesTrainOrders; },
+          // (each bold part a whole sentence: the page is translated one text piece at a time)
+          text: t => {
+              const touch = wodTutorialTouch();
+              if(wodCitiesTrainOrders > t.cityOrders0)
+                  return touch ? '<b>Order placed.</b> The town\'s orders now list it. Tap Back to game to carry on.'
+                      : '<b>Order placed.</b> The town\'s orders now list it. Press Back to game to carry on.';
+              if(wodTutorialCitiesOpen())
+                  return touch ? 'Every town has a Train row. <b>Tap Infantry in a town\'s Train row.</b> If the town is busy or you can\'t pay yet, the order waits in its line.'
+                      : 'Every town has a Train row. <b>Click Infantry in a town\'s Train row.</b> If the town is busy or you can\'t pay yet, the order waits in its line. Shift-click orders 5 at once.';
+              return touch ? '<b>The Cities list shows every town you hold, with its income, buildings and orders.</b> You can train troops from it too. Tap Cities at the bottom (circled).'
+                  : '<b>The Cities list shows every town you hold, with its income, buildings and orders.</b> You can train troops from it too. Press the Cities button at the top (circled).';
+          },
+          done: t => wodCitiesTrainOrders > t.cityOrders0 && !wodTutorialCitiesOpen() },
         { id: 'terrain', info: true, title: 'Ground matters', worldTarget: () => at('red'), radius: 4.2,
           enter: () => wodTutorialCenterCamera(at('red')),
           text: '<b>Redwater</b> sits on hills with a wood in front of it. Troops in woods, on hills and in towns take less damage, so a defended town needs more attackers. Open ground suits fast troops; rough ground slows them.' },
+        // (unit groups, 2026-12-15: Shift and a number saves the selection as a group, the number alone selects it)
+        { id: 'groups', title: 'Unit groups', target: ['#wodCommandHud'],
+          enter: t => { t.picks0 = wodGroupPicks; },
+          text: () => wodTutorialTouch()
+              ? '<b>A group lets you select the same regiments again with one tap.</b> Select the regiments you will attack with and tap Save group on the Groups bar. Then tap the group\'s number to select them.'
+              : '<b>A group lets you select the same regiments again with one key.</b> Select the regiments you will attack with, then hold Shift and press 1. Press 1 to select them again, and press it twice to move the camera to them.',
+          done: t => wodGroupPicks > t.picks0 },
         { id: 'attack', title: 'Attack Redwater', worldTarget: () => wodTutorialTownFocus('red'), radius: 2.6,
           text: () => [wodTutorialTouch()
                   ? 'Two enemy regiments hold Redwater. <b>Bring at least three of your regiments and take the town.</b> Units fire on their own at enemies in range. Tap an enemy with troops selected to focus fire on it.'
@@ -309,6 +377,11 @@ function wodTutorialStreetsHint(k) {
         : '<br><br><b>Almost there:</b> ' + left + ' streets are still the enemy\'s (circled). Move a regiment onto each of them.';
 }
 /** The player's town nearest the middle of the screen (for "click one of your towns"). */
+/** A town of the player's that is training something, for the queue step to circle. */
+function wodTutorialBusyTown() {
+    const c = gameData.cities.find(c => c.owner === WOD_TUTORIAL_PLAYER && wodCityProductionJob(c));
+    return c ? { x: c.x, y: c.y } : null;
+}
 function wodTutorialNearestOwnTown() {
     const vw = canvas.clientWidth || 1, vh = canvas.clientHeight || 1, z = gameData.camera.zoom;
     const cx = (gameData.camera.x + vw / 2) / z, cy = (gameData.camera.y + vh / 2) / z;
@@ -498,10 +571,13 @@ function wodTutorialTick(t) {
 /** The pause menu (Esc) and the full-screen report panels cover the battle: the tutorial steps aside. */
 function wodTutorialCovered() {
     if(wodEscMenuOpen()) return true;
+    // (the Cities step is played in the Cities list, so the panel stays over it)
+    const step = wodTutorial && !wodTutorial.result && wodTutorial.steps[wodTutorial.index];
     for(const id of ['statsMenu', 'citiesMenu', 'tradeMenu'])
-        if(document.getElementById(id)?.classList.contains('hidden') === false) return true;
+        if(document.getElementById(id)?.classList.contains('hidden') === false && !(id === 'citiesMenu' && step && step.id === 'cities')) return true;
     return false;
 }
+function wodTutorialCitiesOpen() { return document.getElementById('citiesMenu')?.classList.contains('hidden') === false; }
 function wodTutorialSetCovered(covered) {
     for(const id of ['wodTutPanel', 'wodTutSpot']) document.getElementById(id)?.classList.toggle('wod-tut-covered', covered);
 }

@@ -279,6 +279,46 @@ async function payQuestPrizes(playerId) {
     if (questPrizeAgain.delete(playerId)) void payQuestPrizes(playerId);
   }
 }
+// A message and gold an admin left a player (server/admin.js admin_note). The gold is paid like the quest prize: a Steam
+// player's goes into their Steam wallet straight away, online or not (once: the key admingift:<id>); anyone else's is
+// added by their game when it is handed the note. The note goes to the player's game while it is connected, if it can
+// show it (playerNotes at registration), and waits for their next sign-in otherwise. Each note is handed over once; the
+// game keeps it until its popup is closed on the main menu, then says so (player_note_seen).
+const adminNoteGiving = new Set(), adminNoteAgain = new Set();
+async function deliverAdminNotes(playerId) {
+  if (!playerId) return;
+  if (adminNoteGiving.has(playerId)) { adminNoteAgain.add(playerId); return; }
+  const owed = profiles.adminNotesFor(playerId).filter((o) => !o.sent || (o.gold && !o.paid));
+  if (!owed.length) return;
+  const c = onlineByPlayerId.get(playerId), steamId = profiles.steamIdForPlayer(playerId);
+  const canShow = () => !!(c && c.playerNotes && c.ws && c.ws.readyState === 1);
+  adminNoteGiving.add(playerId);
+  try {
+    for (const o of owed) {
+      let wallet = null;
+      if (o.gold && !o.paid && steamId) {
+        const r = await commerceHttp.earnGold(steamId, o.gold, ['admingift:' + o.id]);
+        // (an account whose game never signed in on Steam: it waits)
+        if (!r) continue;
+        profiles.markAdminNote(playerId, o.id, { paid: true });
+        profiles.applySteamWallet(playerId, r.wallet);
+        await profiles.flush();
+        wallet = r.wallet;
+      }
+      if (o.sent || !canShow()) continue;
+      // (gold the game adds itself: not on Steam, paid as it is handed over)
+      const grant = o.gold && !steamId && !o.paid ? o.gold : 0;
+      profiles.markAdminNote(playerId, o.id, { sent: true, paid: !!grant });
+      await profiles.flush();
+      if (wallet) profiles.attachClientProfile(c, c.displayName);
+      cwSend(c, { t: 'player_note', id: o.id, at: o.at, text: o.text, gold: o.gold, grant, ...(wallet ? { wallet, profile: profiles.exportProfile(playerId) } : {}) });
+    }
+  } catch (e) { console.warn('[admin] handing over a message failed:', e.message); }
+  finally {
+    adminNoteGiving.delete(playerId);
+    if (adminNoteAgain.delete(playerId)) void deliverAdminNotes(playerId);
+  }
+}
 /** Settles yesterday's leaderboard if that is not done yet, and pays its winner. */
 function settleQuestPrizes() {
   try {
@@ -316,6 +356,7 @@ const admin = createAdmin({
   shopReport: adminShopReport, credits, questHistory, feedback,
   playStatsReport: () => ({ t: 'admin_play_stats', ...playStats.report() }),
   isOnline: (pid) => onlineByPlayerId.has(pid),
+  onAdminNote: (pid) => void deliverAdminNotes(pid),
   // (a renamed player who is online takes the new name at once: their game is told it as if they had just registered)
   onPlayerRenamed(pid, name) {
     playerNameHolders = null;
@@ -1961,6 +2002,8 @@ wss.on('connection', (ws, req) => {
       // (a game that takes its share of community map sales: payMapEarnings; and the day's quest prize: payQuestPrizes)
       client.mapEarnings = !!msg.mapEarnings;
       client.questPrizes = !!msg.questPrizes;
+      // (and an admin's message and gold: deliverAdminNotes)
+      client.playerNotes = !!msg.playerNotes;
       await profiles.flush();
       ws.send(JSON.stringify({ t: 'registered', playerId: result.playerId, profile: result.profile || null, clan: clans.summary(clans.clanOf(result.playerId)), ...(admin.isAdmin(result.playerId) ? { admin: true } : {}) }));
       clans.touch(result.playerId);
@@ -1968,6 +2011,7 @@ wss.on('connection', (ws, req) => {
       flushFriendRequestsForClient(client);
       void payMapEarnings(result.playerId);
       void payQuestPrizes(result.playerId);
+      void deliverAdminNotes(result.playerId);
       return;
     }
 
@@ -2845,6 +2889,12 @@ wss.on('connection', (ws, req) => {
       const pid = client.playerId || '', cid = String(msg.cid || '').slice(0, 40);
       const r = feedback.add(msg, { playerId: pid, name: pid ? profileNameOf(pid) || client.displayName : '', ip: client.ip || '', conn: client, build: client.build, version: client.version });
       cwSend(client, r.ok ? { t: 'feedback_ok', cid } : { t: 'feedback_error', cid, reason: r.reason });
+      return;
+    }
+
+    // The player closed the popup of an admin's message on the main menu (deliverAdminNotes): the admin sees it was read.
+    if (t === 'player_note_seen') {
+      if (client.playerId) profiles.markAdminNote(client.playerId, String(msg.id || '').slice(0, 12), { seen: true });
       return;
     }
 

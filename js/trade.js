@@ -79,18 +79,17 @@ function wodDockPlacementError(hex, owner, opts = {}) {
         return 'Too close to another dock. Leave two tiles between docks.';
     if(!opts.prepaid) {
         if(owner === 1 && gameData._campaignRun && !gameData._campaignRun.battleLive) return 'Begin the battle before recruiting or building.';
-        if(Math.floor(wodPlayerTreasury(owner)) < WOD_PRICE_DOCK) return 'Not enough money for a dock: needs $' + formatFullCount(WOD_PRICE_DOCK) + '.';
-        if(!wodHasLumberFor(owner, 'dock')) return wodLumberShortText('dock', owner);
+        if(!wodOwnerPlans(owner) && Math.floor(wodPlayerTreasury(owner)) < WOD_PRICE_DOCK) return 'Not enough money for a dock: needs $' + formatFullCount(WOD_PRICE_DOCK) + '.';
+        if(!wodOwnerPlans(owner) && !wodHasLumberFor(owner, 'dock')) return wodLumberShortText('dock', owner);
     }
     return null;
 }
 /** Pays for a dock and puts it up on `hex` (45 seconds). False when it may not go there. */
 function wodQueueDockBuild(hex, owner) {
     if(wodDockPlacementError(hex, owner)) return false;
-    const lumber = wodBuildLumberCost('dock');
-    wodDeductPlayerMoney(owner, WOD_PRICE_DOCK);
-    wodDeductPlayerLumber(owner, lumber);
-    return wodQueueProduction('dock', owner, { q: hex.q, r: hex.r, x: hex.x, y: hex.y, lumber });
+    const lumber = wodBuildLumberCost('dock'), pay = wodPayOrPlan(owner, WOD_PRICE_DOCK, lumber);
+    if(!pay) { if(owner === wodLocalPlayerOwner()) showNotification(WOD_PLAN_FULL_TEXT); return false; }
+    return wodQueueProduction('dock', owner, Object.assign({ q: hex.q, r: hex.r, x: hex.x, y: hex.y, lumber }, pay));
 }
 function wodDockName(hex) {
     let town = null, bd = Infinity;
@@ -975,6 +974,7 @@ function wodResetTradeForMatch() {
     gameData._aiTradeSaving = null;
     gameData.market = null;
     gameData.repeatTrain = [];   // (repeat training, js/production.js: its keys name towns of the last map)
+    gameData.trainQueue = [];    // (orders waiting in towns' and docks' lines, js/production.js: keyed the same way)
     wodTradeBump();
 }
 function wodTradeInitNetwork() {
@@ -1432,7 +1432,7 @@ function wodRefreshDockCard() {
     html += '<p class="wod-dock-card-sub">' + (job ? wodEscapeHtmlLite(wodProductionLabel(job.mode) + ' · ' + Math.ceil(job.remaining) + 's') : admiralty ? 'Ready to train ships.' : 'Build an admiralty in one of your towns to train ships here.') + '</p>';
     html += '<div class="wod-dock-card-btns">';
     for(const mode of ['ship', 'transport', 'supply']) {
-        const cost = getUnitCost(mode), ok = wodDockEligibleForMode(dock, mode, lo);
+        const cost = getUnitCost(mode), ok = wodDockEligibleForMode(dock, mode, lo) || wodTrainShouldQueue(dock, lo, mode) && !wodTrainQueueError(dock, mode, lo);
         const name = mode === 'transport' ? wodTransportLabel() : wodProductionLabel(mode);
         html += '<button type="button" class="build-btn" data-dock-act="' + mode + '"' + (ok ? '' : ' aria-disabled="true"') + '><strong class="production-name">' + wodEscapeHtmlLite(name) +
             '</strong><span class="production-cost">$' + (cost.money / 1000).toLocaleString('en-US', { maximumFractionDigits: 1 }) + 'k · ' +
@@ -1441,13 +1441,16 @@ function wodRefreshDockCard() {
     html += '</div>';
     const repeat = wodRepeatAt(dock, lo);
     if(repeat) html += '<div class="info-repeat"><span class="info-repeat-text">Keeps training ' + wodEscapeHtmlLite(wodProductionLabel(repeat.mode)) + '</span><button type="button" class="cities-build-btn" data-dock-act="stop-repeat">Stop</button></div>';
+    html += wodTrainQueueHtml(dock, lo);
     html += '<button type="button" class="cities-build-btn wod-dock-card-trade" data-dock-act="trade">Trade links</button>';
     if(card._wodHtml !== html) { card._wodHtml = html; card.innerHTML = html; }
 }
 function wodTrainAtDock(dock, mode) {
     const lo = wodLocalPlayerOwner();
+    // (a busy dock, or one with orders waiting, or one that can't pay for this yet: the order joins its line)
+    if(wodTrainShouldQueue(dock, lo, mode)) { wodPickQueueTraining(dock, mode, lo); wodRefreshDockCard(); return; }
     if(!wodDockEligibleForMode(dock, mode, lo)) { showNotification(wodDockBlockReason(dock, mode, lo)); return; }
-    if(wodTradeIsGuest()) { wodMpSendCmd({ kind: 'build', mode, cq: dock.q, cr: dock.r }); return; }
+    if(wodTradeIsGuest()) { if(wodMpSendCmd({ kind: 'build', mode, cq: dock.q, cr: dock.r })) wodAddOrderPop(dock, mode, 1); return; }
     if(!wodApplyBuildAtCityForOwner(dock, mode, lo)) showNotification(wodDockBlockReason(dock, mode, lo));
     wodRefreshDockCard();
 }

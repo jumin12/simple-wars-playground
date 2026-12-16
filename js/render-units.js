@@ -1310,6 +1310,21 @@ function drawRuseChip(ctx, unit, radius, skinId) {
 function drawGoldenChipUnit(ctx, unit, radius, accentColor) {
     wodDrawPremiumChip(ctx, unit, radius, accentColor, false);
 }
+/** The era an army style belongs to: the NATO counters and the WW2 and countryball styles are modern, each era style is
+ *  its own era. Null for the looks drawn in the battlefield's era (map packs, Patron Gold, Sovereign). */
+function wodSkinEra(skin) {
+    if(!skin || skin === 'nato' || skin === 'default' || WOD_RUSE_SKIN_IDS.includes(skin) || WOD_COUNTRYBALL_SKIN_IDS.includes(skin)) return 'modern';
+    if(WOD_PERIOD_SKIN_IDS.includes(skin)) return skin;
+    if(WOD_ANCIENT_CIV_SKIN_IDS.includes(skin)) return 'ancient';
+    return null;
+}
+/** An army style shown in an era: kept when it belongs to that era (or follows it), else that era's own look. */
+function wodSkinInEra(skin, era) {
+    if(!skin || skin === 'default' || skin === 'atlasUnits') skin = 'nato';
+    const own = wodSkinEra(skin);
+    if(own && own !== era && WOD_PERIOD_IDS.includes(era)) return era === 'modern' ? 'nato' : era;
+    return skin;
+}
 function getEffectiveUnitSkin(unit) {
     if(wodDioramaMapActive()&&!unit._skinPreview)return 'diorama3d';
     const board=wodBoardMapActive();if(board&&!unit._skinPreview)return 'board_'+board;
@@ -1320,8 +1335,13 @@ function getEffectiveUnitSkin(unit) {
         if(fromOv === 'default') fromOv = 'nato';
         return fromOv;
     }
+    // (the main menu's battle: one side in your army style and the other in the AI's, both in the era the menu shows,
+    // so a style from another era shows as this era's own look and every unit fights the way it looks)
+    if(gameData.menuAttractMode && gameState === 'MENU') return wodSkinInEra(unit.owner === 3 ? gameData.unitSkin : gameData.aiUnitSkin, wodGetRenderPeriod());
     let skin = unit.owner === 1 ? gameData.unitSkin : (gameData.aiUnitSkin || 'nato');
     if(skin!=='atlasUnits'&&!WodStoreCatalog.premiumBase(skin)&&gameData.loadedCustomMap&&gameData._selectedMissionEntry?.storeMission&&WOD_PERIOD_SKIN_IDS.includes(gameData._loadedMapGamePeriod))return gameData._loadedMapGamePeriod;
+    // (the other sides wear the AI's army style in the battle's era, as on the main menu; your own style stays yours)
+    if(unit.owner !== 1) return wodSkinInEra(skin, wodGetRenderPeriod());
     if(!skin || skin === 'default' || skin === 'atlasUnits') skin = 'nato';
     return skin;
 }

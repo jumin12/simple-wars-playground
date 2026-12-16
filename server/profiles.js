@@ -493,6 +493,8 @@ function hydrateProfile(playerId, row) {
   if (quest) base.dailyQuest = quest;
   const prizes = sanitizeQuestPrizes(row.questPrizes);
   if (prizes.length) base.questPrizes = prizes;
+  const notes = sanitizeAdminNotes(row.adminNotes);
+  if (notes.length) base.adminNotes = notes;
   const battles = sanitizeBattleLog(row.battleLog);
   if (battles.length) base.battleLog = battles;
   recomputeAchievements(base);
@@ -586,6 +588,42 @@ function markQuestPrizesPaid(playerId, days, week) {
   for (const o of p.questPrizes) if (days.includes(o.day) && !!o.week === !!week) o.paid = true;
   questWeekCache = null;
   scheduleSave();
+}
+
+// Messages and gold an admin leaves a player (server/admin.js admin_note, from the Feedback view; index.js
+// deliverAdminNotes hands them over). Each keeps its text, its gold (at most 1,000: one Steam grant), when it was left
+// (who left it is in the admin log: a player's own profile goes to their game), whether the gold is paid, whether the player's game has it (sent) and whether the player closed its
+// popup (seen). The newest 20 are kept.
+const ADMIN_NOTE_GOLD_MAX = 1000, ADMIN_NOTE_TEXT_MAX = 1000, ADMIN_NOTES_KEPT = 20, ADMIN_NOTE_ID_RE = /^[a-f0-9]{12}$/;
+function sanitizeAdminNotes(v) {
+  if (!Array.isArray(v)) return [];
+  return v.filter((o) => o && typeof o === 'object' && ADMIN_NOTE_ID_RE.test(String(o.id || '')))
+    .map((o) => ({ id: String(o.id), at: clampInt(o.at, 0, Number.MAX_SAFE_INTEGER), text: String(o.text || '').slice(0, ADMIN_NOTE_TEXT_MAX),
+      gold: clampInt(o.gold, 0, ADMIN_NOTE_GOLD_MAX), paid: !!o.paid, sent: !!o.sent, seen: !!o.seen }))
+    .filter((o) => o.text || o.gold)
+    .slice(-ADMIN_NOTES_KEPT);
+}
+/** Leaves a note for a player: { text, gold }. Returns the note, or null when there is no such player. */
+function addAdminNote(playerId, note) {
+  const p = peekProfile(playerId);
+  if (!p) return null;
+  const n = { id: crypto.randomBytes(6).toString('hex'), at: Date.now(), text: String(note.text || ''), gold: clampInt(note.gold, 0, ADMIN_NOTE_GOLD_MAX), paid: false, sent: false, seen: false };
+  p.adminNotes = sanitizeAdminNotes((p.adminNotes || []).concat(n));
+  scheduleSave();
+  return { ...n };
+}
+/** A player's notes, oldest first (copies). */
+function adminNotesFor(playerId) {
+  const p = peekProfile(playerId);
+  return p && p.adminNotes ? p.adminNotes.map((o) => ({ ...o })) : [];
+}
+/** Marks one of a player's notes paid, sent or seen (fields: { paid, sent, seen }, only true ones count). */
+function markAdminNote(playerId, id, fields) {
+  const p = peekProfile(playerId), n = p && p.adminNotes && p.adminNotes.find((o) => o.id === id);
+  if (!n) return false;
+  for (const k of ['paid', 'sent', 'seen']) if (fields && fields[k]) n[k] = true;
+  scheduleSave();
+  return true;
 }
 
 // The week's prize (since 2026-12-11): weeks run Monday to Sunday (UTC). When a week ends, the player who won the day's
@@ -1062,6 +1100,10 @@ module.exports = {
   settleQuestDays,
   owedQuestPrizes,
   markQuestPrizesPaid,
+  addAdminNote,
+  adminNotesFor,
+  markAdminNote,
+  ADMIN_NOTE_GOLD_MAX,
   QUEST_WEEK_GOLD,
   questWeekStart,
   questWeek,

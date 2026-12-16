@@ -8,6 +8,9 @@
 //   - Napoleonic foot fires a volley every few seconds, with smoke that lingers and thins; chasseurs fire single shots;
 //     ships of the line fire broadsides; horse regiments charge
 //   - a lunge never leaves a unit drawn out of place, and frames draw cleanly
+//   - a unit fights the way it is drawn: the other sides wear the AI's style in the battle's era (its NATO style is
+//     ancient foot in an ancient battle), your own style stays yours (modern counters in an ancient battle fire
+//     tracers, ancient foot in a modern one lunge), and the main menu's battle shows both sides in the menu's era
 // Screenshots of each era's fights go to output/era-combat-fx.
 // Usage: node scripts/verify-era-combat-fx.js
 const assert = require('assert/strict');
@@ -24,9 +27,16 @@ const OUT = H.outDir('era-combat-fx');
         await H.gotoAutostart(page, server.url);
         // ---- which effect each unit fires in each era
         const styles = await page.evaluate(() => {
-            const out = {};
-            for(const era of ['modern', 'ancient', 'medieval', 'napoleonic'])
-                out[era] = Object.fromEntries(['light', 'marine', 'heavy', 'motorized', 'mountaineer', 'ship'].map(t => [t, wodCombatFxStyle({ type: t }, era)]));
+            const out = {}, was = { match: gameData._matchPeriod, game: gameData.gamePeriod };
+            gameData.ownedUnitSkins = Object.assign({}, gameData.ownedUnitSkins, { ancient: true, medieval: true, napoleonic: true }); // (a locked era's battle is drawn as modern)
+            for(const era of ['modern', 'ancient', 'medieval', 'napoleonic']) {
+                // (a battle in that era, both armies in the era's own style, as an era's battle is meant to be seen)
+                gameData._matchPeriod = gameData.gamePeriod = era;
+                gameData.unitSkin = gameData.aiUnitSkin = era === 'modern' ? 'nato' : era;
+                gameData._combatFxEras?.clear();
+                out[era] = Object.fromEntries(['light', 'marine', 'heavy', 'motorized', 'mountaineer', 'ship'].map(t => [t, wodCombatFxStyle({ type: t, owner: 2 }, era)]));
+            }
+            gameData._matchPeriod = was.match; gameData.gamePeriod = was.game; gameData._combatFxEras?.clear();
             return out;
         });
         assert.deepEqual(styles.modern, { light: 'tracer', marine: 'tracer', heavy: 'tracer', motorized: 'tracer', mountaineer: 'tracer', ship: 'tracer' });
@@ -46,8 +56,12 @@ const OUT = H.outDir('era-combat-fx');
             const land = gameData.hexList.find(h => clear(h, false)), sea = gameData.hexList.find(h => clear(h, true));
             const view = window.__view = (x, y) => { const z = gameData.camera.zoom = 2; gameData.camera.x = x * z - innerWidth / 2; gameData.camera.y = y * z - innerHeight / 2; };
             const make = (type, owner, x, y) => { const u = createUnitAt(type, x, y, owner); u.x = u._drawX = x; u.y = u._drawY = y; u.spawnFx = 0; u.target = null; u.path = null; u.hp = u.maxHp = 5000; return u; };
-            window.__stage = (era, where) => {
+            window.__stage = (era, where, styles) => {
                 gameData._matchPeriod = gameData.gamePeriod = era;
+                // (each side in the era's own style unless told otherwise: [yours, the AI's])
+                gameData.unitSkin = styles ? styles[0] : era === 'modern' ? 'nato' : era;
+                gameData.aiUnitSkin = styles ? styles[1] : gameData.unitSkin;
+                gameData._combatFxEras?.clear();
                 for(const u of window.__staged || []) { const i = gameData.entities.indexOf(u); if(i >= 0) gameData.entities.splice(i, 1); }
                 wodCombatFxClear();
                 let pairs;
@@ -190,6 +204,65 @@ const OUT = H.outDir('era-combat-fx');
         await page.evaluate(() => { window.__stage('medieval', 'land'); window.__fight(1.2); const s = window.__staged[0]; const z = gameData.camera.zoom = 5; gameData.camera.x = s.x * z - innerWidth / 2 + 60; gameData.camera.y = s.y * z - innerHeight / 2; });
         await snap('medieval-icons-close', 0);
 
+        // ---- a unit fights the way it looks. The AI's modern NATO style is drawn as the battle's era (ancient foot in an
+        // ancient battle, lunging like yours); your own style stays as you chose it: ancient foot in a modern battle
+        // lunge while the AI's NATO units fire, and NATO counters in an ancient battle fire tracers at the AI's lunges
+        const mixed = {};
+        const cases = { 'ancient:ancient/nato': ['ancient', ['ancient', 'nato']], 'modern:ancient/nato': ['modern', ['ancient', 'nato']],
+            'ancient:nato/nato': ['ancient', ['nato', 'nato']] };
+        for(const [key, [era, styles]] of Object.entries(cases)) {
+            await page.evaluate(([e, s]) => window.__stage(e, 'land', s), [era, styles]);
+            mixed[key] = await page.evaluate(() => {
+                const me = wodLocalPlayerOwner(), out = { mine: {}, theirs: {} };
+                window.__fight(4, 1 / 30, () => {
+                    for(const f of gameData._combatFx || []) {
+                        const who = f.kind === 'tracer' ? (f.color === wodFactionColor(me) ? 'mine' : 'theirs') : null;
+                        if(who) out[who].tracer = (out[who].tracer || 0) + 1;
+                        if(f.kind === 'bump' && !f.knock) { const u = gameData.entities.find(x => x.uid === f.uid); if(u) { const k = u.owner === me ? 'mine' : 'theirs'; out[k].lunge = (out[k].lunge || 0) + 1; } }
+                    }
+                });
+                out.icon = { mine: wodUnitFightEra(window.__staged[0]), theirs: wodUnitFightEra(window.__staged[1]) };
+                out.skin = { mine: getEffectiveUnitSkin(window.__staged[0]), theirs: getEffectiveUnitSkin(window.__staged[1]) };
+                return out;
+            });
+        }
+        const fights = m => ({ mine: m.mine.lunge > 0 && !m.mine.tracer ? 'lunge' : m.mine.tracer > 0 && !m.mine.lunge ? 'tracer' : '?',
+            theirs: m.theirs.lunge > 0 && !m.theirs.tracer ? 'lunge' : m.theirs.tracer > 0 && !m.theirs.lunge ? 'tracer' : '?' });
+        const want = {
+            'ancient:ancient/nato': { skin: { mine: 'ancient', theirs: 'ancient' }, icon: { mine: 'ancient', theirs: 'ancient' }, fights: { mine: 'lunge', theirs: 'lunge' } },
+            'modern:ancient/nato': { skin: { mine: 'ancient', theirs: 'nato' }, icon: { mine: 'ancient', theirs: 'modern' }, fights: { mine: 'lunge', theirs: 'tracer' } },
+            'ancient:nato/nato': { skin: { mine: 'nato', theirs: 'ancient' }, icon: { mine: 'modern', theirs: 'ancient' }, fights: { mine: 'tracer', theirs: 'lunge' } }
+        };
+        for(const [key, w] of Object.entries(want)) {
+            const m = mixed[key];
+            assert.deepEqual({ skin: m.skin, icon: m.icon, fights: fights(m) }, w, key + ': the AI\'s style in the battle\'s era, yours as chosen, each fighting the way it is drawn: ' + JSON.stringify(m));
+        }
+
+        // ---- the main menu's battle: one side in your style, the other in the AI's, both in the menu's era
+        const menu = await page.evaluate(() => {
+            const was = { state: gameState, attract: gameData.menuAttractMode, period: gameData.gamePeriod, you: gameData.unitSkin, ai: gameData.aiUnitSkin };
+            const out = {};
+            try {
+                gameState = 'MENU'; gameData.menuAttractMode = true;
+                for(const [era, you, ai] of [['ancient', 'ancient', 'nato'], ['modern', 'ancient', 'nato'], ['medieval', 'ruseUsa', 'medieval'], ['napoleonic', 'supporterGold', 'nato']]) {
+                    gameData.gamePeriod = era; gameData.unitSkin = you; gameData.aiUnitSkin = ai;
+                    wodRefreshCombatCamBounds(); // (as each frame does: the era the menu shows, and no styles kept from before)
+                    const a = { type: 'light', owner: 3 }, b = { type: 'light', owner: 4 };
+                    out[era + ':' + you + '/' + ai] = [getEffectiveUnitSkin(a), getEffectiveUnitSkin(b), wodCombatFxStyle(a), wodCombatFxStyle(b)];
+                }
+            } finally {
+                gameState = was.state; gameData.menuAttractMode = was.attract; gameData.gamePeriod = was.period; gameData.unitSkin = was.you; gameData.aiUnitSkin = was.ai;
+                wodRefreshCombatCamBounds();
+            }
+            return out;
+        });
+        assert.deepEqual(menu, {
+            'ancient:ancient/nato': ['ancient', 'ancient', 'melee', 'melee'],
+            'modern:ancient/nato': ['nato', 'nato', 'tracer', 'tracer'],
+            'medieval:ruseUsa/medieval': ['medieval', 'medieval', 'melee', 'melee'],
+            'napoleonic:supporterGold/nato': ['supporterGold', 'napoleonic', 'volley', 'volley']
+        }, 'menu battle: both sides in the menu era, fighting its way: ' + JSON.stringify(menu));
+
         // ---- warships
         const sea = {};
         for(const era of ['modern', 'ancient', 'medieval', 'napoleonic']) {
@@ -207,7 +280,7 @@ const OUT = H.outDir('era-combat-fx');
         }
 
         assert.deepEqual(errors.pageErrors, [], 'no page errors');
-        console.log(JSON.stringify({ land, sea }));
+        console.log(JSON.stringify({ land, sea, mixed, menu }));
         console.log('screenshots: ' + OUT);
         console.log('verify-era-combat-fx: OK');
     } finally { await browser.close(); await server.close(); }
